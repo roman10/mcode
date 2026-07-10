@@ -220,6 +220,17 @@ export function initDevtoolsBridge(): void {
         result = !current;
         break;
       }
+      case 'terminal-panel-toggle': {
+        const { executeAppCommand } = await import('../utils/app-commands');
+        executeAppCommand({ command: 'toggle-terminal-panel' });
+        const { useTerminalPanelStore } = await import('../stores/terminal-panel-store');
+        const state = useTerminalPanelStore.getState();
+        result = {
+          panelVisible: state.panelVisible,
+          terminalCount: Object.keys(state.terminals).length,
+        };
+        break;
+      }
       case 'layout-toggle-command-palette': {
         const { useDialogStore } = await import('../stores/dialog-store');
         const current = useDialogStore.getState().showCommandPalette;

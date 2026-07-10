@@ -202,13 +202,15 @@ describe('toggle-terminal-panel command', () => {
   let mockWorkspaceTile: { focus: ReturnType<typeof vi.fn> };
 
   function resetPanel() {
+    // Seed one terminal: with none, toggle-terminal-panel creates a terminal
+    // instead of toggling visibility (covered in app-commands-terminal-panel.test.ts).
     useTerminalPanelStore.setState({
       panelVisible: false,
       panelHeight: 200,
-      tabGroups: {},
-      splitTree: null,
-      activeTabGroupId: null,
-      terminals: {},
+      tabGroups: { g1: { id: 'g1', terminalIds: ['t1'], activeTerminalId: 't1' } },
+      splitTree: { type: 'leaf', tabGroupId: 'g1' },
+      activeTabGroupId: 'g1',
+      terminals: { t1: { sessionId: 't1', label: 'Terminal', cwd: '/home/user', repo: 'user' } },
     });
     mockPanelEl = null;
     mockFocusTarget = { focus: vi.fn() };

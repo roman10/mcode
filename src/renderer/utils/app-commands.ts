@@ -298,6 +298,16 @@ export function executeAppCommand(command: AppCommand): void {
         });
       };
 
+      // The panel only renders when it has at least one terminal — with none,
+      // toggling visibility alone would be a no-op, so create the first terminal
+      // (addTerminal also shows the panel).
+      if (Object.keys(panel.terminals).length === 0) {
+        createTerminalSession()
+          .then(focusPanelTerminal)
+          .catch(console.error);
+        break;
+      }
+
       if (panel.panelVisible && focusedInPanel) {
         // Panel visible + focused → hide panel, return focus to workspace
         panel.setPanelVisible(false);

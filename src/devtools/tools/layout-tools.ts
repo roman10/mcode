@@ -410,6 +410,33 @@ export function registerLayoutTools(
     }
   });
 
+  server.registerTool('terminal_panel_toggle', {
+    description: 'Toggle the bottom terminal panel (same as the title bar button / Ctrl+`). '
+      + 'If no terminals exist, one is created asynchronously — poll terminal_panel_get_dimensions to observe the panel appearing.',
+    annotations: { readOnlyHint: false },
+  }, async () => {
+    try {
+      const state = await queryRenderer<{ panelVisible: boolean; terminalCount: number }>(
+        ctx.mainWindow,
+        'terminal-panel-toggle',
+        {},
+      );
+      return {
+        content: [{ type: 'text', text: JSON.stringify(state) }],
+      };
+    } catch (err) {
+      return {
+        content: [
+          {
+            type: 'text',
+            text: `Failed to toggle terminal panel: ${err instanceof Error ? err.message : String(err)}`,
+          },
+        ],
+        isError: true,
+      };
+    }
+  });
+
   server.registerTool('terminal_panel_activate_tab', {
     description: 'Switch the active terminal tab in the bottom panel to the given session',
     inputSchema: {

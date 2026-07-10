@@ -109,6 +109,32 @@ describe('terminal panel app commands', () => {
     });
   });
 
+  describe('toggle-terminal-panel', () => {
+    it('creates a terminal when none exist', async () => {
+      executeAppCommand({ command: 'toggle-terminal-panel' });
+
+      await vi.waitFor(() => expect(createFn).toHaveBeenCalledOnce());
+      expect(createFn).toHaveBeenCalledWith(
+        expect.objectContaining({ sessionType: 'terminal' }),
+      );
+      await vi.waitFor(() => {
+        const state = useTerminalPanelStore.getState();
+        expect(Object.keys(state.terminals)).toHaveLength(1);
+        expect(state.panelVisible).toBe(true);
+      });
+    });
+
+    it('shows the panel without creating a terminal when one exists', () => {
+      useTerminalPanelStore.getState().addTerminal(makeEntry('a'));
+      useTerminalPanelStore.getState().setPanelVisible(false);
+
+      executeAppCommand({ command: 'toggle-terminal-panel' });
+
+      expect(createFn).not.toHaveBeenCalled();
+      expect(useTerminalPanelStore.getState().panelVisible).toBe(true);
+    });
+  });
+
   describe('cycle-terminal-tab', () => {
     it('cycles forward (direction: 1) wrapping around to first tab', () => {
       useTerminalPanelStore.getState().addTerminal(makeEntry('a'));
