@@ -217,6 +217,13 @@ describe('estimateCostUsd', () => {
     expect(cost).toBe(35); // $5.00 + $30.00
   });
 
+  it('calculates OpenAI gpt-5.6 tier costs', () => {
+    expect(estimateCostUsd('gpt-5.6', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(35);
+    expect(estimateCostUsd('gpt-5.6-sol', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(35);
+    expect(estimateCostUsd('gpt-5.6-terra', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(17.5);
+    expect(estimateCostUsd('gpt-5.6-luna', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(7);
+  });
+
   it('calculates OpenAI gpt-5.2-codex cost', () => {
     // gpt-5.2-codex: input $1.75/MTok, output $14.00/MTok
     const cost = estimateCostUsd('gpt-5.2-codex', 1_000_000, 1_000_000, 0, 0, 0, false);
@@ -240,6 +247,12 @@ describe('estimateCostUsd', () => {
     // doesn't charge per-token for writes. Both write buckets should cost $0.
     expect(estimateCostUsd('gpt-5.4', 0, 0, 1_000_000, 0, 0, false)).toBe(0);
     expect(estimateCostUsd('gpt-5.4', 0, 0, 0, 1_000_000, 0, false)).toBe(0);
+  });
+
+  it('bills GPT-5.6 cache writes at 1.25x input', () => {
+    expect(estimateCostUsd('gpt-5.6-sol', 0, 0, 1_000_000, 0, 0, false)).toBe(6.25);
+    expect(estimateCostUsd('gpt-5.6-terra', 0, 0, 0, 1_000_000, 0, false)).toBe(3.125);
+    expect(estimateCostUsd('gpt-5.6-luna', 0, 0, 1_000_000, 0, 0, false)).toBe(1.25);
   });
 
   it('calculates Gemini cache read at 0.25x input', () => {

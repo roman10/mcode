@@ -1,12 +1,13 @@
 /**
  * Hardcoded model pricing for estimated cost calculation.
  *
- * Sources (last verified 2026-06-03):
+ * Sources (last verified 2026-07-10):
  *   Anthropic: https://platform.claude.com/docs/en/about-claude/pricing
  *   Google:    https://ai.google.dev/gemini-api/docs/pricing
  *   OpenAI:    https://developers.openai.com/api/docs/pricing
  *
- * Cache multipliers are per-provider (see CLAUDE_CACHE / OPENAI_CACHE / GEMINI_CACHE).
+ * Cache multipliers are per-provider or per-model-generation
+ * (see CLAUDE_CACHE / OPENAI_CACHE / OPENAI_CACHE_WITH_WRITES / GEMINI_CACHE).
  * Copilot rows inherit multipliers from whichever provider-model they normalize to,
  * since Copilot sessions delegate to Claude, Gemini, or OpenAI under the hood.
  */
@@ -25,8 +26,10 @@ interface ModelPricing extends CacheMultipliers {
 
 // Claude: 5m write 1.25x, 1h write 2x, cache read 0.1x (per Anthropic docs).
 const CLAUDE_CACHE: CacheMultipliers = { cacheWrite5mMult: 1.25, cacheWrite1hMult: 2.0, cacheReadMult: 0.1 };
-// OpenAI: cached input is 10% of input; no separate per-token write charge.
+// OpenAI: cached input is 10% of input; most older models have no separate per-token write charge.
 const OPENAI_CACHE: CacheMultipliers = { cacheWrite5mMult: 0, cacheWrite1hMult: 0, cacheReadMult: 0.1 };
+// GPT-5.6 and later: cache writes are billed at 1.25x uncached input.
+const OPENAI_CACHE_WITH_WRITES: CacheMultipliers = { cacheWrite5mMult: 1.25, cacheWrite1hMult: 1.25, cacheReadMult: 0.1 };
 // Gemini: cached input ≈ 25% of input on 2.5 Pro/Flash; no per-token write charge.
 const GEMINI_CACHE: CacheMultipliers = { cacheWrite5mMult: 0, cacheWrite1hMult: 0, cacheReadMult: 0.25 };
 
@@ -69,6 +72,10 @@ const GEMINI_PRICING: Record<string, ModelPricing> = {
  * OpenAI model pricing. Codex models use the same underlying API pricing.
  */
 const OPENAI_PRICING: Record<string, ModelPricing> = {
+  'gpt-5.6':            { input: 5.00,  output: 30.00, ...OPENAI_CACHE_WITH_WRITES },
+  'gpt-5.6-sol':        { input: 5.00,  output: 30.00, ...OPENAI_CACHE_WITH_WRITES },
+  'gpt-5.6-terra':      { input: 2.50,  output: 15.00, ...OPENAI_CACHE_WITH_WRITES },
+  'gpt-5.6-luna':       { input: 1.00,  output: 6.00,  ...OPENAI_CACHE_WITH_WRITES },
   'gpt-5.5':            { input: 5.00,  output: 30.00, ...OPENAI_CACHE },
   'gpt-5.4':            { input: 2.50,  output: 15.00, ...OPENAI_CACHE },
   'gpt-5.4-mini':       { input: 0.75,  output: 4.50,  ...OPENAI_CACHE },
