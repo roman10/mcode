@@ -24,6 +24,10 @@ describe('getContextWindow', () => {
       expect(getContextWindow('claude-fable-5', 'claude')).toBe(1_000_000);
     });
 
+    it('returns 1M for opus-5 by default', () => {
+      expect(getContextWindow('claude-opus-5', 'claude')).toBe(1_000_000);
+    });
+
     it('returns 1M for opus-4.7/4.8 by default (native 1M for plans that ship it)', () => {
       expect(getContextWindow('claude-opus-4-7', 'claude')).toBe(1_000_000);
       expect(getContextWindow('claude-opus-4-8', 'claude')).toBe(1_000_000);

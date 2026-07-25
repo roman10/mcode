@@ -1,10 +1,10 @@
 /**
  * Hardcoded model pricing for estimated cost calculation.
  *
- * Sources (last verified 2026-07-10):
- *   Anthropic: https://platform.claude.com/docs/en/about-claude/pricing
- *   Google:    https://ai.google.dev/gemini-api/docs/pricing
- *   OpenAI:    https://developers.openai.com/api/docs/pricing
+ * Sources:
+ *   Anthropic: https://platform.claude.com/docs/en/about-claude/pricing  (verified 2026-07-25)
+ *   Google:    https://ai.google.dev/gemini-api/docs/pricing             (verified 2026-07-10)
+ *   OpenAI:    https://developers.openai.com/api/docs/pricing            (verified 2026-07-10)
  *
  * Cache multipliers are per-provider or per-model-generation
  * (see CLAUDE_CACHE / OPENAI_CACHE / OPENAI_CACHE_WITH_WRITES / GEMINI_CACHE).
@@ -36,6 +36,8 @@ const GEMINI_CACHE: CacheMultipliers = { cacheWrite5mMult: 0, cacheWrite1hMult: 
 // Keyed by normalized model version (e.g. "opus-4.6")
 const MODEL_PRICING: Record<string, ModelPricing> = {
   'fable-5':    { input: 10,   output: 50,   ...CLAUDE_CACHE },
+  // Opus 5 keeps Opus 4.8 pricing; fast mode is $10/$50, i.e. 2x base.
+  'opus-5':     { input: 5,    output: 25,   fastMult: 2, ...CLAUDE_CACHE },
   // Opus 4.8 fast mode is 2x base ($10/$50), cheaper than the legacy 6x fast tier.
   'opus-4.8':   { input: 5,    output: 25,   fastMult: 2, ...CLAUDE_CACHE },
   'opus-4.7':   { input: 5,    output: 25,   ...CLAUDE_CACHE },

@@ -3,6 +3,7 @@ import { normalizeModelVersion, normalizeModelFamily, normalizeGeminiModel, norm
 
 describe('normalizeModelVersion', () => {
   it('strips claude- prefix and date suffix', () => {
+    expect(normalizeModelVersion('claude-opus-5')).toBe('opus-5');
     expect(normalizeModelVersion('claude-opus-4-8')).toBe('opus-4.8');
     expect(normalizeModelVersion('claude-opus-4-8-20260529')).toBe('opus-4.8');
     expect(normalizeModelVersion('claude-opus-4-7')).toBe('opus-4.7');
@@ -138,6 +139,19 @@ describe('estimateCostUsd', () => {
     // opus-4.6: input $5/MTok, output $25/MTok
     const cost = estimateCostUsd('claude-opus-4-6', 1_000_000, 1_000_000, 0, 0, 0, false);
     expect(cost).toBe(30); // $5 + $25
+  });
+
+  it('calculates cost for opus-5', () => {
+    // opus-5: input $5/MTok, output $25/MTok (same as opus-4.8)
+    const cost = estimateCostUsd('claude-opus-5', 1_000_000, 1_000_000, 0, 0, 0, false);
+    expect(cost).toBe(30); // $5 + $25
+  });
+
+  it('applies 2x fast mode multiplier for opus-5 ($10/$50 fast tier)', () => {
+    const normal = estimateCostUsd('claude-opus-5', 1_000_000, 1_000_000, 0, 0, 0, false);
+    const fast = estimateCostUsd('claude-opus-5', 1_000_000, 1_000_000, 0, 0, 0, true);
+    expect(normal).toBe(30);
+    expect(fast).toBe(60); // $10 + $50
   });
 
   it('calculates cost for opus-4.8', () => {
