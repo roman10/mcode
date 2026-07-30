@@ -167,6 +167,12 @@ describe('estimateCostUsd', () => {
     expect(fast).toBe(10); // 2x, not 30
   });
 
+  it('calculates cost for sonnet-5', () => {
+    // sonnet-5: input $3/MTok, output $15/MTok (standard rates)
+    const cost = estimateCostUsd('claude-sonnet-5', 1_000_000, 1_000_000, 0, 0, 0, false);
+    expect(cost).toBe(18); // $3 + $15
+  });
+
   it('calculates cost for sonnet-3.7', () => {
     // sonnet-3.7: input $3/MTok, output $15/MTok
     const cost = estimateCostUsd('claude-sonnet-3-7', 1_000_000, 1_000_000, 0, 0, 0, false);

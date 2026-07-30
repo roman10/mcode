@@ -2,9 +2,9 @@
  * Hardcoded model pricing for estimated cost calculation.
  *
  * Sources:
- *   Anthropic: https://platform.claude.com/docs/en/about-claude/pricing  (verified 2026-07-25)
+ *   Anthropic: https://platform.claude.com/docs/en/about-claude/pricing  (verified 2026-07-30)
  *   Google:    https://ai.google.dev/gemini-api/docs/pricing             (verified 2026-07-10)
- *   OpenAI:    https://developers.openai.com/api/docs/pricing            (verified 2026-07-10)
+ *   OpenAI:    https://developers.openai.com/api/docs/pricing            (verified 2026-07-30)
  *
  * Cache multipliers are per-provider or per-model-generation
  * (see CLAUDE_CACHE / OPENAI_CACHE / OPENAI_CACHE_WITH_WRITES / GEMINI_CACHE).
@@ -45,6 +45,9 @@ const MODEL_PRICING: Record<string, ModelPricing> = {
   'opus-4.5':   { input: 5,    output: 25,   ...CLAUDE_CACHE },
   'opus-4.1':   { input: 15,   output: 75,   ...CLAUDE_CACHE },
   'opus-4':     { input: 15,   output: 75,   ...CLAUDE_CACHE },
+  // Sonnet 5 lists at $3/$15; an intro rate of $2/$10 runs through 2026-08-31.
+  // We bill at the standard rate (estimates run slightly high during the intro window).
+  'sonnet-5':   { input: 3,    output: 15,   ...CLAUDE_CACHE },
   'sonnet-4.6': { input: 3,    output: 15,   ...CLAUDE_CACHE },
   'sonnet-4.5': { input: 3,    output: 15,   ...CLAUDE_CACHE },
   'sonnet-4':   { input: 3,    output: 15,   ...CLAUDE_CACHE },

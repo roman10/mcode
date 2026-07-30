@@ -2,6 +2,7 @@ import type { SessionType } from '@shared/types';
 import { canDisplaySessionModel } from '@shared/session-capabilities';
 
 const familyColors: Record<string, string> = {
+  fable: 'bg-fuchsia-900/80 text-fuchsia-300',
   opus: 'bg-purple-900/80 text-purple-300',
   sonnet: 'bg-blue-900/80 text-blue-300',
   haiku: 'bg-green-900/80 text-green-300',
@@ -11,6 +12,7 @@ const familyColors: Record<string, string> = {
 };
 
 function getFamily(model: string): string {
+  if (model.startsWith('fable')) return 'fable';
   if (model.startsWith('opus')) return 'opus';
   if (model.startsWith('sonnet')) return 'sonnet';
   if (model.startsWith('haiku')) return 'haiku';
