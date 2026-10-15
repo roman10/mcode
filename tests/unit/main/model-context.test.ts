@@ -32,6 +32,13 @@ describe('getContextWindow', () => {
       expect(getContextWindow('claude-sonnet-5', 'claude')).toBe(1_000_000);
     });
 
+    it('returns 1M for the 5.x generation (opus/sonnet/haiku 5.5, fable 5.1)', () => {
+      expect(getContextWindow('claude-opus-5-5', 'claude')).toBe(1_000_000);
+      expect(getContextWindow('claude-sonnet-5-5', 'claude')).toBe(1_000_000);
+      expect(getContextWindow('claude-haiku-5-5', 'claude')).toBe(1_000_000);
+      expect(getContextWindow('claude-fable-5-1', 'claude')).toBe(1_000_000);
+    });
+
     it('returns 1M for opus-4.7/4.8 by default (native 1M for plans that ship it)', () => {
       expect(getContextWindow('claude-opus-4-7', 'claude')).toBe(1_000_000);
       expect(getContextWindow('claude-opus-4-8', 'claude')).toBe(1_000_000);

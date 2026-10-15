@@ -28,12 +28,14 @@ import { normalizeModelVersion } from './token-cost';
 const ONE_M = 1_000_000;
 const TWO_HUNDRED_K = 200_000;
 
-// Claude 4.x family. Defaults reflect each model's native window for the
-// lowest plan that can use it. Fable 5 / Opus 5 / Opus 4.7/4.8 / Sonnet 5 are 1M because they ship
+// Claude 4.x/5.x family. Defaults reflect each model's native window for the
+// lowest plan that can use it. The 5.x generation / Opus 4.7/4.8 are 1M because they ship
 // only on plans where 1M is the default; the rest are 200K and bump to 1M only
 // when the user has actually exercised the [1m] variant (see scanner below).
 const CLAUDE_WINDOWS: Record<string, number> = {
+  'fable-5.1':  ONE_M,
   'fable-5':    ONE_M,
+  'opus-5.5':   ONE_M,
   'opus-5':     ONE_M,
   'opus-4.8':   ONE_M,
   'opus-4.7':   ONE_M,
@@ -41,11 +43,13 @@ const CLAUDE_WINDOWS: Record<string, number> = {
   'opus-4.5':   TWO_HUNDRED_K,
   'opus-4.1':   TWO_HUNDRED_K,
   'opus-4':     TWO_HUNDRED_K,
+  'sonnet-5.5': ONE_M,
   'sonnet-5':   ONE_M,
   'sonnet-4.6': TWO_HUNDRED_K,
   'sonnet-4.5': TWO_HUNDRED_K,
   'sonnet-4':   TWO_HUNDRED_K,
   'sonnet-3.7': TWO_HUNDRED_K,
+  'haiku-5.5':  ONE_M,
   'haiku-4.5':  TWO_HUNDRED_K,
   'haiku-3.5':  TWO_HUNDRED_K,
   'haiku-3':    TWO_HUNDRED_K,

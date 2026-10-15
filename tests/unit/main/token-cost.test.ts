@@ -12,6 +12,15 @@ describe('normalizeModelVersion', () => {
     expect(normalizeModelVersion('claude-haiku-4-5')).toBe('haiku-4.5');
   });
 
+  it('handles the 5.x generation (opus/sonnet/haiku 5.5, fable 5.1)', () => {
+    expect(normalizeModelVersion('claude-opus-5-5')).toBe('opus-5.5');
+    expect(normalizeModelVersion('claude-sonnet-5-5')).toBe('sonnet-5.5');
+    expect(normalizeModelVersion('claude-haiku-5-5')).toBe('haiku-5.5');
+    expect(normalizeModelVersion('claude-fable-5')).toBe('fable-5');
+    expect(normalizeModelVersion('claude-fable-5-1')).toBe('fable-5.1');
+    expect(normalizeModelVersion('claude-fable')).toBe('fable');
+  });
+
   it('handles single-segment versions', () => {
     expect(normalizeModelVersion('claude-opus-4')).toBe('opus-4');
     expect(normalizeModelVersion('claude-sonnet-4')).toBe('sonnet-4');
@@ -168,9 +177,51 @@ describe('estimateCostUsd', () => {
   });
 
   it('calculates cost for sonnet-5', () => {
-    // sonnet-5: input $3/MTok, output $15/MTok (standard rates)
+    // sonnet-5: input $2/MTok, output $10/MTok (intro rate became permanent)
     const cost = estimateCostUsd('claude-sonnet-5', 1_000_000, 1_000_000, 0, 0, 0, false);
-    expect(cost).toBe(18); // $3 + $15
+    expect(cost).toBe(12); // $2 + $10
+  });
+
+  describe('Claude 5.x generation', () => {
+    const M = 1_000_000;
+
+    it('prices opus-5.5 at $4/$20 with a 2x fast tier ($8/$40)', () => {
+      expect(estimateCostUsd('claude-opus-5-5', M, M, 0, 0, 0, false)).toBe(24);
+      expect(estimateCostUsd('claude-opus-5-5', M, M, 0, 0, 0, true)).toBe(48);
+    });
+
+    it('prices opus-5.5 cache at 1.25x / 2x writes and 0.05x reads', () => {
+      expect(estimateCostUsd('claude-opus-5-5', 0, 0, M, 0, 0, false)).toBe(5);
+      expect(estimateCostUsd('claude-opus-5-5', 0, 0, 0, M, 0, false)).toBe(8);
+      expect(estimateCostUsd('claude-opus-5-5', 0, 0, 0, 0, M, false)).toBe(0.2);
+    });
+
+    it('prices sonnet-5.5 at $2/$10 with 0.05x cache reads', () => {
+      expect(estimateCostUsd('claude-sonnet-5-5', M, M, 0, 0, 0, false)).toBe(12);
+      expect(estimateCostUsd('claude-sonnet-5-5', 0, 0, M, 0, 0, false)).toBe(2.5);
+      expect(estimateCostUsd('claude-sonnet-5-5', 0, 0, 0, M, 0, false)).toBe(4);
+      expect(estimateCostUsd('claude-sonnet-5-5', 0, 0, 0, 0, M, false)).toBe(0.1);
+    });
+
+    it('keeps 0.1x cache reads for sonnet-5 and opus-5', () => {
+      expect(estimateCostUsd('claude-sonnet-5', 0, 0, 0, 0, M, false)).toBe(0.2);
+      expect(estimateCostUsd('claude-opus-5', 0, 0, 0, 0, M, false)).toBe(0.5);
+    });
+
+    it('prices haiku-5.5 at $0.10/$0.50 (<=100k prompt tier)', () => {
+      expect(estimateCostUsd('claude-haiku-5-5', M, M, 0, 0, 0, false)).toBe(0.6);
+      expect(estimateCostUsd('claude-haiku-5-5', 0, 0, M, 0, 0, false)).toBe(0.125);
+      expect(estimateCostUsd('claude-haiku-5-5', 0, 0, 0, M, 0, false)).toBe(0.2);
+      expect(estimateCostUsd('claude-haiku-5-5', 0, 0, 0, 0, M, false)).toBe(0.01);
+    });
+
+    it('prices fable-5.1 at $10/$50 with 0.025x cache reads (fable-5 stays 0.1x)', () => {
+      expect(estimateCostUsd('claude-fable-5-1', M, M, 0, 0, 0, false)).toBe(60);
+      expect(estimateCostUsd('claude-fable-5-1', 0, 0, M, 0, 0, false)).toBe(12.5);
+      expect(estimateCostUsd('claude-fable-5-1', 0, 0, 0, M, 0, false)).toBe(20);
+      expect(estimateCostUsd('claude-fable-5-1', 0, 0, 0, 0, M, false)).toBe(0.25);
+      expect(estimateCostUsd('claude-fable-5', 0, 0, 0, 0, M, false)).toBe(1);
+    });
   });
 
   it('calculates cost for sonnet-3.7', () => {
@@ -238,10 +289,31 @@ describe('estimateCostUsd', () => {
   });
 
   it('calculates OpenAI gpt-5.6 tier costs', () => {
-    expect(estimateCostUsd('gpt-5.6', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(35);
-    expect(estimateCostUsd('gpt-5.6-sol', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(35);
-    expect(estimateCostUsd('gpt-5.6-terra', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(17.5);
-    expect(estimateCostUsd('gpt-5.6-luna', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(7);
+    expect(estimateCostUsd('gpt-5.6', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(24); // sol rates
+    expect(estimateCostUsd('gpt-5.6-sol', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(24); // $4 + $20
+    expect(estimateCostUsd('gpt-5.6-terra', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(14); // $2 + $12
+    expect(estimateCostUsd('gpt-5.6-luna', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(1.4); // $0.20 + $1.20
+  });
+
+  it('calculates OpenAI gpt-6 family costs', () => {
+    expect(estimateCostUsd('gpt-6-astra', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(60); // $10 + $50
+    expect(estimateCostUsd('gpt-6-sol', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(12); // $2 + $10
+    expect(estimateCostUsd('gpt-6.1-sol', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(12); // $2 + $10
+    expect(estimateCostUsd('gpt-6-luna', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(0.6); // $0.10 + $0.50
+  });
+
+  it('prices gpt-6 family cache reads and writes per model', () => {
+    const M = 1_000_000;
+    // cached input: astra 0.1x, 6-sol 0.1x, 6.1-sol 0.05x, luna 0.1x
+    expect(estimateCostUsd('gpt-6-astra', 0, 0, 0, 0, M, false)).toBe(1);
+    expect(estimateCostUsd('gpt-6-sol', 0, 0, 0, 0, M, false)).toBe(0.2);
+    expect(estimateCostUsd('gpt-6.1-sol', 0, 0, 0, 0, M, false)).toBe(0.1);
+    expect(estimateCostUsd('gpt-6-luna', 0, 0, 0, 0, M, false)).toBe(0.01);
+    // cache writes: 1.25x input
+    expect(estimateCostUsd('gpt-6-astra', 0, 0, M, 0, 0, false)).toBe(12.5);
+    expect(estimateCostUsd('gpt-6-sol', 0, 0, M, 0, 0, false)).toBe(2.5);
+    expect(estimateCostUsd('gpt-6.1-sol', 0, 0, 0, M, 0, false)).toBe(2.5);
+    expect(estimateCostUsd('gpt-6-luna', 0, 0, M, 0, 0, false)).toBe(0.125);
   });
 
   it('calculates OpenAI gpt-5.2-codex cost', () => {
@@ -270,9 +342,9 @@ describe('estimateCostUsd', () => {
   });
 
   it('bills GPT-5.6 cache writes at 1.25x input', () => {
-    expect(estimateCostUsd('gpt-5.6-sol', 0, 0, 1_000_000, 0, 0, false)).toBe(6.25);
-    expect(estimateCostUsd('gpt-5.6-terra', 0, 0, 0, 1_000_000, 0, false)).toBe(3.125);
-    expect(estimateCostUsd('gpt-5.6-luna', 0, 0, 1_000_000, 0, 0, false)).toBe(1.25);
+    expect(estimateCostUsd('gpt-5.6-sol', 0, 0, 1_000_000, 0, 0, false)).toBe(5);
+    expect(estimateCostUsd('gpt-5.6-terra', 0, 0, 0, 1_000_000, 0, false)).toBe(2.5);
+    expect(estimateCostUsd('gpt-5.6-luna', 0, 0, 1_000_000, 0, 0, false)).toBe(0.25);
   });
 
   it('calculates Gemini cache read at 0.25x input', () => {

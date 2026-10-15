@@ -2,12 +2,16 @@
  * Hardcoded model pricing for estimated cost calculation.
  *
  * Sources:
- *   Anthropic: https://platform.claude.com/docs/en/about-claude/pricing  (verified 2026-07-30)
+ *   Anthropic: https://platform.claude.com/docs/en/about-claude/pricing  (verified 2026-10-15)
  *   Google:    https://ai.google.dev/gemini-api/docs/pricing             (verified 2026-07-10)
- *   OpenAI:    https://developers.openai.com/api/docs/pricing            (verified 2026-07-30)
+ *   OpenAI:    https://developers.openai.com/api/docs/pricing            (verified 2026-10-15)
  *
  * Cache multipliers are per-provider or per-model-generation
- * (see CLAUDE_CACHE / OPENAI_CACHE / OPENAI_CACHE_WITH_WRITES / GEMINI_CACHE).
+ * (see CLAUDE_CACHE* / OPENAI_CACHE* / GEMINI_CACHE).
+ *
+ * Costs are computed from totals aggregated per (model, is_fast_mode), not per
+ * request, so prompt-length surcharges (Haiku 5.5 >100k, OpenAI >272k) can't
+ * be applied; those models are billed at their short-prompt tier.
  * Copilot rows inherit multipliers from whichever provider-model they normalize to,
  * since Copilot sessions delegate to Claude, Gemini, or OpenAI under the hood.
  */
@@ -26,16 +30,25 @@ interface ModelPricing extends CacheMultipliers {
 
 // Claude: 5m write 1.25x, 1h write 2x, cache read 0.1x (per Anthropic docs).
 const CLAUDE_CACHE: CacheMultipliers = { cacheWrite5mMult: 1.25, cacheWrite1hMult: 2.0, cacheReadMult: 0.1 };
+// Opus 5.5 / Sonnet 5.5: same writes, cache reads cut to 0.05x.
+const CLAUDE_CACHE_READ_5PCT: CacheMultipliers = { ...CLAUDE_CACHE, cacheReadMult: 0.05 };
+// Fable 5.1: same writes, cache reads cut to 0.025x.
+const CLAUDE_CACHE_READ_2_5PCT: CacheMultipliers = { ...CLAUDE_CACHE, cacheReadMult: 0.025 };
 // OpenAI: cached input is 10% of input; most older models have no separate per-token write charge.
 const OPENAI_CACHE: CacheMultipliers = { cacheWrite5mMult: 0, cacheWrite1hMult: 0, cacheReadMult: 0.1 };
 // GPT-5.6 and later: cache writes are billed at 1.25x uncached input.
 const OPENAI_CACHE_WITH_WRITES: CacheMultipliers = { cacheWrite5mMult: 1.25, cacheWrite1hMult: 1.25, cacheReadMult: 0.1 };
+// GPT-6.1 Sol: cache writes as above, cached input cut to 5% of input.
+const OPENAI_CACHE_WITH_WRITES_READ_5PCT: CacheMultipliers = { ...OPENAI_CACHE_WITH_WRITES, cacheReadMult: 0.05 };
 // Gemini: cached input ≈ 25% of input on 2.5 Pro/Flash; no per-token write charge.
 const GEMINI_CACHE: CacheMultipliers = { cacheWrite5mMult: 0, cacheWrite1hMult: 0, cacheReadMult: 0.25 };
 
 // Keyed by normalized model version (e.g. "opus-4.6")
 const MODEL_PRICING: Record<string, ModelPricing> = {
+  'fable-5.1':  { input: 10,   output: 50,   ...CLAUDE_CACHE_READ_2_5PCT },
   'fable-5':    { input: 10,   output: 50,   ...CLAUDE_CACHE },
+  // Opus 5.5 is cheaper than Opus 5; fast mode is $8/$40, i.e. 2x base.
+  'opus-5.5':   { input: 4,    output: 20,   fastMult: 2, ...CLAUDE_CACHE_READ_5PCT },
   // Opus 5 keeps Opus 4.8 pricing; fast mode is $10/$50, i.e. 2x base.
   'opus-5':     { input: 5,    output: 25,   fastMult: 2, ...CLAUDE_CACHE },
   // Opus 4.8 fast mode is 2x base ($10/$50), cheaper than the legacy 6x fast tier.
@@ -45,13 +58,16 @@ const MODEL_PRICING: Record<string, ModelPricing> = {
   'opus-4.5':   { input: 5,    output: 25,   ...CLAUDE_CACHE },
   'opus-4.1':   { input: 15,   output: 75,   ...CLAUDE_CACHE },
   'opus-4':     { input: 15,   output: 75,   ...CLAUDE_CACHE },
-  // Sonnet 5 lists at $3/$15; an intro rate of $2/$10 runs through 2026-08-31.
-  // We bill at the standard rate (estimates run slightly high during the intro window).
-  'sonnet-5':   { input: 3,    output: 15,   ...CLAUDE_CACHE },
+  'sonnet-5.5': { input: 2,    output: 10,   ...CLAUDE_CACHE_READ_5PCT },
+  // Sonnet 5 launched at $3/$15 with a $2/$10 intro rate; Anthropic made $2/$10
+  // permanent (the 2026-09-01 increase was cancelled).
+  'sonnet-5':   { input: 2,    output: 10,   ...CLAUDE_CACHE },
   'sonnet-4.6': { input: 3,    output: 15,   ...CLAUDE_CACHE },
   'sonnet-4.5': { input: 3,    output: 15,   ...CLAUDE_CACHE },
   'sonnet-4':   { input: 3,    output: 15,   ...CLAUDE_CACHE },
   'sonnet-3.7': { input: 3,    output: 15,   ...CLAUDE_CACHE },
+  // Haiku 5.5 is $0.50/$2.50 for prompts over 100k tokens (see header note); we bill the <=100k tier.
+  'haiku-5.5':  { input: 0.10, output: 0.50, ...CLAUDE_CACHE },
   'haiku-4.5':  { input: 1,    output: 5,    ...CLAUDE_CACHE },
   'haiku-3.5':  { input: 0.80, output: 4,    ...CLAUDE_CACHE },
   'haiku-3':    { input: 0.25, output: 1.25, ...CLAUDE_CACHE },
@@ -77,10 +93,16 @@ const GEMINI_PRICING: Record<string, ModelPricing> = {
  * OpenAI model pricing. Codex models use the same underlying API pricing.
  */
 const OPENAI_PRICING: Record<string, ModelPricing> = {
-  'gpt-5.6':            { input: 5.00,  output: 30.00, ...OPENAI_CACHE_WITH_WRITES },
-  'gpt-5.6-sol':        { input: 5.00,  output: 30.00, ...OPENAI_CACHE_WITH_WRITES },
-  'gpt-5.6-terra':      { input: 2.50,  output: 15.00, ...OPENAI_CACHE_WITH_WRITES },
-  'gpt-5.6-luna':       { input: 1.00,  output: 6.00,  ...OPENAI_CACHE_WITH_WRITES },
+  // Short-context (<=272K) standard tier. Long context is 2x; we bill the short tier.
+  'gpt-6-astra':        { input: 10.00, output: 50.00, ...OPENAI_CACHE_WITH_WRITES },
+  'gpt-6.1-sol':        { input: 2.00,  output: 10.00, ...OPENAI_CACHE_WITH_WRITES_READ_5PCT },
+  'gpt-6-sol':          { input: 2.00,  output: 10.00, ...OPENAI_CACHE_WITH_WRITES },
+  'gpt-6-luna':         { input: 0.10,  output: 0.50,  ...OPENAI_CACHE_WITH_WRITES },
+  // GPT-5.6 Sol is on promotional pricing through at least 2026-11-21.
+  'gpt-5.6':            { input: 4.00,  output: 20.00, ...OPENAI_CACHE_WITH_WRITES },
+  'gpt-5.6-sol':        { input: 4.00,  output: 20.00, ...OPENAI_CACHE_WITH_WRITES },
+  'gpt-5.6-terra':      { input: 2.00,  output: 12.00, ...OPENAI_CACHE_WITH_WRITES },
+  'gpt-5.6-luna':       { input: 0.20,  output: 1.20,  ...OPENAI_CACHE_WITH_WRITES },
   'gpt-5.5':            { input: 5.00,  output: 30.00, ...OPENAI_CACHE },
   'gpt-5.4':            { input: 2.50,  output: 15.00, ...OPENAI_CACHE },
   'gpt-5.4-mini':       { input: 0.75,  output: 4.50,  ...OPENAI_CACHE },
@@ -102,6 +124,7 @@ const FAST_MODE_MULTIPLIER = 6;
  * "claude-opus-4-6" → "opus-4.6"
  * "claude-sonnet-4-5-20251022" → "sonnet-4.5"
  * "claude-haiku-4-5" → "haiku-4.5"
+ * "claude-fable-5-1" → "fable-5.1"
  */
 export function normalizeModelVersion(model: string): string {
   // Strip "claude-" prefix
@@ -109,7 +132,7 @@ export function normalizeModelVersion(model: string): string {
   // Strip date suffix like "-20251022"
   name = name.replace(/-\d{8}$/, '');
   // Known families and their position in the name
-  const families = ['opus', 'sonnet', 'haiku'];
+  const families = ['fable', 'opus', 'sonnet', 'haiku'];
   for (const family of families) {
     if (name.startsWith(family)) {
       const versionPart = name.slice(family.length + 1); // skip "family-"
