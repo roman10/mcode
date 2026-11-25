@@ -21,6 +21,13 @@ describe('normalizeModelVersion', () => {
     expect(normalizeModelVersion('claude-fable')).toBe('fable');
   });
 
+  it('handles fable 5.2 and the mythos family', () => {
+    expect(normalizeModelVersion('claude-fable-5-2')).toBe('fable-5.2');
+    expect(normalizeModelVersion('claude-mythos-5-2')).toBe('mythos-5.2');
+    expect(normalizeModelVersion('claude-mythos-5-1')).toBe('mythos-5.1');
+    expect(normalizeModelVersion('claude-mythos-5')).toBe('mythos-5');
+  });
+
   it('handles single-segment versions', () => {
     expect(normalizeModelVersion('claude-opus-4')).toBe('opus-4');
     expect(normalizeModelVersion('claude-sonnet-4')).toBe('sonnet-4');
@@ -48,6 +55,11 @@ describe('normalizeModelVersion', () => {
 });
 
 describe('normalizeModelFamily', () => {
+  it('detects mythos', () => {
+    expect(normalizeModelFamily('claude-mythos-5-2')).toBe('mythos');
+    expect(normalizeModelFamily('mythos-5.1')).toBe('mythos');
+  });
+
   it('detects fable', () => {
     expect(normalizeModelFamily('claude-fable-5')).toBe('fable');
   });
@@ -222,6 +234,24 @@ describe('estimateCostUsd', () => {
       expect(estimateCostUsd('claude-fable-5-1', 0, 0, 0, 0, M, false)).toBe(0.25);
       expect(estimateCostUsd('claude-fable-5', 0, 0, 0, 0, M, false)).toBe(1);
     });
+
+    it('prices fable-5.2 at $8/$40 with 0.025x cache reads and a 2x fast tier ($16/$80)', () => {
+      expect(estimateCostUsd('claude-fable-5-2', M, M, 0, 0, 0, false)).toBe(48);
+      expect(estimateCostUsd('claude-fable-5-2', M, M, 0, 0, 0, true)).toBe(96);
+      expect(estimateCostUsd('claude-fable-5-2', 0, 0, M, 0, 0, false)).toBe(10);
+      expect(estimateCostUsd('claude-fable-5-2', 0, 0, 0, M, 0, false)).toBe(16);
+      expect(estimateCostUsd('claude-fable-5-2', 0, 0, 0, 0, M, false)).toBe(0.2);
+    });
+
+    it('prices mythos models like their fable counterparts', () => {
+      expect(estimateCostUsd('claude-mythos-5-2', M, M, 0, 0, 0, false)).toBe(48);
+      expect(estimateCostUsd('claude-mythos-5-2', M, M, 0, 0, 0, true)).toBe(96);
+      expect(estimateCostUsd('claude-mythos-5-2', 0, 0, 0, 0, M, false)).toBe(0.2);
+      expect(estimateCostUsd('claude-mythos-5-1', M, M, 0, 0, 0, false)).toBe(60);
+      expect(estimateCostUsd('claude-mythos-5-1', 0, 0, 0, 0, M, false)).toBe(0.25);
+      expect(estimateCostUsd('claude-mythos-5', M, M, 0, 0, 0, false)).toBe(60);
+      expect(estimateCostUsd('claude-mythos-5', 0, 0, 0, 0, M, false)).toBe(1);
+    });
   });
 
   it('calculates cost for sonnet-3.7', () => {
@@ -300,6 +330,19 @@ describe('estimateCostUsd', () => {
     expect(estimateCostUsd('gpt-6-sol', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(12); // $2 + $10
     expect(estimateCostUsd('gpt-6.1-sol', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(12); // $2 + $10
     expect(estimateCostUsd('gpt-6-luna', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(0.6); // $0.10 + $0.50
+  });
+
+  it('calculates OpenAI gpt-6.1-terra and gpt-6.2 family costs', () => {
+    const M = 1_000_000;
+    expect(estimateCostUsd('gpt-6.2-astra', M, M, 0, 0, 0, false)).toBe(48); // $8 + $40
+    expect(estimateCostUsd('gpt-6.2-sol', M, M, 0, 0, 0, false)).toBe(12); // $2 + $10
+    expect(estimateCostUsd('gpt-6.1-terra', M, M, 0, 0, 0, false)).toBe(6); // $1 + $5
+    // cached input 0.05x, cache writes 1.25x
+    expect(estimateCostUsd('gpt-6.2-astra', 0, 0, 0, 0, M, false)).toBe(0.4);
+    expect(estimateCostUsd('gpt-6.2-sol', 0, 0, 0, 0, M, false)).toBe(0.1);
+    expect(estimateCostUsd('gpt-6.1-terra', 0, 0, 0, 0, M, false)).toBe(0.05);
+    expect(estimateCostUsd('gpt-6.2-astra', 0, 0, M, 0, 0, false)).toBe(10);
+    expect(estimateCostUsd('gpt-6.1-terra', 0, 0, M, 0, 0, false)).toBe(1.25);
   });
 
   it('prices gpt-6 family cache reads and writes per model', () => {

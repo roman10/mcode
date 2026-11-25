@@ -2,9 +2,9 @@
  * Hardcoded model pricing for estimated cost calculation.
  *
  * Sources:
- *   Anthropic: https://platform.claude.com/docs/en/about-claude/pricing  (verified 2026-10-15)
+ *   Anthropic: https://platform.claude.com/docs/en/about-claude/pricing  (verified 2026-11-25)
  *   Google:    https://ai.google.dev/gemini-api/docs/pricing             (verified 2026-07-10)
- *   OpenAI:    https://developers.openai.com/api/docs/pricing            (verified 2026-10-15)
+ *   OpenAI:    https://developers.openai.com/api/docs/pricing            (verified 2026-11-25)
  *
  * Cache multipliers are per-provider or per-model-generation
  * (see CLAUDE_CACHE* / OPENAI_CACHE* / GEMINI_CACHE).
@@ -32,21 +32,27 @@ interface ModelPricing extends CacheMultipliers {
 const CLAUDE_CACHE: CacheMultipliers = { cacheWrite5mMult: 1.25, cacheWrite1hMult: 2.0, cacheReadMult: 0.1 };
 // Opus 5.5 / Sonnet 5.5: same writes, cache reads cut to 0.05x.
 const CLAUDE_CACHE_READ_5PCT: CacheMultipliers = { ...CLAUDE_CACHE, cacheReadMult: 0.05 };
-// Fable 5.1: same writes, cache reads cut to 0.025x.
+// Fable/Mythos 5.1 and 5.2: same writes, cache reads cut to 0.025x.
 const CLAUDE_CACHE_READ_2_5PCT: CacheMultipliers = { ...CLAUDE_CACHE, cacheReadMult: 0.025 };
 // OpenAI: cached input is 10% of input; most older models have no separate per-token write charge.
 const OPENAI_CACHE: CacheMultipliers = { cacheWrite5mMult: 0, cacheWrite1hMult: 0, cacheReadMult: 0.1 };
 // GPT-5.6 and later: cache writes are billed at 1.25x uncached input.
 const OPENAI_CACHE_WITH_WRITES: CacheMultipliers = { cacheWrite5mMult: 1.25, cacheWrite1hMult: 1.25, cacheReadMult: 0.1 };
-// GPT-6.1 Sol: cache writes as above, cached input cut to 5% of input.
+// GPT-6.1 Sol/Terra and GPT-6.2: cache writes as above, cached input cut to 5% of input.
 const OPENAI_CACHE_WITH_WRITES_READ_5PCT: CacheMultipliers = { ...OPENAI_CACHE_WITH_WRITES, cacheReadMult: 0.05 };
 // Gemini: cached input ≈ 25% of input on 2.5 Pro/Flash; no per-token write charge.
 const GEMINI_CACHE: CacheMultipliers = { cacheWrite5mMult: 0, cacheWrite1hMult: 0, cacheReadMult: 0.25 };
 
 // Keyed by normalized model version (e.g. "opus-4.6")
 const MODEL_PRICING: Record<string, ModelPricing> = {
+  // Fable 5.2 is cheaper than Fable 5.1; fast mode is $16/$80, i.e. 2x base.
+  'fable-5.2':  { input: 8,    output: 40,   fastMult: 2, ...CLAUDE_CACHE_READ_2_5PCT },
   'fable-5.1':  { input: 10,   output: 50,   ...CLAUDE_CACHE_READ_2_5PCT },
   'fable-5':    { input: 10,   output: 50,   ...CLAUDE_CACHE },
+  // Mythos (limited availability) is priced identically to the matching Fable release.
+  'mythos-5.2': { input: 8,    output: 40,   fastMult: 2, ...CLAUDE_CACHE_READ_2_5PCT },
+  'mythos-5.1': { input: 10,   output: 50,   ...CLAUDE_CACHE_READ_2_5PCT },
+  'mythos-5':   { input: 10,   output: 50,   ...CLAUDE_CACHE },
   // Opus 5.5 is cheaper than Opus 5; fast mode is $8/$40, i.e. 2x base.
   'opus-5.5':   { input: 4,    output: 20,   fastMult: 2, ...CLAUDE_CACHE_READ_5PCT },
   // Opus 5 keeps Opus 4.8 pricing; fast mode is $10/$50, i.e. 2x base.
@@ -94,11 +100,14 @@ const GEMINI_PRICING: Record<string, ModelPricing> = {
  */
 const OPENAI_PRICING: Record<string, ModelPricing> = {
   // Short-context (<=272K) standard tier. Long context is 2x; we bill the short tier.
+  'gpt-6.2-astra':      { input: 8.00,  output: 40.00, ...OPENAI_CACHE_WITH_WRITES_READ_5PCT },
+  'gpt-6.2-sol':        { input: 2.00,  output: 10.00, ...OPENAI_CACHE_WITH_WRITES_READ_5PCT },
   'gpt-6-astra':        { input: 10.00, output: 50.00, ...OPENAI_CACHE_WITH_WRITES },
   'gpt-6.1-sol':        { input: 2.00,  output: 10.00, ...OPENAI_CACHE_WITH_WRITES_READ_5PCT },
+  'gpt-6.1-terra':      { input: 1.00,  output: 5.00,  ...OPENAI_CACHE_WITH_WRITES_READ_5PCT },
   'gpt-6-sol':          { input: 2.00,  output: 10.00, ...OPENAI_CACHE_WITH_WRITES },
   'gpt-6-luna':         { input: 0.10,  output: 0.50,  ...OPENAI_CACHE_WITH_WRITES },
-  // GPT-5.6 Sol is on promotional pricing through at least 2026-11-21.
+  // GPT-5.6 Sol is on promotional pricing through 2026-11-30.
   'gpt-5.6':            { input: 4.00,  output: 20.00, ...OPENAI_CACHE_WITH_WRITES },
   'gpt-5.6-sol':        { input: 4.00,  output: 20.00, ...OPENAI_CACHE_WITH_WRITES },
   'gpt-5.6-terra':      { input: 2.00,  output: 12.00, ...OPENAI_CACHE_WITH_WRITES },
@@ -125,6 +134,7 @@ const FAST_MODE_MULTIPLIER = 6;
  * "claude-sonnet-4-5-20251022" → "sonnet-4.5"
  * "claude-haiku-4-5" → "haiku-4.5"
  * "claude-fable-5-1" → "fable-5.1"
+ * "claude-mythos-5-2" → "mythos-5.2"
  */
 export function normalizeModelVersion(model: string): string {
   // Strip "claude-" prefix
@@ -132,7 +142,7 @@ export function normalizeModelVersion(model: string): string {
   // Strip date suffix like "-20251022"
   name = name.replace(/-\d{8}$/, '');
   // Known families and their position in the name
-  const families = ['fable', 'opus', 'sonnet', 'haiku'];
+  const families = ['fable', 'mythos', 'opus', 'sonnet', 'haiku'];
   for (const family of families) {
     if (name.startsWith(family)) {
       const versionPart = name.slice(family.length + 1); // skip "family-"
@@ -169,10 +179,11 @@ export function normalizeCopilotModel(model: string): string {
   return model;
 }
 
-/** Normalize to family name: "fable", "opus", "sonnet", "haiku", "gpt", or "unknown". */
+/** Normalize to family name: "fable", "mythos", "opus", "sonnet", "haiku", "gpt", or "unknown". */
 export function normalizeModelFamily(model: string): string {
   const lower = model.toLowerCase();
   if (lower.includes('fable')) return 'fable';
+  if (lower.includes('mythos')) return 'mythos';
   if (lower.includes('opus')) return 'opus';
   if (lower.includes('sonnet')) return 'sonnet';
   if (lower.includes('haiku')) return 'haiku';

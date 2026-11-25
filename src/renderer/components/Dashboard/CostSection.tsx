@@ -42,6 +42,7 @@ function tokenTooltip(entry: TokenHeatmapEntry): string {
 
 const modelFamilyColors: Record<string, string> = {
   fable: 'bg-fuchsia-900/80 text-fuchsia-300',
+  mythos: 'bg-rose-900/80 text-rose-300',
   opus: 'bg-purple-900/80 text-purple-300',
   sonnet: 'bg-blue-900/80 text-blue-300',
   haiku: 'bg-green-900/80 text-green-300',

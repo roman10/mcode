@@ -33,8 +33,12 @@ const TWO_HUNDRED_K = 200_000;
 // only on plans where 1M is the default; the rest are 200K and bump to 1M only
 // when the user has actually exercised the [1m] variant (see scanner below).
 const CLAUDE_WINDOWS: Record<string, number> = {
+  'fable-5.2':  ONE_M,
   'fable-5.1':  ONE_M,
   'fable-5':    ONE_M,
+  'mythos-5.2': ONE_M,
+  'mythos-5.1': ONE_M,
+  'mythos-5':   ONE_M,
   'opus-5.5':   ONE_M,
   'opus-5':     ONE_M,
   'opus-4.8':   ONE_M,
