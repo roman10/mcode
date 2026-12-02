@@ -45,10 +45,11 @@ function KanbanLayout(): React.JSX.Element {
     [kanbanExpandedSessionId, sessions],
   );
 
-  // Auto-collapse if expanded session is deleted or ended
+  // Auto-collapse if the expanded session is deleted. Ending is handled on the
+  // status *transition* in useSessionSubscriptions, so an already-ended session
+  // can still be expanded to show its resume prompt.
   useEffect(() => {
-    if (!kanbanExpandedSessionId) return;
-    if (!expandedSession || expandedSession.status === 'ended') {
+    if (kanbanExpandedSessionId && !expandedSession) {
       clearKanbanExpand();
     }
   }, [clearKanbanExpand, expandedSession, kanbanExpandedSessionId]);

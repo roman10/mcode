@@ -121,7 +121,10 @@ function KanbanCard({
               </button>
             </Tooltip>
           )}
-          <Tooltip content="Open terminal (Cmd+Enter)" side="top">
+          <Tooltip
+            content={session.status === 'ended' ? 'View / Resume session (Cmd+Enter)' : 'Open terminal (Cmd+Enter)'}
+            side="top"
+          >
             <button
               className="text-xs text-text-secondary hover:text-text-primary px-1"
               onClick={(e) => {

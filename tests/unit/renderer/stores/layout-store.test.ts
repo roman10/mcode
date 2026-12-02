@@ -271,6 +271,22 @@ describe('layout-store', () => {
 
       expect(getTree()).toBe('session:s2');
     });
+
+    it('retargets the kanban expansion to the replacement session', () => {
+      // Ended sessions have no mosaic tile, so this must work with a null tree.
+      useLayoutStore.getState().expandKanbanSession('s1');
+      useLayoutStore.getState().replaceTile('s1', 's2');
+
+      expect(useLayoutStore.getState().kanbanExpandedSessionId).toBe('s2');
+      expect(getTree()).toBeNull();
+    });
+
+    it('leaves an unrelated kanban expansion untouched', () => {
+      useLayoutStore.getState().expandKanbanSession('other');
+      useLayoutStore.getState().replaceTile('s1', 's2');
+
+      expect(useLayoutStore.getState().kanbanExpandedSessionId).toBe('other');
+    });
   });
 
   describe('addTileAdjacent', () => {

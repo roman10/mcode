@@ -99,6 +99,11 @@ function HandoffDialog({ open, sourceSession, onOpenChange }: HandoffDialogProps
         // No-op when the listener already added it.
         layout.addTile(newSession.sessionId);
       }
+      // Kanban: the fork takes over the source's expanded view (idempotent if
+      // replaceTile above already retargeted it).
+      if (layout.kanbanExpandedSessionId === sourceSession.sessionId) {
+        layout.expandKanbanSession(newSession.sessionId);
+      }
       layout.persist();
       layout.focusTile(`session:${newSession.sessionId}`);
       onOpenChange(false);

@@ -395,10 +395,17 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
 
   replaceTile: (oldSessionId, newSessionId) =>
     set((state) => {
-      if (!state.mosaicTree) return state;
+      // Kanban shows a single expanded session rather than a mosaic leaf, so
+      // the replacement must take over that expansion too.
+      const kanbanExpandedSessionId =
+        state.kanbanExpandedSessionId === oldSessionId
+          ? newSessionId
+          : state.kanbanExpandedSessionId;
+      if (!state.mosaicTree) return { kanbanExpandedSessionId };
       const oldTile = tileId(oldSessionId);
       const newTile = tileId(newSessionId);
       return {
+        kanbanExpandedSessionId,
         mosaicTree: replaceLeaf(state.mosaicTree, oldTile, newTile),
         // Keep the overlay leaf valid across a CLI handoff while expanded.
         maximizedTree: state.maximizedTree

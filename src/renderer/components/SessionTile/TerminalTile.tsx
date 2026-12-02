@@ -208,7 +208,7 @@ function TerminalTile({ sessionId }: TerminalTileProps): React.JSX.Element {
   // Auto-close the tile when the session *transitions* to ended (not on mount).
   // If a tile is opened for an already-ended session, keep it open with SessionEndedPrompt.
   // Always remove the tile from the mosaic tree regardless of view mode — the kanban
-  // expansion is separately auto-collapsed by KanbanLayout's own useEffect.
+  // expansion is separately collapsed on the same transition in useSessionSubscriptions.
   const prevStatusRef = useRef(status);
   useEffect(() => {
     const wasEnded = prevStatusRef.current === 'ended';

@@ -16,6 +16,8 @@ const mockAddTerminal = vi.fn();
 const mockPruneTerminals = vi.fn();
 const mockSetExitCode = vi.fn();
 const mockHandleSearchEvent = vi.fn();
+const mockClearKanbanExpand = vi.fn();
+const layoutState: { kanbanExpandedSessionId: string | null } = { kanbanExpandedSessionId: null };
 
 // Track sessions in a mutable object so the onUpdated callback
 // can read prevStatus via useSessionStore.getState().sessions
@@ -38,15 +40,20 @@ vi.mock('../../../../src/renderer/stores/session-store', () => {
   return { useSessionStore: store };
 });
 
-vi.mock('../../../../src/renderer/stores/layout-store', () => ({
-  useLayoutStore: vi.fn((selector: (s: unknown) => unknown) =>
+vi.mock('../../../../src/renderer/stores/layout-store', () => {
+  const store = vi.fn((selector: (s: unknown) => unknown) =>
     selector({
       removeTile: mockRemoveTile,
       addTile: mockAddTile,
       persist: mockPersist,
     }),
-  ),
-}));
+  );
+  (store as unknown as Record<string, unknown>).getState = vi.fn(() => ({
+    kanbanExpandedSessionId: layoutState.kanbanExpandedSessionId,
+    clearKanbanExpand: mockClearKanbanExpand,
+  }));
+  return { useLayoutStore: store };
+});
 
 vi.mock('../../../../src/renderer/stores/task-store', () => ({
   useTaskStore: vi.fn((selector: (s: unknown) => unknown) =>
@@ -133,6 +140,7 @@ describe('useSessionSubscriptions', () => {
     onDeletedBatchCb = null;
     // Clear sessions state
     for (const key of Object.keys(sessionsState)) delete sessionsState[key];
+    layoutState.kanbanExpandedSessionId = null;
 
     // Re-run the hook to register fresh callbacks
     useSessionSubscriptions();
@@ -154,6 +162,33 @@ describe('useSessionSubscriptions', () => {
     expect(mockRemoveTile).toHaveBeenCalledWith('s1');
     expect(mockRemoveTerminal).toHaveBeenCalledWith('s1');
     expect(mockPersist).toHaveBeenCalled();
+  });
+
+  it('collapses the kanban expansion when the expanded session transitions to ended', () => {
+    sessionsState['s1'] = { status: 'active' };
+    layoutState.kanbanExpandedSessionId = 's1';
+
+    onUpdatedCb!({ sessionId: 's1', status: 'ended', attentionLevel: 'none' });
+
+    expect(mockClearKanbanExpand).toHaveBeenCalled();
+  });
+
+  it('keeps the kanban expansion when a different session ends', () => {
+    sessionsState['s1'] = { status: 'active' };
+    layoutState.kanbanExpandedSessionId = 's2';
+
+    onUpdatedCb!({ sessionId: 's1', status: 'ended', attentionLevel: 'none' });
+
+    expect(mockClearKanbanExpand).not.toHaveBeenCalled();
+  });
+
+  it('keeps the kanban expansion for an already-ended session (resume prompt)', () => {
+    sessionsState['s1'] = { status: 'ended' };
+    layoutState.kanbanExpandedSessionId = 's1';
+
+    onUpdatedCb!({ sessionId: 's1', status: 'ended', attentionLevel: 'none' });
+
+    expect(mockClearKanbanExpand).not.toHaveBeenCalled();
   });
 
   it('does not call removeTerminal when session status is not ended', () => {

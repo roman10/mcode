@@ -18,6 +18,8 @@ import {
   waitForKanbanCollapse,
   type SessionInfo,
   resetTestState,
+  sleep,
+  pollUntil,
 } from '../helpers';
 
 describe('kanban layout', () => {
@@ -131,6 +133,43 @@ describe('kanban layout', () => {
 
     const after = await getKanbanState(client);
     expect(after.expandedSessionId).toBeNull();
+  });
+
+  it('keeps an already-ended session expanded so it can be resumed', async () => {
+    await setViewMode(client, 'kanban');
+
+    const session = await createLiveClaudeTestSession(client);
+    sessionIds.push(session.sessionId);
+
+    // Make the session resumable (and prevent auto-delete on end)
+    await injectHookEvent(client, session.sessionId, 'SessionStart', {
+      claudeSessionId: `kanban-resume-test-${Date.now()}`,
+    });
+
+    await killAndWaitEnded(client, session.sessionId);
+    await waitForKanbanColumn(client, session.sessionId, 'completed');
+
+    // Opening a completed card must stay expanded (showing the resume prompt),
+    // not bounce straight back to the board.
+    await expandKanbanSession(client, session.sessionId);
+    await sleep(500);
+    expect((await getKanbanState(client)).expandedSessionId).toBe(session.sessionId);
+
+    // Resuming from the expanded view keeps it expanded on the live session.
+    await client.callToolJson<SessionInfo>('session_resume', { sessionId: session.sessionId });
+    await pollUntil(
+      async () => {
+        const state = await getKanbanState(client);
+        return !(state.columns['completed'] ?? []).some((s) => s.sessionId === session.sessionId);
+      },
+      10000,
+      'Timeout waiting for resumed session to leave the completed column',
+    );
+    expect((await getKanbanState(client)).expandedSessionId).toBe(session.sessionId);
+
+    // A subsequent end transition while expanded still auto-collapses.
+    await killAndWaitEnded(client, session.sessionId);
+    await waitForKanbanCollapse(client);
   });
 
   it('clears expansion when switching view modes', async () => {

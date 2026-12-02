@@ -40,9 +40,16 @@ export function useSessionSubscriptions(): void {
       // This centralised cleanup is needed because in kanban mode TerminalTile
       // components are not mounted for non-expanded sessions, so their
       // auto-close useEffect never fires and zombie tiles accumulate.
+      // Kanban expansion follows the same transition-only rule as tiles: a
+      // session that ends while expanded returns to the board, but opening an
+      // already-ended session stays expanded so its resume prompt is reachable.
       if (justEnded) {
         removeTile(session.sessionId);
         useTerminalPanelStore.getState().removeTerminal(session.sessionId);
+        const layout = useLayoutStore.getState();
+        if (layout.kanbanExpandedSessionId === session.sessionId) {
+          layout.clearKanbanExpand();
+        }
         persist();
       }
 
