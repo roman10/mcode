@@ -13,7 +13,7 @@ export function registerPromptHistoryTools(
     },
     annotations: { readOnlyHint: true },
   }, async ({ limit }) => {
-    const entries = ctx.inputTracker.recentPrompts(limit);
+    const entries = await ctx.inputTracker.recentPrompts(limit);
     return {
       content: [{ type: 'text', text: JSON.stringify(entries, null, 2) }],
     };
@@ -27,7 +27,7 @@ export function registerPromptHistoryTools(
     },
     annotations: { readOnlyHint: true },
   }, async ({ query, limit }) => {
-    const entries = ctx.inputTracker.searchPrompts(query, limit);
+    const entries = await ctx.inputTracker.searchPrompts(query, limit);
     return {
       content: [{ type: 'text', text: JSON.stringify(entries, null, 2) }],
     };
@@ -50,7 +50,7 @@ export function registerPromptHistoryTools(
     description: 'List only pinned prompt history entries.',
     annotations: { readOnlyHint: true },
   }, async () => {
-    const all = ctx.inputTracker.recentPrompts(500);
+    const all = await ctx.inputTracker.recentPrompts(500);
     const pinned = all.filter((e) => e.isPinned);
     return {
       content: [{ type: 'text', text: JSON.stringify(pinned, null, 2) }],
