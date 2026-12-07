@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useSessionStore } from '../../stores/session-store';
 import { useLayoutStore } from '../../stores/layout-store';
 import { ErrorBoundary, ErrorFallback } from '../shared/ErrorBoundary';
+import KanbanBoard from './KanbanBoard';
 import KanbanColumn from './KanbanColumn';
 import KanbanExpandedContent from './KanbanExpandedContent';
 import { KANBAN_COLUMNS, groupSessionsByColumn } from './kanban-utils';
@@ -129,10 +130,9 @@ function KanbanLayout(): React.JSX.Element {
   }
 
   return (
-    <div
-      ref={boardRef}
-      className="flex h-full w-full gap-3 p-3 overflow-x-auto outline-none"
-      tabIndex={-1}
+    <KanbanBoard
+      boardRef={boardRef}
+      sessionIdsByColumn={groupedSessionIds}
       onKeyDown={handleKeyDown}
     >
       {KANBAN_COLUMNS.map((column) => (
@@ -149,7 +149,7 @@ function KanbanLayout(): React.JSX.Element {
           onClearAll={column.id === 'completed' ? handleClearCompleted : undefined}
         />
       ))}
-    </div>
+    </KanbanBoard>
   );
 }
 

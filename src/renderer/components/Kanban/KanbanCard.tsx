@@ -44,6 +44,7 @@ function KanbanCard({
 
   return (
     <div
+      data-kanban-session={sessionId}
       className={`group rounded-md cursor-pointer transition-colors ${attentionBorder} ${
         isSelected
           ? 'bg-bg-elevated ring-1 ring-border-focus'

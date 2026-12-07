@@ -27,7 +27,10 @@ function KanbanColumn({
   return (
     <div className="flex flex-col min-w-[200px] flex-1">
       {/* Column header */}
-      <div className={`flex items-center gap-2 px-3 py-2 border-t-2 ${column.accentColor} bg-bg-secondary rounded-t-md`}>
+      <div
+        data-kanban-header={column.id}
+        className={`flex items-center gap-2 px-3 py-2 border-t-2 ${column.accentColor} bg-bg-secondary rounded-t-md`}
+      >
         <span className="text-sm font-medium text-text-primary">{column.label}</span>
         <span className="text-xs text-text-muted bg-bg-primary px-1.5 py-0.5 rounded-full">
           {sessionIds.length}
