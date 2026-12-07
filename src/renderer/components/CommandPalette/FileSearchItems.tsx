@@ -1,14 +1,12 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { Command } from 'cmdk';
-import uFuzzy from '@leeoniya/ufuzzy';
+import { useFileMatches } from './use-file-matches';
 import { useLayoutStore } from '../../stores/layout-store';
 import { useSessionStore } from '../../stores/session-store';
 import { normalizeCwd } from '../../utils/path-utils';
 import { getFileIcon } from '../../utils/file-icons';
 import HighlightedText from './HighlightedText';
 import { dedupeFileEntries, type FileEntry } from './file-entry-dedup';
-
-const uf = new uFuzzy({ intraMode: 1 });
 
 interface FilteredEntry extends FileEntry {
   ranges: number[] | null;
@@ -80,43 +78,21 @@ function FileSearchItems({ query, onClose }: FileSearchItemsProps): React.JSX.El
       setLoading(false);
       return;
     }
+    let cancelled = false;
     setLoading(true);
     Promise.allSettled(
       uniqueCwds.map((cwd) => window.mcode.files.list(cwd).then((r) => ({ cwd, files: r.files }))),
     ).then((results) => {
+      if (cancelled) return;
       const fulfilled = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
       setEntries(dedupeFileEntries(fulfilled, primaryCwd));
       setRepoCount(uniqueCwds.length);
       setLoading(false);
     });
+    return () => { cancelled = true; };
   }, [uniqueCwds, primaryCwd]);
 
-  // Build path array for uFuzzy (parallel to entries)
-  const paths = useMemo(() => entries.map((e) => e.path), [entries]);
-
-  // Fuzzy filter
-  const filtered = useMemo((): FilteredEntry[] => {
-    if (!query.trim()) {
-      // Show first 50 files, primary repo first (already ordered by uniqueCwds)
-      return entries.slice(0, 50).map((e) => ({ ...e, ranges: null }));
-    }
-
-    const idxs = uf.filter(paths, query);
-    if (!idxs || idxs.length === 0) return [];
-
-    const info = uf.info(idxs, paths, query);
-    const order = uf.sort(info, paths, query);
-
-    return order.slice(0, 50).map((sortIdx) => {
-      const fileIdx = info.idx[sortIdx];
-      const entry = entries[fileIdx];
-      return {
-        ...entry,
-        ranges: (info.ranges[sortIdx] ?? null) as number[] | null,
-      };
-    });
-  }, [entries, paths, query]);
-
+  const filtered = useFileMatches(entries, query);
   const multiRepo = repoCount > 1;
 
   const handleSelect = useCallback(
@@ -145,6 +121,10 @@ function FileSearchItems({ query, onClose }: FileSearchItemsProps): React.JSX.El
         No session open — create a session first.
       </Command.Empty>
     );
+  }
+
+  if (filtered === null) {
+    return <Command.Empty className="px-4 py-6 text-center text-sm text-text-muted">Searching files...</Command.Empty>;
   }
 
   if (filtered.length === 0 && query.trim()) {
