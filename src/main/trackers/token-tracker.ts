@@ -5,7 +5,9 @@ import { logger } from '../logger';
 import type { InputTracker } from './input-tracker';
 import { estimateCostUsd, normalizeModelFamily } from './token-cost';
 import { getContextWindow, setClaudeConfigPathsProvider } from './model-context';
-import { localDateStr, enumerateDates } from './date-utils';
+import { localDateStr } from './date-utils';
+import { readQuery } from '../read-queries';
+import { LruMap } from '../lru-map';
 import type {
   HookEvent,
   SessionTokenUsage,
@@ -44,10 +46,6 @@ interface UsageRow extends TokenAggRow {
   last_ts: string | null;
 }
 
-interface HeatmapModelRow extends TokenAggRow {
-  date: string;
-}
-
 interface WeekRow {
   output_tokens: number;
   message_count: number;
@@ -66,6 +64,7 @@ export class TokenTracker {
   private codexScanner: CodexScanner;
   private backgroundTimer: ReturnType<typeof setInterval> | null = null;
   private scanning = false;
+  private readonly heatmaps = new LruMap<string, Promise<TokenHeatmapEntry[]>>(8);
 
   constructor(
     getWebContents: () => WebContents | null,
@@ -532,61 +531,16 @@ export class TokenTracker {
     endDateStr: string,
     provider?: string,
     fillEmptyDays = true,
-  ): TokenHeatmapEntry[] {
-    const db = getDb();
-    const pf = providerFilter(provider);
-
-    // Single query: per-day, per-model, per-is_fast_mode rollup. Avoids the
-    // previous N+1 (one model-breakdown query per day) so multi-year ranges
-    // are feasible.
-    const rows = db.prepare(`
-      SELECT date, model, is_fast_mode,
-             COALESCE(SUM(input_tokens), 0) as input_tokens,
-             COALESCE(SUM(output_tokens), 0) as output_tokens,
-             COALESCE(SUM(cache_write_5m_tokens), 0) as cache_write_5m_tokens,
-             COALESCE(SUM(cache_write_1h_tokens), 0) as cache_write_1h_tokens,
-             COALESCE(SUM(cache_read_tokens), 0) as cache_read_tokens,
-             COUNT(*) as message_count
-      FROM token_usage
-      WHERE date BETWEEN ? AND ?${pf.clause}
-      GROUP BY date, model, is_fast_mode
-    `).all(startDateStr, endDateStr, ...pf.params) as HeatmapModelRow[];
-
-    // Aggregate per-date in JS using existing cost helpers.
-    const byDate = new Map<string, TokenHeatmapEntry>();
-    for (const r of rows) {
-      const cost = estimateCostForTotals(r.model, rowToTotals(r), r.is_fast_mode === 1);
-      const existing = byDate.get(r.date);
-      const inputAll = r.input_tokens + r.cache_write_5m_tokens + r.cache_write_1h_tokens + r.cache_read_tokens;
-      if (existing) {
-        existing.inputTokens += inputAll;
-        existing.outputTokens += r.output_tokens;
-        existing.estimatedCostUsd += cost;
-        existing.messageCount += r.message_count;
-      } else {
-        byDate.set(r.date, {
-          date: r.date,
-          inputTokens: inputAll,
-          outputTokens: r.output_tokens,
-          estimatedCostUsd: cost,
-          messageCount: r.message_count,
-        });
-      }
-    }
-
-    if (!fillEmptyDays) {
-      return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
-    }
-
-    return enumerateDates(startDateStr, endDateStr).map((date) =>
-      byDate.get(date) ?? {
-        date,
-        inputTokens: 0,
-        outputTokens: 0,
-        estimatedCostUsd: 0,
-        messageCount: 0,
-      },
-    );
+  ): Promise<TokenHeatmapEntry[]> {
+    const key = JSON.stringify([startDateStr, endDateStr, provider, fillEmptyDays]);
+    const cached = this.heatmaps.get(key);
+    if (cached) return cached;
+    const result = readQuery('tokenHeatmap', startDateStr, endDateStr, provider, fillEmptyDays);
+    this.heatmaps.set(key, result);
+    result.catch(() => {
+      if (this.heatmaps.get(key) === result) this.heatmaps.delete(key);
+    });
+    return result;
   }
 
   /** Remove watermarks for tracked files that no longer exist on disk. */
@@ -605,6 +559,7 @@ export class TokenTracker {
   // --- Private helpers ---
 
   private broadcastUpdate(): void {
+    this.heatmaps.clear();
     const wc = this.getWebContents();
     if (wc && !wc.isDestroyed()) {
       wc.send('tokens:updated');

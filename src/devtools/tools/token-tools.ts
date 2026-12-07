@@ -80,7 +80,7 @@ export function registerTokenTools(
     const end = new Date();
     const start = new Date();
     start.setDate(start.getDate() - (span - 1));
-    const heatmap = ctx.tokenTracker.getHeatmap(localDateStr(start), localDateStr(end));
+    const heatmap = await ctx.tokenTracker.getHeatmap(localDateStr(start), localDateStr(end));
     return {
       content: [{ type: 'text', text: JSON.stringify(heatmap, null, 2) }],
     };

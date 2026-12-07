@@ -1,9 +1,11 @@
 import type { Database } from 'better-sqlite3';
 import { queryPromptHistory } from './trackers/prompt-history';
+import { getTokenHeatmap } from './trackers/token-heatmap';
 
 // These queries are shared by the read-only worker and in-memory databases.
 const implementations = {
   promptHistory: queryPromptHistory,
+  tokenHeatmap: getTokenHeatmap,
 };
 
 export type QueryName = keyof typeof implementations;
