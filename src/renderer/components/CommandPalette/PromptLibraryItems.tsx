@@ -357,17 +357,19 @@ interface PromptLibraryItemsProps {
   escapeOverrideRef: React.MutableRefObject<(() => void) | null>;
 }
 
+const EMPTY_SNIPPETS: SnippetEntry[] = [];
+
 export default function PromptLibraryItems({
   query,
   onClose,
   escapeOverrideRef,
 }: PromptLibraryItemsProps): React.JSX.Element {
   const primaryCwd = usePrimaryCwd();
-
-  // Data state
-  const [snippets, setSnippets] = useState<SnippetEntry[]>([]);
+  const [snippetPage, setSnippetPage] = useState<{ cwd: string | null; items: SnippetEntry[] } | null>(null);
   const [historyEntries, setHistoryEntries] = useState<PromptHistoryEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const snippets = snippetPage?.cwd === primaryCwd ? snippetPage.items : EMPTY_SNIPPETS;
+  const loading = historyLoading || snippetPage?.cwd !== primaryCwd;
 
   // Modal state
   const [editing, setEditing] = useState<PromptHistoryEntry | null>(null);
@@ -375,23 +377,25 @@ export default function PromptLibraryItems({
   const [deletingSnippet, setDeletingSnippet] = useState<SnippetEntry | null>(null);
   const [noSession, setNoSession] = useState(false);
 
-  // Fetch both data sources on mount
-  const fetchSnippets = useCallback(() => {
-    if (!primaryCwd) return Promise.resolve([]);
-    return window.mcode.snippets.scan(primaryCwd);
+  useEffect(() => {
+    let active = true;
+    const scan = primaryCwd ? window.mcode.snippets.scan(primaryCwd) : Promise.resolve([]);
+    scan.catch(() => []).then((items) => {
+      if (active) setSnippetPage({ cwd: primaryCwd, items });
+    });
+    return () => { active = false; };
   }, [primaryCwd]);
 
   useEffect(() => {
-    setLoading(true);
-    Promise.all([
-      fetchSnippets().catch(() => []),
-      window.mcode.promptHistory.recent(200).catch(() => []),
-    ]).then(([snippetResults, historyResults]) => {
-      setSnippets(snippetResults);
-      setHistoryEntries(historyResults);
-      setLoading(false);
+    let active = true;
+    window.mcode.promptHistory.recent(200).catch(() => []).then((items) => {
+      if (active) {
+        setHistoryEntries(items);
+        setHistoryLoading(false);
+      }
     });
-  }, [fetchSnippets]);
+    return () => { active = false; };
+  }, []);
 
   // If query changes while in modal mode, go back to search
   const prevQueryRef = useRef(query);
@@ -551,7 +555,9 @@ export default function PromptLibraryItems({
     if (!deletingSnippet) return;
     window.mcode.snippets.delete(deletingSnippet.filePath).then(() => {
       setDeletingSnippet(null);
-      setSnippets((prev) => prev.filter((s) => s.filePath !== deletingSnippet.filePath));
+      setSnippetPage((page) => page && {
+        ...page, items: page.items.filter((s) => s.filePath !== deletingSnippet.filePath),
+      });
     }).catch(console.error);
   }, [deletingSnippet]);
 
@@ -597,7 +603,7 @@ export default function PromptLibraryItems({
 
   // ── Render: loading ───────────────────────────────────────────────────────
 
-  if (loading) {
+  if (loading && filtered.length === 0) {
     return (
       <Command.Empty className="px-4 py-6 text-center text-sm text-text-muted">
         Loading prompt library...
@@ -682,7 +688,7 @@ export default function PromptLibraryItems({
           </svg>
         ) : ClockIcon}
         <span className="truncate min-w-0 flex-1 font-mono text-xs">
-          {truncate(entry.promptText.replace(/\n/g, ' '), 120)}
+          {truncate(entry.promptText, 120).replace(/\n/g, ' ')}
         </span>
         {entry.useCount > 1 && (
           <span className="shrink-0 text-xs text-text-muted">
