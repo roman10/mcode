@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from 'vitest';
-import { mkdirSync, writeFileSync, rmSync, statSync } from 'node:fs';
+import { appendFileSync, mkdirSync, renameSync, writeFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { CodexScanner } from '../../../src/main/trackers/codex-scanner';
@@ -184,6 +184,57 @@ describe('CodexScanner — account enumeration', () => {
       `SELECT context_window FROM token_usage WHERE agent_session_id = ?`,
     ).get(sessionId) as { context_window: number | null };
     expect(row.context_window).toBe(258400);
+  });
+
+  it('resumes after restart without submitting old entries and handles a split UTF-8 character', async () => {
+    const path = join(root, 'rollout.jsonl');
+    const initial = makeTranscriptJsonl({
+      sessionId: 'resumed', cwd: '/example', model: 'old', timestamp: '2026-04-22T01:00:00Z',
+      inputTokens: 50, outputTokens: 2,
+    });
+    writeFileSync(path, initial);
+    await new CodexScanner(() => []).scanFile(path, inputTracker);
+    const db = getDb();
+    db.exec(`CREATE TRIGGER reject_old_entry BEFORE INSERT ON token_usage
+      WHEN NEW.model = 'old' BEGIN SELECT RAISE(ABORT, 'old entry was reprocessed'); END`);
+    try {
+      const scanner = new CodexScanner(() => []);
+      const prompt = Buffer.from(JSON.stringify({
+        type: 'event_msg', timestamp: '2026-04-22T02:00:00Z',
+        payload: { type: 'user_message', message: 'hello 🚀' },
+      }));
+      const split = prompt.indexOf('🚀') + 1;
+      appendFileSync(path, Buffer.concat([Buffer.from('{"type":"turn_context","payload":{"model":"new"}}\n'), prompt.subarray(0, split)]));
+      expect(await scanner.scanFile(path, inputTracker)).toBe(0);
+      appendFileSync(path, prompt.subarray(split));
+      appendFileSync(path, '\n' + initial.trimEnd().split('\n').at(-1)!.replace('01:00', '03:00'));
+      const results = await Promise.all([scanner.scanFile(path, inputTracker), scanner.scanFile(path, inputTracker)]);
+      expect(results).toEqual([1, 0]);
+      expect(db.prepare("SELECT model FROM token_usage ORDER BY message_timestamp").all())
+        .toEqual([{ model: 'old' }, { model: 'new' }]);
+      expect(db.prepare("SELECT prompt_text FROM human_input WHERE agent_session_id = 'resumed'").get())
+        .toEqual({ prompt_text: 'hello 🚀' });
+    } finally {
+      db.exec('DROP TRIGGER reject_old_entry');
+    }
+  });
+
+  it('resets parsing state after replacement and truncation', async () => {
+    const path = join(root, 'rollout.jsonl');
+    const make = (sessionId: string) => makeTranscriptJsonl({
+      sessionId, cwd: '/example', model: sessionId, timestamp: '2026-04-22T01:00:00Z',
+      inputTokens: 1, outputTokens: 2,
+    });
+    const scanner = new CodexScanner(() => []);
+    writeFileSync(path, make('first'));
+    expect(await scanner.scanFile(path, inputTracker)).toBe(1);
+    writeFileSync(path + '.new', make('other'));
+    renameSync(path + '.new', path);
+    expect(await scanner.scanFile(path, inputTracker)).toBe(1);
+    writeFileSync(path, make('end'));
+    expect(await scanner.scanFile(path, inputTracker)).toBe(1);
+    expect(getDb().prepare('SELECT agent_session_id FROM tracked_jsonl_files WHERE file_path = ?').get(path))
+      .toEqual({ agent_session_id: 'end' });
   });
 
   it('silently skips missing account dirs', async () => {

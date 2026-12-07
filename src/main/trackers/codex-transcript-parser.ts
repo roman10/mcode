@@ -63,9 +63,15 @@ type CodexLine = CodexSessionMeta | CodexTurnContext | CodexTokenCount | CodexUs
 
 // ── Exports ─────────────────────────────────────────────────────────────────
 
-export interface CodexParseResult {
+export interface CodexParserState {
   sessionId: string | null;
   projectDir: string | null;
+  model: string | null;
+}
+
+export interface CodexParseResult extends CodexParserState {
+  /** True when the batch contains at least one complete JSON record. */
+  validRecord: boolean;
   tokenEntries: ParsedUsageEntry[];
   humanEntries: ParsedHumanEntry[];
 }
@@ -73,15 +79,15 @@ export interface CodexParseResult {
 /**
  * Parse a Codex JSONL transcript file into token usage and human input entries.
  */
-export function parseCodexTranscript(content: string): CodexParseResult {
+export function parseCodexTranscript(content: string, initial?: CodexParserState): CodexParseResult {
   const result: CodexParseResult = {
-    sessionId: null,
-    projectDir: null,
+    sessionId: initial?.sessionId ?? null,
+    projectDir: initial?.projectDir ?? null,
+    model: initial?.model ?? null,
+    validRecord: false,
     tokenEntries: [],
     humanEntries: [],
   };
-
-  let currentModel: string | null = null;
 
   for (const rawLine of content.split('\n')) {
     const trimmed = rawLine.trim();
@@ -93,6 +99,9 @@ export function parseCodexTranscript(content: string): CodexParseResult {
     } catch {
       continue;
     }
+
+    if (!line || typeof line !== 'object') continue;
+    result.validRecord = true;
 
     if (line.type === 'session_meta') {
       result.sessionId = line.payload?.id ?? null;
@@ -106,7 +115,7 @@ export function parseCodexTranscript(content: string): CodexParseResult {
     if (line.type === 'turn_context') {
       const model = line.payload?.model;
       if (typeof model === 'string' && model) {
-        currentModel = model;
+        result.model = model;
       }
       continue;
     }
@@ -119,7 +128,7 @@ export function parseCodexTranscript(content: string): CodexParseResult {
     if (payload.type === 'token_count') {
       const info = (payload as CodexTokenCount['payload']).info;
       if (!info?.last_token_usage) continue;
-      if (!currentModel || !result.sessionId) continue;
+      if (!result.model || !result.sessionId) continue;
 
       const usage = info.last_token_usage;
       const rawTimestamp = (line as CodexTokenCount).timestamp;
@@ -132,7 +141,7 @@ export function parseCodexTranscript(content: string): CodexParseResult {
       const cachedInput = usage.cached_input_tokens ?? 0;
       result.tokenEntries.push({
         messageId: `codex:${result.sessionId}:${timestamp}`,
-        model: currentModel,
+        model: result.model,
         inputTokens: Math.max(0, rawInput - cachedInput),
         outputTokens: usage.output_tokens ?? 0,
         cacheWrite5mTokens: 0,
