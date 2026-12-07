@@ -6,7 +6,8 @@ import type { InputTracker } from './input-tracker';
 import { estimateCostUsd, normalizeModelFamily } from './token-cost';
 import { getContextWindow, setClaudeConfigPathsProvider } from './model-context';
 import { localDateStr } from './date-utils';
-import { getTokenHeatmap } from './token-heatmap';
+import { readQuery } from '../read-queries';
+import { LruMap } from '../lru-map';
 import type {
   HookEvent,
   SessionTokenUsage,
@@ -63,6 +64,7 @@ export class TokenTracker {
   private codexScanner: CodexScanner;
   private backgroundTimer: ReturnType<typeof setInterval> | null = null;
   private scanning = false;
+  private readonly heatmaps = new LruMap<string, Promise<TokenHeatmapEntry[]>>(8);
 
   constructor(
     getWebContents: () => WebContents | null,
@@ -529,8 +531,16 @@ export class TokenTracker {
     endDateStr: string,
     provider?: string,
     fillEmptyDays = true,
-  ): TokenHeatmapEntry[] {
-    return getTokenHeatmap(getDb(), startDateStr, endDateStr, provider, fillEmptyDays);
+  ): Promise<TokenHeatmapEntry[]> {
+    const key = JSON.stringify([startDateStr, endDateStr, provider, fillEmptyDays]);
+    const cached = this.heatmaps.get(key);
+    if (cached) return cached;
+    const result = readQuery('tokenHeatmap', startDateStr, endDateStr, provider, fillEmptyDays);
+    this.heatmaps.set(key, result);
+    result.catch(() => {
+      if (this.heatmaps.get(key) === result) this.heatmaps.delete(key);
+    });
+    return result;
   }
 
   /** Remove watermarks for tracked files that no longer exist on disk. */
@@ -549,6 +559,7 @@ export class TokenTracker {
   // --- Private helpers ---
 
   private broadcastUpdate(): void {
+    this.heatmaps.clear();
     const wc = this.getWebContents();
     if (wc && !wc.isDestroyed()) {
       wc.send('tokens:updated');
