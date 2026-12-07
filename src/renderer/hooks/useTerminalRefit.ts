@@ -18,8 +18,7 @@ import { verifyAndCorrectFit } from '../devtools/terminal-registry';
  *   - `setTimeout(100)` is the backstop for when the immediate fit lands on
  *     transient dimensions (the b1773fd failure mode).
  *
- * Each pass also calls `verifyAndCorrectFit(sessionId)` so the broker's
- * cached rows/cols stay in sync. Overlapping `scheduleRefit()` calls
+ * The paint pass also verifies xterm's resulting grid. Overlapping `scheduleRefit()` calls
  * collapse — every pass clears its predecessor first.
  */
 export function useTerminalRefit(opts: {
@@ -30,6 +29,7 @@ export function useTerminalRefit(opts: {
 }): {
   safeFit: () => void;
   scheduleRefit: () => void;
+  scheduleVerification: () => void;
 } {
   const { termRef, fitAddonRef, isVisibleRef, sessionId } = opts;
 
@@ -44,10 +44,19 @@ export function useTerminalRefit(opts: {
   const pendingFitRafRef = useRef(0);
   const pendingFitT100Ref = useRef(0);
 
+  // Keep the final size check even when Electron suspends painting.
+  const scheduleVerification = useCallback((): void => {
+    clearTimeout(pendingFitT100Ref.current);
+    pendingFitT100Ref.current = window.setTimeout(() => {
+      pendingFitT100Ref.current = 0;
+      safeFit();
+    }, 100);
+  }, [safeFit]);
+
   const scheduleRefit = useCallback((): void => {
     if (pendingFitT0Ref.current) clearTimeout(pendingFitT0Ref.current);
     if (pendingFitRafRef.current) cancelAnimationFrame(pendingFitRafRef.current);
-    if (pendingFitT100Ref.current) clearTimeout(pendingFitT100Ref.current);
+    scheduleVerification();
     pendingFitT0Ref.current = window.setTimeout(() => {
       pendingFitT0Ref.current = 0;
       safeFit();
@@ -57,11 +66,7 @@ export function useTerminalRefit(opts: {
       safeFit();
       verifyAndCorrectFit(sessionId);
     });
-    pendingFitT100Ref.current = window.setTimeout(() => {
-      pendingFitT100Ref.current = 0;
-      verifyAndCorrectFit(sessionId);
-    }, 100);
-  }, [safeFit, sessionId]);
+  }, [safeFit, sessionId, scheduleVerification]);
 
   useEffect(() => () => {
     if (pendingFitT0Ref.current) clearTimeout(pendingFitT0Ref.current);
@@ -69,5 +74,5 @@ export function useTerminalRefit(opts: {
     if (pendingFitT100Ref.current) clearTimeout(pendingFitT100Ref.current);
   }, []);
 
-  return { safeFit, scheduleRefit };
+  return { safeFit, scheduleRefit, scheduleVerification };
 }
