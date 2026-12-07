@@ -8,7 +8,8 @@ import {
   useSessionStore,
 } from '../../stores/session-store';
 import { useAccountsStore } from '../../stores/accounts-store';
-import { useStatsStore } from '../../stores/stats-store';
+import { useTrackerRefresh } from '../../hooks/useTrackerRefresh';
+import { todayStr } from '../../utils/date-nav';
 import { getAgentDefinition } from '@shared/session-agents';
 import SessionList from './SessionList';
 import Tooltip from '../shared/Tooltip';
@@ -28,6 +29,25 @@ import {
   MAX_SIDEBAR_WIDTH,
 } from '@shared/constants';
 
+function TodayCost(): React.JSX.Element | null {
+  const [cost, setCost] = useState(0);
+  const refresh = useCallback(async () => {
+    const today = todayStr();
+    const [usage] = await window.mcode.tokens.getHeatmap(today, today);
+    setCost(usage?.estimatedCostUsd ?? 0);
+  }, []);
+  useTrackerRefresh(refresh, false);
+
+  if (cost <= 0) return null;
+  return (
+    <Tooltip content="Estimated token cost today" side="top">
+      <span className="text-xs text-text-muted ml-1.5">
+        ~${cost.toFixed(2)}
+      </span>
+    </Tooltip>
+  );
+}
+
 function SidebarPanel(): React.JSX.Element {
   const setShowNewDialog = useDialogStore((s) => s.setShowNewSessionDialog);
   const sidebarWidth = useLayoutStore((s) => s.sidebarWidth);
@@ -38,8 +58,6 @@ function SidebarPanel(): React.JSX.Element {
   const persist = useLayoutStore((s) => s.persist);
   const flushPersist = useLayoutStore((s) => s.flushPersist);
   const activeSidebarTab = useLayoutStore((s) => s.activeSidebarTab);
-  const todayCost = useStatsStore((s) => s.dailyUsage?.estimatedCostUsd ?? null);
-  const refreshStats = useStatsStore((s) => s.refreshAll);
   const addSession = useSessionStore((s) => s.addSession);
   const hookRuntime = useSessionStore((s) => s.hookRuntime);
   const sessionFilterQuery = useLayoutStore((s) => s.sessionFilterQuery);
@@ -56,13 +74,6 @@ function SidebarPanel(): React.JSX.Element {
 
   const hasAttention = useHasAttentionSessions();
   const hasEnded = useHasEndedSessions();
-
-  useEffect(() => {
-    refreshStats();
-    const unsub1 = window.mcode.tokens.onUpdated(() => { refreshStats(); });
-    const unsub2 = window.mcode.commits.onUpdated(() => { refreshStats(); });
-    return () => { unsub1(); unsub2(); };
-  }, [refreshStats]);
 
   // Auto-focus filter input when shown
   useEffect(() => {
@@ -317,13 +328,7 @@ function SidebarPanel(): React.JSX.Element {
         {/* Footer — version and cost only */}
         <div className="flex items-center px-3 py-1.5 border-t border-border-default shrink-0">
           <span className="text-xs text-text-muted">mcode</span>
-          {todayCost !== null && todayCost > 0 && (
-            <Tooltip content="Estimated token cost today" side="top">
-              <span className="text-xs text-text-muted ml-1.5">
-                ~${todayCost.toFixed(2)}
-              </span>
-            </Tooltip>
-          )}
+          <TodayCost />
         </div>
       </div>
 

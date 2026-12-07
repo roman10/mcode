@@ -1,6 +1,7 @@
 import { useEffect, useCallback, useState } from 'react';
 import { ChevronLeft, ChevronRight, RefreshCw, Maximize2 } from 'lucide-react';
 import { useStatsStore } from '../../stores/stats-store';
+import { useTrackerRefresh } from '../../hooks/useTrackerRefresh';
 import { useQuotaStore } from '../../stores/quota-store';
 import { useDialogStore } from '../../stores/dialog-store';
 import Tooltip from '../shared/Tooltip';
@@ -73,11 +74,7 @@ function StatsPanel(): React.JSX.Element {
     ).catch(() => {});
   }, [outputCollapsed, costCollapsed, inputCollapsed, collapsedRestored]);
 
-  // Load data after preferences are restored (so providerFilter is applied).
-  useEffect(() => {
-    if (!collapsedRestored) return;
-    refreshAll();
-  }, [collapsedRestored, refreshAll]);
+  const requestRefresh = useTrackerRefresh(refreshAll, true, collapsedRestored);
 
   // Fetch usage quotas once on mount — independent of date changes.
   useEffect(() => {
@@ -86,16 +83,16 @@ function StatsPanel(): React.JSX.Element {
 
   const handleRefresh = useCallback((): void => {
     Promise.all([window.mcode.tokens.refresh(), window.mcode.commits.refresh()])
-      .then(() => refreshAll())
+      .then(requestRefresh)
       .catch(console.error);
     refreshQuota(true).catch(console.error);
-  }, [refreshAll, refreshQuota]);
+  }, [requestRefresh, refreshQuota]);
 
   const handleForceRefresh = useCallback((): void => {
     window.mcode.commits.forceRescan()
-      .then(() => refreshAll())
+      .then(requestRefresh)
       .catch(console.error);
-  }, [refreshAll]);
+  }, [requestRefresh]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent): void => {
