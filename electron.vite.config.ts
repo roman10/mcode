@@ -31,6 +31,7 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: 'src/main/index.ts',
+          'read-worker': 'src/main/read-worker.ts',
           'broker-entry': 'src/broker/entry.ts',
         },
         external: ['node-pty', 'better-sqlite3', '@vscode/ripgrep'],

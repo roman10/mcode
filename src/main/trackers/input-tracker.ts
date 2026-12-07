@@ -1,3 +1,5 @@
+import { readQuery } from '../read-queries';
+import { SQL_NORMALIZED_PROMPT } from './prompt-history';
 import { getDb } from '../db';
 import { localDateStr, enumerateDates } from './date-utils';
 import type {
@@ -36,47 +38,11 @@ interface ThinkTimeRow {
   think_seconds: number;
 }
 
-interface PromptHistoryRow {
-  id: number;
-  prompt_text: string;
-  agent_session_id: string;
-  project_dir: string;
-  word_count: number;
-  message_timestamp: string;
-  provider: string;
-  is_pinned: number;
-  use_count: number;
-  first_used_at: string;
-  last_used_at: string;
-  project_count: number;
-  provider_count: number;
-}
-
-function toPromptHistoryEntry(row: PromptHistoryRow): PromptHistoryEntry {
-  return {
-    id: row.id,
-    promptText: row.prompt_text,
-    agentSessionId: row.agent_session_id,
-    projectDir: row.project_dir,
-    wordCount: row.word_count,
-    messageTimestamp: row.message_timestamp,
-    provider: row.provider,
-    isPinned: row.is_pinned === 1,
-    useCount: row.use_count,
-    firstUsedAt: row.first_used_at,
-    lastUsedAt: row.last_used_at,
-    projectCount: row.project_count,
-    providerCount: row.provider_count,
-  };
-}
-
-function normalizePromptText(prompt: string): string {
-  return prompt.replace(/[\n\r\t]/g, ' ').trim().toLowerCase();
-}
-
-const SQL_NORMALIZED_PROMPT = "lower(trim(replace(replace(replace(prompt_text, char(10), ' '), char(13), ' '), char(9), ' ')))";
-
 export class InputTracker {
+  // Keep just the last bounded recent page. Sharing the promise also coalesces
+  // simultaneous opens. Writes detach it, including reads already in flight.
+  private recentPage?: { limit: number; entries: Promise<PromptHistoryEntry[]> };
+
   /** Batch-insert parsed human entries. Called by TokenTracker during JSONL scan. */
   insertBatch(
     entries: ParsedHumanEntry[],
@@ -114,6 +80,7 @@ export class InputTracker {
       }
     });
     insertAll();
+    if (newCount > 0) this.recentPage = undefined;
 
     return newCount;
   }
@@ -213,109 +180,31 @@ export class InputTracker {
 
   // ── Prompt history queries ──────────────────────────────────────────────
 
-  searchPrompts(query: string, limit = 50): PromptHistoryEntry[] {
-    const db = getDb();
-    // Escape LIKE wildcards in user input
-    const escaped = query.replace(/[%_\\]/g, '\\$&');
-    const rows = db.prepare(`
-      WITH source AS (
-        SELECT id, prompt_text, agent_session_id, project_dir,
-               word_count, message_timestamp, provider, is_pinned,
-               ${SQL_NORMALIZED_PROMPT} AS normalized_prompt
-        FROM human_input
-        WHERE prompt_text IS NOT NULL
-          AND trim(prompt_text) <> ''
-      ),
-      matches AS (
-        SELECT DISTINCT normalized_prompt
-        FROM source
-        WHERE prompt_text LIKE ? ESCAPE '\\'
-      ),
-      grouped AS (
-        SELECT source.normalized_prompt,
-               COUNT(*) AS use_count,
-               MIN(message_timestamp) AS first_used_at,
-               MAX(message_timestamp) AS last_used_at,
-               COUNT(DISTINCT project_dir) AS project_count,
-               COUNT(DISTINCT provider) AS provider_count,
-               MAX(is_pinned) AS is_pinned
-        FROM source
-        JOIN matches ON matches.normalized_prompt = source.normalized_prompt
-        GROUP BY source.normalized_prompt
-      ),
-      ranked AS (
-        SELECT source.*, grouped.use_count, grouped.first_used_at, grouped.last_used_at,
-               grouped.project_count, grouped.provider_count, grouped.is_pinned AS group_is_pinned,
-               ROW_NUMBER() OVER (
-                 PARTITION BY source.normalized_prompt
-                 ORDER BY source.is_pinned DESC, source.message_timestamp DESC, source.id DESC
-               ) AS rn
-        FROM source
-        JOIN grouped ON grouped.normalized_prompt = source.normalized_prompt
-      )
-      SELECT id, prompt_text, agent_session_id, project_dir,
-             word_count, message_timestamp, provider, group_is_pinned AS is_pinned,
-             use_count, first_used_at, last_used_at, project_count, provider_count
-      FROM ranked
-      WHERE rn = 1
-      ORDER BY group_is_pinned DESC, last_used_at DESC
-      LIMIT ?
-    `).all(`%${escaped}%`, limit) as PromptHistoryRow[];
-
-    return rows.map(toPromptHistoryEntry);
+  searchPrompts(query: string, limit = 50): Promise<PromptHistoryEntry[]> {
+    return readQuery('promptHistory', query, limit);
   }
 
-  recentPrompts(limit = 50): PromptHistoryEntry[] {
-    const db = getDb();
-    const rows = db.prepare(`
-      WITH source AS (
-        SELECT id, prompt_text, agent_session_id, project_dir,
-               word_count, message_timestamp, provider, is_pinned,
-               ${SQL_NORMALIZED_PROMPT} AS normalized_prompt
-        FROM human_input
-        WHERE prompt_text IS NOT NULL
-          AND trim(prompt_text) <> ''
-      ),
-      grouped AS (
-        SELECT normalized_prompt,
-               COUNT(*) AS use_count,
-               MIN(message_timestamp) AS first_used_at,
-               MAX(message_timestamp) AS last_used_at,
-               COUNT(DISTINCT project_dir) AS project_count,
-               COUNT(DISTINCT provider) AS provider_count,
-               MAX(is_pinned) AS is_pinned
-        FROM source
-        GROUP BY normalized_prompt
-      ),
-      ranked AS (
-        SELECT source.*, grouped.use_count, grouped.first_used_at, grouped.last_used_at,
-               grouped.project_count, grouped.provider_count, grouped.is_pinned AS group_is_pinned,
-               ROW_NUMBER() OVER (
-                 PARTITION BY source.normalized_prompt
-                 ORDER BY source.is_pinned DESC, source.message_timestamp DESC, source.id DESC
-               ) AS rn
-        FROM source
-        JOIN grouped ON grouped.normalized_prompt = source.normalized_prompt
-      )
-      SELECT id, prompt_text, agent_session_id, project_dir,
-             word_count, message_timestamp, provider, group_is_pinned AS is_pinned,
-             use_count, first_used_at, last_used_at, project_count, provider_count
-      FROM ranked
-      WHERE rn = 1
-      ORDER BY group_is_pinned DESC, last_used_at DESC
-      LIMIT ?
-    `).all(limit) as PromptHistoryRow[];
+  recentPrompts(limit = 50): Promise<PromptHistoryEntry[]> {
+    if (this.recentPage?.limit === limit) return this.recentPage.entries;
 
-    return rows.map(toPromptHistoryEntry);
+    const entries = readQuery('promptHistory', null, limit);
+    if (limit > 0 && limit <= 500) {
+      this.recentPage = { limit, entries };
+      entries.catch(() => {
+        if (this.recentPage?.entries === entries) this.recentPage = undefined;
+      });
+    }
+    return entries;
   }
 
   togglePin(id: number): void {
     const db = getDb();
-    const row = db.prepare('SELECT prompt_text FROM human_input WHERE id = ? AND prompt_text IS NOT NULL')
-      .get(id) as { prompt_text: string } | undefined;
+    const row = db.prepare(`SELECT ${SQL_NORMALIZED_PROMPT} AS normalized FROM human_input WHERE id = ? AND prompt_text IS NOT NULL`)
+      .get(id) as { normalized: string } | undefined;
     if (!row) return;
+    this.recentPage = undefined;
 
-    const normalizedPrompt = normalizePromptText(row.prompt_text);
+    const normalizedPrompt = row.normalized;
     const pinned = db.prepare(`
       SELECT COUNT(*) AS count
       FROM human_input
@@ -340,16 +229,17 @@ export class InputTracker {
   deletePrompt(id: number): void {
     const db = getDb();
     // Null out the text rather than deleting the row — the row still feeds input stats.
-    const row = db.prepare('SELECT prompt_text FROM human_input WHERE id = ? AND prompt_text IS NOT NULL')
-      .get(id) as { prompt_text: string } | undefined;
+    const row = db.prepare(`SELECT ${SQL_NORMALIZED_PROMPT} AS normalized FROM human_input WHERE id = ? AND prompt_text IS NOT NULL`)
+      .get(id) as { normalized: string } | undefined;
     if (!row) return;
+    this.recentPage = undefined;
 
     db.prepare(`
       UPDATE human_input
       SET prompt_text = NULL, is_pinned = 0
       WHERE prompt_text IS NOT NULL
         AND ${SQL_NORMALIZED_PROMPT} = ?
-    `).run(normalizePromptText(row.prompt_text));
+    `).run(row.normalized);
   }
 
   getInputCadence(date?: string, provider?: string): InputCadenceInfo {

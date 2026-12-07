@@ -66,11 +66,13 @@ export class MockDatabase {
   static innerDb: SqlJsDatabase | null = null;
   private statements: MockStatement[] = [];
 
-  constructor(path: string) {
+  constructor(readonly name: string) {
     if (!MockDatabase.innerDb) {
       throw new Error('Static MockDatabase.innerDb must be initialized before creating instances.');
     }
   }
+
+  get memory(): boolean { return this.name === ':memory:'; }
 
   get innerDb() {
     return MockDatabase.innerDb!;
