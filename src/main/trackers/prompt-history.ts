@@ -37,7 +37,8 @@ function toPromptHistoryEntry(row: PromptHistoryRow): PromptHistoryEntry {
 
 export const SQL_NORMALIZED_PROMPT = "lower(trim(replace(replace(replace(prompt_text, char(10), ' '), char(13), ' '), char(9), ' ')))";
 
-/** Group and rank narrow rows, then fetch prompt text only for the winning IDs. */
+/** The pinned/latest representative ID doubles as the group key. Only the
+ * first window sorts by prompt text; all subsequent aggregation uses IDs. */
 export function queryPromptHistory(db: Database, query: string | null, limit: number): PromptHistoryEntry[] {
   const params: (string | number)[] = [];
   let matchColumn = '';
@@ -50,26 +51,24 @@ export function queryPromptHistory(db: Database, query: string | null, limit: nu
   }
   params.push(limit);
   const rows = db.prepare(`
-    WITH source AS (
-      SELECT id, project_dir, provider, message_timestamp, is_pinned,
-             ${SQL_NORMALIZED_PROMPT} AS normalized_prompt ${matchColumn}
+    WITH ranked AS (
+      SELECT FIRST_VALUE(id) OVER (
+               PARTITION BY ${SQL_NORMALIZED_PROMPT}
+               ORDER BY is_pinned DESC, message_timestamp DESC, id DESC
+             ) AS representative_id,
+             project_dir, provider, message_timestamp, is_pinned ${matchColumn}
       FROM human_input WHERE prompt_text IS NOT NULL AND trim(prompt_text) <> ''
-    ), ranked AS (
-      SELECT source.*, ROW_NUMBER() OVER (
-        PARTITION BY normalized_prompt ORDER BY is_pinned DESC, message_timestamp DESC, id DESC
-      ) AS rn FROM source
     ), recent AS (
-      SELECT MAX(CASE WHEN rn = 1 THEN id END) AS id,
-             COUNT(*) AS use_count, MIN(message_timestamp) AS first_used_at,
+      SELECT representative_id, COUNT(*) AS use_count, MIN(message_timestamp) AS first_used_at,
              MAX(message_timestamp) AS last_used_at, COUNT(DISTINCT project_dir) AS project_count,
              COUNT(DISTINCT provider) AS provider_count, MAX(is_pinned) AS group_is_pinned
-      FROM ranked GROUP BY normalized_prompt ${matchFilter}
-      ORDER BY group_is_pinned DESC, last_used_at DESC, id DESC LIMIT ?
+      FROM ranked GROUP BY representative_id ${matchFilter}
+      ORDER BY group_is_pinned DESC, last_used_at DESC, representative_id DESC LIMIT ?
     )
     SELECT h.id, h.prompt_text, h.agent_session_id, h.project_dir, h.word_count, h.message_timestamp,
            h.provider, recent.group_is_pinned AS is_pinned, use_count, first_used_at, last_used_at,
            project_count, provider_count
-    FROM recent JOIN human_input h ON h.id = recent.id
+    FROM recent JOIN human_input h ON h.id = recent.representative_id
     ORDER BY group_is_pinned DESC, last_used_at DESC, h.id DESC
   `).all(...params) as PromptHistoryRow[];
   return rows.map(toPromptHistoryEntry);

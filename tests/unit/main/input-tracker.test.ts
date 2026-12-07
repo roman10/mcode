@@ -47,6 +47,38 @@ describe('InputTracker prompt history', () => {
     });
   });
 
+  it('reuses recent reads until a committed write, including an insert during a pending read', async () => {
+    const tracker = new InputTracker();
+    const first = tracker.recentPrompts(200);
+    expect(tracker.recentPrompts(200)).toBe(first);
+
+    const row = human('m1', '2026-06-11T10:00:00.000Z', 'new prompt');
+    tracker.insertBatch([row], 'session-1', '/repo/app');
+    const second = tracker.recentPrompts(200);
+    expect(await first).toEqual([]);
+    expect(await second).toHaveLength(1);
+    expect(tracker.recentPrompts(200)).toBe(second);
+
+    tracker.insertBatch([row], 'session-1', '/repo/app');
+    expect(tracker.recentPrompts(200)).toBe(second);
+  });
+
+  it('retains the old pinned representative and aggregates newer unpinned duplicates', async () => {
+    const tracker = new InputTracker();
+    tracker.insertBatch([human('a', '2026-06-10T00:00:00Z', '100%_Foo')], 's1', '/one');
+    tracker.togglePin((await tracker.recentPrompts())[0].id);
+    tracker.insertBatch([
+      human('b', '2026-06-11T00:00:00Z', ' 100%_foo'),
+      human('c', '2026-06-12T00:00:00Z', '100XXXfoo'),
+    ], 's2', '/two');
+    const result = await tracker.searchPrompts('%_');
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({
+      promptText: '100%_Foo', isPinned: true, useCount: 2, lastUsedAt: '2026-06-11T00:00:00Z',
+    });
+    expect((await tracker.recentPrompts(1))[0]).toEqual(result[0]);
+  });
+
   it('deduplicates search results too', async () => {
     const tracker = new InputTracker();
     const prompt = 'Check if there are follow up clean ups';
