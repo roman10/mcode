@@ -119,12 +119,11 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
     });
     return () => { stale = true; };
   }, [cwd]);
-  const panelHeight = useTerminalPanelStore((s) => s.panelHeight);
   // Stable string key of the overlay's leaves: changes on enter / leave /
   // split but NOT on every overlay drag-resize (those object-identity changes
   // would thrash scheduleRefit; the ResizeObserver already covers pure resize).
-  const { mosaicTree, maximizedKey } = useLayoutStore(useShallow((s) => ({
-    mosaicTree: s.mosaicTree,
+  const { mosaicKey, maximizedKey } = useLayoutStore(useShallow((s) => ({
+    mosaicKey: s.mosaicTree == null ? '' : getLeaves(s.mosaicTree).join(','),
     maximizedKey:
       s.maximizedTree == null ? '' : getLeaves(s.maximizedTree).slice().sort().join(','),
   })));
@@ -135,14 +134,22 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
     ] as const),
   );
 
-  const { safeFit, scheduleRefit } = useTerminalRefit({
+  const { safeFit, scheduleRefit, scheduleVerification } = useTerminalRefit({
     termRef, fitAddonRef, isVisibleRef, sessionId,
   });
 
   useEffect(() => {
     if (!shouldMount) return;
-    scheduleRefit();
-  }, [panelHeight, scheduleRefit, shouldMount]);
+    const unsubPanel = useTerminalPanelStore.subscribe((state, prev) => {
+      if (state.panelHeight !== prev.panelHeight) scheduleVerification();
+    });
+    const unsubLayout = useLayoutStore.subscribe((state, prev) => {
+      if (state.mosaicTree !== prev.mosaicTree || state.maximizedTree !== prev.maximizedTree) {
+        scheduleVerification();
+      }
+    });
+    return () => { unsubPanel(); unsubLayout(); };
+  }, [scheduleVerification, shouldMount]);
 
   // Backstop for tile resize/maximize: ResizeObserver normally fires on mosaic
   // layout transitions, but Electron's render loop can drop those callbacks
@@ -154,7 +161,7 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
   useEffect(() => {
     if (!shouldMount) return;
     scheduleRefit();
-  }, [mosaicTree, maximizedKey, scheduleRefit, shouldMount]);
+  }, [mosaicKey, maximizedKey, scheduleRefit, shouldMount]);
 
   // TileTaskPanel inserts the plan-mode "Needs response" banner (and the panel
   // wrapper itself, if no tasks were queued) when the session transitions to
@@ -444,16 +451,16 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
     });
 
     // PTY resize chain (verified correct at runtime — PTY and xterm cols always match):
-    //   ResizeObserver(container) → rAF → fitAddon.fit() → xterm.resize()
+    //   ResizeObserver(container) → fitAddon.fit() → xterm.resize()
     //   → term.onResize → IPC pty:resize → node-pty resize → SIGWINCH
     // Any remaining line-wrap issues in Claude Code plan mode input are
     // upstream in Claude Code's own SIGWINCH / reflow handling.
+    let atlasTimer = 0;
     const unsubResize = term.onResize(({ cols, rows }) => {
       window.mcode.pty.resize(sessionId, cols, rows);
-      // Cheap single-terminal safety net: clear this terminal's (now private)
-      // atlas synchronously after resize in case a grid change leaves drifted
-      // glyph cells.
-      term.clearTextureAtlas();
+      // Rebuild the private glyph atlas once after the grid settles.
+      clearTimeout(atlasTimer);
+      atlasTimer = window.setTimeout(() => term.clearTextureAtlas(), 100);
     });
 
     // (Re)mount: gate live writes until the initial replay completes. Without
@@ -605,11 +612,12 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
     };
     container.addEventListener('contextmenu', handleContextMenu);
 
-    // Resize handling. Routed through scheduleRefit (setTimeout(0) + rAF +
-    // setTimeout(100) verifyAndCorrectFit) so a single transient-dimension fit
-    // can't lock the terminal at stale rows; same backstop the layout-store
-    // subscription uses for maximize transitions.
-    const resizeObserver = new ResizeObserver(() => { scheduleRefit(); });
+    // ResizeObserver runs after layout. Fit once for this delivered size and
+    // verify after the drag settles in case Electron reports transient bounds.
+    const resizeObserver = new ResizeObserver(() => {
+      safeFit();
+      scheduleVerification();
+    });
     resizeObserver.observe(container);
 
     // MutationObserver on the terminal panel element catches panel height
@@ -618,7 +626,7 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
     // actively painting, unlike ResizeObserver which requires the rendering loop.
     const panelEl = container.closest('[data-terminal-panel]');
     const mutationObserver = panelEl
-      ? new MutationObserver(() => { scheduleRefit(); })
+      ? new MutationObserver(scheduleVerification)
       : null;
     mutationObserver?.observe(panelEl!, { attributes: true, attributeFilter: ['style'] });
 
@@ -641,6 +649,7 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
       container.removeEventListener('contextmenu', handleContextMenu);
       container.removeEventListener('focus', focusHandler, true);
       unsubRecreate();
+      clearTimeout(atlasTimer);
       resizeObserver.disconnect();
       mutationObserver?.disconnect();
       webgl.detach();
