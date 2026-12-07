@@ -19,7 +19,7 @@ describe('InputTracker prompt history', () => {
     db.prepare('DELETE FROM human_input').run();
   });
 
-  it('deduplicates recent prompts by normalized text and exposes usage metadata', () => {
+  it('deduplicates recent prompts by normalized text and exposes usage metadata', async () => {
     const tracker = new InputTracker();
     const repeated = 'Review and address high confidence issues';
 
@@ -33,7 +33,7 @@ describe('InputTracker prompt history', () => {
       human('m3', '2026-06-10T10:00:00.000Z', 'A different prompt'),
     ], 'session-3', '/repo/app', 'claude');
 
-    const recent = tracker.recentPrompts(10);
+    const recent = await tracker.recentPrompts(10);
 
     expect(recent).toHaveLength(2);
     const grouped = recent.find((entry) => entry.promptText.toLowerCase().includes(repeated.toLowerCase()));
@@ -47,7 +47,7 @@ describe('InputTracker prompt history', () => {
     });
   });
 
-  it('deduplicates search results too', () => {
+  it('deduplicates search results too', async () => {
     const tracker = new InputTracker();
     const prompt = 'Check if there are follow up clean ups';
 
@@ -57,13 +57,13 @@ describe('InputTracker prompt history', () => {
       human('m3', '2026-06-12T11:00:00.000Z', 'commit the changes'),
     ], 'session-1', '/repo/app', 'claude');
 
-    const results = tracker.searchPrompts('follow up', 10);
+    const results = await tracker.searchPrompts('follow up', 10);
 
     expect(results).toHaveLength(1);
     expect(results[0].useCount).toBe(2);
   });
 
-  it('applies pin and delete actions to the normalized prompt group', () => {
+  it('applies pin and delete actions to the normalized prompt group', async () => {
     const tracker = new InputTracker();
     const prompt = 'Merge into local main and delete the feature branch';
 
@@ -72,15 +72,15 @@ describe('InputTracker prompt history', () => {
       human('m2', '2026-06-12T10:00:00.000Z', `${prompt}\t`),
     ], 'session-1', '/repo/app', 'claude');
 
-    const entry = tracker.recentPrompts(10)[0];
+    const entry = (await tracker.recentPrompts(10))[0];
     tracker.togglePin(entry.id);
-    expect(tracker.recentPrompts(10)[0]).toMatchObject({ isPinned: true, useCount: 2 });
+    expect((await tracker.recentPrompts(10))[0]).toMatchObject({ isPinned: true, useCount: 2 });
 
-    tracker.togglePin(tracker.recentPrompts(10)[0].id);
-    expect(tracker.recentPrompts(10)[0]).toMatchObject({ isPinned: false, useCount: 2 });
+    tracker.togglePin((await tracker.recentPrompts(10))[0].id);
+    expect((await tracker.recentPrompts(10))[0]).toMatchObject({ isPinned: false, useCount: 2 });
 
-    tracker.deletePrompt(tracker.recentPrompts(10)[0].id);
-    expect(tracker.recentPrompts(10)).toEqual([]);
+    tracker.deletePrompt((await tracker.recentPrompts(10))[0].id);
+    expect(await tracker.recentPrompts(10)).toEqual([]);
 
     const hidden = getDb().prepare('SELECT COUNT(*) AS count FROM human_input WHERE prompt_text IS NULL').get() as { count: number };
     expect(hidden.count).toBe(2);
