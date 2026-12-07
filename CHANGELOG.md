@@ -2,6 +2,25 @@
 
 All notable changes to mcode are documented here.
 
+## [0.2.10] — 2026-12-08
+
+### New Features
+
+- **Kanban transitions** — cards animate when they move between status columns.
+- **Terminal panel toggle** — open or close the terminal panel from the title bar.
+- **Model tracking** — added pricing and context-window support for newer Claude and OpenAI models, including Opus 5, Sonnet 5, Fable 5.2, Mythos, GPT-6.2, and GPT-6.1 Terra.
+
+### Bug Fixes
+
+- Fixed a macOS pseudoterminal leak by upgrading `node-pty`.
+- Restored the ability to view and resume completed sessions from Kanban.
+
+### Performance
+
+- Moved prompt history reads and large Quick Open searches off the UI thread. The prompt palette now groups duplicate entries and shows available results while loading.
+- Reduced work during terminal resizing by fitting terminals once per resize and deferring the glyph refresh until resizing settles.
+- Reduced stats load times by caching token heatmaps and limiting sidebar queries to visible data. Codex usage scans now resume from saved transcript checkpoints.
+
 ## [0.2.9] — 2026-07-08
 
 ### New Features
