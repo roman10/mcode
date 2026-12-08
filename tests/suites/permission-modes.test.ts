@@ -32,11 +32,15 @@ describe('permission modes', () => {
       .map((s) => s.trim())
       .filter(Boolean);
 
-    // 'default' means "no flag passed" — we don't include it in PERMISSION_MODES
-    const cliNonDefault = cliModes.filter((m) => m !== 'default');
+    // The CLI lists `manual` as an alias of `default` (documented: code.claude.com/docs/en/permission-modes).
+    // mcode models that mode once, as 'default' — the spelling every CLI version accepts.
+    // Older CLIs list 'default' itself; newer ones accept it unlisted. Normalise both to 'default'.
+    const cliCanonical = [...new Set(cliModes.map((m) => (m === 'manual' ? 'default' : m)))];
+    // 'default' may be unlisted on newer CLIs, so it is not required to appear in the CLI output.
+    const cliNonDefault = cliCanonical.filter((m) => m !== 'default');
 
     const ourModes = new Set(CLAUDE_PERMISSION_MODES);
-    const cliSet = new Set(cliNonDefault);
+    const cliSet = new Set(cliCanonical);
 
     // Check we aren't missing any CLI modes
     for (const mode of cliNonDefault) {
@@ -45,8 +49,11 @@ describe('permission modes', () => {
       ).toBe(true);
     }
 
+    // 'default' (a.k.a. manual) must stay offered
+    expect(ourModes.has('default')).toBe(true);
+
     // Check we don't have extra modes the CLI doesn't support
-    for (const mode of CLAUDE_PERMISSION_MODES) {
+    for (const mode of CLAUDE_PERMISSION_MODES.filter((m) => m !== 'default')) {
       expect(cliSet.has(mode),
         `CLAUDE_PERMISSION_MODES has "${mode}" that is not in CLI allowed choices`,
       ).toBe(true);

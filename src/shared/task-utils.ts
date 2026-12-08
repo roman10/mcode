@@ -22,6 +22,5 @@ export function buildModeCycle(session: SessionInfo): string[] {
 
 /** Human-readable labels for task permission modes. */
 export const TASK_PERMISSION_MODE_LABELS: Record<TaskPermissionMode, string> = {
-  default: 'Default',
   ...PERMISSION_MODE_LABELS,
 };

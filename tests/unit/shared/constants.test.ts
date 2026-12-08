@@ -12,6 +12,12 @@ describe('AGENT_PERMISSION_MODES', () => {
     expect(DEFAULT_AGENT_PERMISSION_MODE.agy).toBe('skipPermissions');
   });
 
+  it('claude offers the explicit ask-every-time mode as `default` (CLI alias `manual` is not a separate mode)', () => {
+    expect(AGENT_PERMISSION_MODES.claude).toContain('default');
+    expect(AGENT_PERMISSION_MODES.claude).not.toContain('manual' as PermissionMode);
+    expect(PERMISSION_MODE_LABELS.default).toBe('Manual');
+  });
+
   it('every agent mode has a label', () => {
     for (const [agent, modes] of Object.entries(AGENT_PERMISSION_MODES)) {
       for (const mode of modes!) {

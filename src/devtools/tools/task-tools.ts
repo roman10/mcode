@@ -26,7 +26,7 @@ export function registerTaskTools(
         'For revise, navigates to the "Type here" option and types the prompt as feedback. ' +
         'Requires targetSessionId.',
       ),
-      permissionMode: z.enum([...PERMISSION_MODES, 'default']).optional().describe(
+      permissionMode: z.enum(PERMISSION_MODES).optional().describe(
         'Permission mode to cycle to via Shift+Tab before sending the prompt. ' +
         'Reachable modes depend on session flags: default/acceptEdits/plan always; ' +
         'bypassPermissions if session allows it; auto if enableAutoMode. ' +

@@ -4,8 +4,8 @@ import type { PermissionMode } from './constants';
 
 export type TaskStatus = 'pending' | 'dispatched' | 'completed' | 'failed';
 
-/** Permission mode that a task can target via Shift+Tab cycling. Includes 'default' which is a valid cycle position. */
-export type TaskPermissionMode = PermissionMode | 'default';
+/** Permission mode that a task can target via Shift+Tab cycling ('default' is a valid cycle position). */
+export type TaskPermissionMode = PermissionMode;
 
 export type PlanModeActionType = 'auto-accept' | 'manual-approve' | 'revise';
 

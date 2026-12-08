@@ -582,8 +582,7 @@ export class TaskQueue {
 
           // Update DB permission_mode so future tasks have accurate state
           if (task.permissionMode) {
-            const modeForDb = task.permissionMode === 'default' ? null : task.permissionMode;
-            updateSession(task.targetSessionId!, { permissionMode: modeForDb });
+            updateSession(task.targetSessionId!, { permissionMode: task.permissionMode });
           }
 
           logger.info('task', 'Dispatched task after permission mode cycling', {

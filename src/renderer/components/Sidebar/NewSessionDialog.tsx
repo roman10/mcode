@@ -231,7 +231,7 @@ function NewSessionDialog({
                   );
                 }}
               >
-                <option value="">default</option>
+                <option value="">CLI setting</option>
                 {agentModes.map((mode) => (
                   <option key={mode} value={mode}>
                     {PERMISSION_MODE_LABELS[mode] ?? mode}
@@ -282,7 +282,7 @@ function NewSessionDialog({
                     );
                   }}
                 >
-                  <option value="">default</option>
+                  <option value="">CLI setting</option>
                   {EFFORT_LEVELS.map((level) => (
                     <option key={level} value={level}>
                       {level}
