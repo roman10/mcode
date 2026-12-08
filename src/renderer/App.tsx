@@ -70,7 +70,11 @@ function App(): React.JSX.Element {
         e.preventDefault();
 
         // Close a non-session tile (viewer) before closing the window
-        const { mosaicTree, removeAnyTile, persist } = useLayoutStore.getState();
+        const { viewMode, kanbanActiveFile, closeKanbanFile, mosaicTree, removeAnyTile, persist } = useLayoutStore.getState();
+        if (viewMode === 'kanban' && kanbanActiveFile) {
+          closeKanbanFile(kanbanActiveFile);
+          return;
+        }
         if (mosaicTree) {
           const leaves = getLeaves(mosaicTree);
           const closable = leaves.findLast((id) => !id.startsWith('session:'));

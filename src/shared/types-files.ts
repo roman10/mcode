@@ -7,6 +7,10 @@ export interface FileListResult {
 }
 
 export type FileReadResult =
-  | { content: string; language: string }
+  | { content: string; language: string; version: string }
   | { isBinary: true }
   | { isTooLarge: true };
+
+export type FileSaveResult =
+  | { status: 'saved'; version: string }
+  | { status: 'conflict' };

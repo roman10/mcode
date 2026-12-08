@@ -1,6 +1,7 @@
 import type {
   FileListResult,
   FileReadResult,
+  FileSaveResult,
   FileSearchRequest,
   SearchEvent,
   SlashCommandEntry,
@@ -17,6 +18,7 @@ export interface FilesInvokeContract {
   'files:list':                         { params: [cwd: string]; result: FileListResult };
   'files:read':                         { params: [cwd: string, relativePath: string]; result: FileReadResult };
   'files:write':                        { params: [cwd: string, relativePath: string, content: string]; result: void };
+  'files:save':                         { params: [cwd: string, relativePath: string, content: string, expectedVersion: string]; result: FileSaveResult };
 
   // --- Search ---
   'search:start':                       { params: [request: FileSearchRequest]; result: string };

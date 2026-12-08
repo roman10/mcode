@@ -21,6 +21,7 @@ import type {
   CommitCadenceInfo,
   FileListResult,
   FileReadResult,
+  FileSaveResult,
   GitStatusResult,
   GitDiffContent,
   GitDiffComparison,
@@ -353,6 +354,9 @@ contextBridge.exposeInMainWorld('mcode', {
 
     write: (cwd: string, relativePath: string, content: string): Promise<void> =>
       typedInvoke('files:write', cwd, relativePath, content),
+
+    save: (cwd: string, relativePath: string, content: string, expectedVersion: string): Promise<FileSaveResult> =>
+      typedInvoke('files:save', cwd, relativePath, content, expectedVersion),
   },
 
   slashCommands: {

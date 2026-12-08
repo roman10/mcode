@@ -30,7 +30,7 @@ import type { SidebarTab, LayoutStateSnapshot } from './types-layout';
 import type { AppCommand } from './types-commands';
 import type { HookEvent, HookRuntimeInfo } from './types-hooks';
 import type { SlashCommandEntry, SnippetEntry } from './types-snippets';
-import type { FileListResult, FileReadResult } from './types-files';
+import type { FileListResult, FileReadResult, FileSaveResult } from './types-files';
 import type { FileSearchRequest, SearchEvent } from './types-search';
 import type { ShellHistoryEntry } from './types-shell';
 import type { MemorySnapshot } from './types-devtools';
@@ -175,6 +175,7 @@ export interface MCodeAPI {
     list(cwd: string): Promise<FileListResult>;
     read(cwd: string, relativePath: string): Promise<FileReadResult>;
     write(cwd: string, relativePath: string, content: string): Promise<void>;
+    save(cwd: string, relativePath: string, content: string, expectedVersion: string): Promise<FileSaveResult>;
   };
 
   tokens: {

@@ -10,12 +10,15 @@ import {
   FILE_TILE_PREFIX,
   DIFF_TILE_PREFIX,
   COMMIT_DIFF_TILE_PREFIX,
+  filePathFromTileId,
   sessionIdFromTileId,
+  unionTileIds,
   gitReviewTileId,
   isDiffTileId,
   type GitReviewTarget,
 } from '../utils/tile-id';
 import { useSessionStore } from './session-store';
+import { useEditorStore } from './editor-store';
 import { useTerminalPanelStore, type PanelNode, type TabGroup, type TerminalEntry } from './terminal-panel-store';
 
 /** Legacy tile id from when the stats dashboard was a mosaic tile; stripped on restore. */
@@ -400,7 +403,16 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
       return { mosaicTree: removeLeaf(current, target), maximizedTree: nextMax };
     }),
 
-  removeAllTiles: () => set({ mosaicTree: null, maximizedTree: null }),
+  removeAllTiles: () => {
+    const { mosaicTree, maximizedTree } = get();
+    const paths = unionTileIds(mosaicTree, maximizedTree).flatMap((tile) => {
+      const path = filePathFromTileId(tile);
+      return path === null ? [] : [path];
+    });
+    if (useEditorStore.getState().confirmClose(paths)) {
+      set({ mosaicTree: null, maximizedTree: null });
+    }
+  },
 
   replaceTile: (oldSessionId, newSessionId) =>
     set((state) => {
@@ -449,8 +461,6 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
     set({
       viewMode: mode,
       kanbanExpandedSessionId: null,
-      kanbanOpenFiles: [],
-      kanbanActiveFile: null,
       // Drop the tiles-mode overlay state on view switch — symmetric with
       // kanbanExpandedSessionId — otherwise switching to kanban and back
       // would flash the tile briefly in its mosaic pane before re-portaling
@@ -482,7 +492,9 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
       };
     }),
 
-  closeKanbanFile: (absolutePath) =>
+  closeKanbanFile: (absolutePath) => {
+    if (!get().kanbanOpenFiles.includes(absolutePath)) return;
+    if (!useEditorStore.getState().confirmClose([absolutePath])) return;
     set((state) => {
       const files = state.kanbanOpenFiles.filter((f) => f !== absolutePath);
       let activeFile = state.kanbanActiveFile;
@@ -492,11 +504,16 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
         activeFile = files[Math.min(idx, files.length - 1)] ?? null;
       }
       return { kanbanOpenFiles: files, kanbanActiveFile: activeFile };
-    }),
+    });
+  },
 
   setKanbanActiveFile: (absolutePath) => set({ kanbanActiveFile: absolutePath }),
 
-  clearKanbanFiles: () => set({ kanbanOpenFiles: [], kanbanActiveFile: null }),
+  clearKanbanFiles: () => {
+    if (useEditorStore.getState().confirmClose(get().kanbanOpenFiles)) {
+      set({ kanbanOpenFiles: [], kanbanActiveFile: null });
+    }
+  },
 
   setKanbanSplitRatio: (ratio) => set({ kanbanSplitRatio: ratio }),
 
@@ -556,14 +573,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
       get().closeKanbanFile(absolutePath);
       return;
     }
-    set((state) => {
-      const target = fileTileId(absolutePath);
-      if (!state.mosaicTree) return state;
-      return {
-        mosaicTree: removeLeaf(state.mosaicTree, target),
-        maximizedTree: removeFromOverlay(state.maximizedTree, target),
-      };
-    });
+    get().removeAnyTile(fileTileId(absolutePath));
   },
 
   addDiffViewer: (absolutePath, target) => {
@@ -667,14 +677,17 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
 
   setMaximizedTree: (tree) => set({ maximizedTree: tree }),
 
-  removeAnyTile: (tileId) =>
+  removeAnyTile: (tileId) => {
+    const path = filePathFromTileId(tileId);
+    if (path !== null && !useEditorStore.getState().confirmClose([path])) return;
     set((state) => {
       if (!state.mosaicTree) return state;
       return {
         mosaicTree: removeLeaf(state.mosaicTree, tileId),
         maximizedTree: removeFromOverlay(state.maximizedTree, tileId),
       };
-    }),
+    });
+  },
 
   persist: () => {
     if (persistTimer) clearTimeout(persistTimer);
