@@ -1,5 +1,5 @@
 import type { SessionStatus, SessionAttentionLevel, ToolActivityState } from '../../shared/types';
-import type { KnownHookEvent } from '../../shared/constants';
+import { USER_CHOICE_MENU_REASON, type KnownHookEvent } from '../../shared/constants';
 
 // --- Types ---
 
@@ -159,7 +159,7 @@ function computeStopTransition(
   if (ctx.lastTool && USER_CHOICE_TOOLS.has(ctx.lastTool)) {
     return {
       status: 'waiting',
-      attention: { type: 'set-action', reason: 'Waiting for your response' },
+      attention: { type: 'set-action', reason: USER_CHOICE_MENU_REASON },
       lastTool: { type: 'clear' },
       activity: { type: 'clear' },
       selfHealed,

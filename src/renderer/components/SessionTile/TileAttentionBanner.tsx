@@ -5,9 +5,7 @@ import { useDialogStore } from '../../stores/dialog-store';
 import { usePendingPermissions, usePermissionStore } from '../../stores/permission-store';
 import PermissionActions from '../shared/PermissionActions';
 import { getTileAttention } from './tile-attention';
-
-/** attentionReason the state machine sets when a user-choice menu (plan review, AskUserQuestion) is up. */
-const PLAN_RESPONSE_REASON = 'Waiting for your response';
+import { USER_CHOICE_MENU_REASON } from '@shared/constants';
 
 interface TileAttentionBannerProps {
   sessionId: string;
@@ -50,7 +48,7 @@ function TileAttentionBanner({ sessionId }: TileAttentionBannerProps): React.JSX
 
   const showQueueResponse =
     session?.status === 'waiting' &&
-    session?.attentionReason === PLAN_RESPONSE_REASON &&
+    session?.attentionReason === USER_CHOICE_MENU_REASON &&
     !hasPlanModeTask;
 
   return (

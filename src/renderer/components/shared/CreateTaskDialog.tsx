@@ -9,6 +9,7 @@ import FileAutocomplete from './FileAutocomplete';
 import { buildModeCycle, TASK_PERMISSION_MODE_LABELS } from '@shared/task-utils';
 import { canSessionBeTaskTarget, canSessionBePlanResponseTarget } from '@shared/session-capabilities';
 import { getAgentDefinition } from '@shared/session-agents';
+import { buildPromptTaskInput } from '../../utils/prompt-task';
 import type { CreateTaskInput, UpdateTaskInput, TaskPermissionMode, PlanModeActionType, Task } from '@shared/types';
 
 const isMac = navigator.userAgent.includes('Mac');
@@ -163,10 +164,12 @@ function CreateTaskDialog({
       void submit(() => onEdit(editTask.id, updates), 'Could not save the task. Try again.');
     } else {
       void submit(() => onCreate({
-        prompt: finalPrompt,
-        cwd: cwd.trim(),
-        targetSessionId,
-        ...(taskType === 'prompt' && permissionMode ? { permissionMode } : {}),
+        ...buildPromptTaskInput({
+          prompt: finalPrompt,
+          cwd,
+          targetSessionId,
+          permissionMode: taskType === 'prompt' ? permissionMode : '',
+        }),
         ...(taskType === 'planResponse' ? { planModeAction: { action: planAction } } : {}),
       }), 'Could not create the task. Try again.');
     }

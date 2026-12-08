@@ -195,3 +195,7 @@ export const GITHUB_OWNER = 'roman10';
 export const GITHUB_REPO = 'mcode';
 export const UPDATE_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000; // 4 hours
 export const UPDATE_CHECK_DELAY_MS = 10_000; // 10s after app launch
+
+/** attentionReason set while a user-choice menu (plan review, AskUserQuestion) is up.
+ *  Those sessions are answered through their own flow, never a free-text reply. */
+export const USER_CHOICE_MENU_REASON = 'Waiting for your response';
