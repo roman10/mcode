@@ -3,9 +3,7 @@ import { getLeaves } from 'react-mosaic-component';
 import { useSessionStore } from '../stores/session-store';
 import { useLayoutStore } from '../stores/layout-store';
 import { useTaskStore } from '../stores/task-store';
-import { useEditorStore } from '../stores/editor-store';
 import { useSettingsStore } from '../stores/settings-store';
-import { useTerminalStore } from '../stores/terminal-store';
 import { useAccountsStore } from '../stores/accounts-store';
 import { useTerminalPanelStore } from '../stores/terminal-panel-store';
 import { sessionIdFromTileId } from '../utils/tile-id';
@@ -29,8 +27,9 @@ export async function loadInitialData(signal: { cancelled: boolean }): Promise<v
   if (signal.cancelled) return;
   useSessionStore.getState().setHookRuntime(runtime);
 
-  // Load typed app settings before the layout restore mounts terminals, so
-  // they start at the configured font size and scrollback.
+  // Load typed app settings before the layout restore mounts terminals and
+  // the sidebar, so they start with the configured font size, scrollback,
+  // erase suppression and Activity tab visibility.
   await useSettingsStore.getState().load();
   if (signal.cancelled) return;
 
@@ -82,12 +81,6 @@ export async function loadInitialData(signal: { cancelled: boolean }): Promise<v
     }
     useLayoutStore.getState().persist();
   }
-
-  // Load editor preferences (vim mode, etc.)
-  await useEditorStore.getState().load();
-
-  // Load terminal preferences (scrollback-erase suppression, etc.)
-  await useTerminalStore.getState().load();
 
   // Load accounts (non-blocking, used by AccountsDialog and SessionCard)
   useAccountsStore.getState().refresh().catch(() => {});

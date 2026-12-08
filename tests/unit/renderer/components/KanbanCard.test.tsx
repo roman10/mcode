@@ -7,6 +7,8 @@ import KanbanLayout from '../../../../src/renderer/components/Kanban/KanbanLayou
 import { useAccountsStore } from '../../../../src/renderer/stores/accounts-store';
 import { useLayoutStore } from '../../../../src/renderer/stores/layout-store';
 import { useSessionStore } from '../../../../src/renderer/stores/session-store';
+import { useSettingsStore } from '../../../../src/renderer/stores/settings-store';
+import { defaultAppSettings, type AppSettings } from '../../../../src/shared/app-settings';
 import { makeAccountIdentity, makeAccountProfile, makeSession } from '../../test-factories';
 
 vi.mock('../../../../src/renderer/components/Kanban/KanbanExpandedContent', () => ({
@@ -40,11 +42,16 @@ afterEach(() => {
   useSessionStore.getState().setSessions([]);
   useSessionStore.setState({ selectedSessionId: null, lastFocusedPtySessionId: null });
   useLayoutStore.setState({
-    kanbanExpandedSessionId: null, kanbanProject: null, kanbanProjectSwitcher: 'dropdown', selectedTileId: null,
+    kanbanExpandedSessionId: null, kanbanProject: null, selectedTileId: null,
     kanbanCompletedCollapsed: true,
   });
+  useSettingsStore.setState({ settings: defaultAppSettings() });
   vi.unstubAllGlobals();
 });
+
+function setSwitcher(switcher: AppSettings['kanbanProjectSwitcher']): void {
+  useSettingsStore.setState((s) => ({ settings: { ...s.settings, kanbanProjectSwitcher: switcher } }));
+}
 
 it('shows account initials outside the title and reveals the provider identity on focus', () => {
   useAccountsStore.setState({ accounts: [{
@@ -145,7 +152,7 @@ it('switches project tabs by click and keyboard while preserving the project acr
     makeSession({ sessionId: 'mcode', label: 'mcode session', projectPath: '/work/mcode', status: 'waiting' }),
     makeSession({ sessionId: 'unassigned', label: 'Unassigned session', projectPath: '' }),
   ]);
-  useLayoutStore.setState({ kanbanProjectSwitcher: 'tabs' });
+  setSwitcher('tabs');
   render(<TooltipProvider><input aria-label="Session filter" /><KanbanLayout /></TooltipProvider>);
 
   const all = screen.getByRole('tab', { name: 'All Sessions', selected: true });
@@ -178,7 +185,7 @@ it('switches project tabs by click and keyboard while preserving the project acr
   expect(screen.getByText('mcode session')).toBeTruthy();
 
   fireEvent.click(geo);
-  act(() => useLayoutStore.setState({ kanbanProjectSwitcher: 'dropdown' }));
+  act(() => setSwitcher('dropdown'));
   const select = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Project' });
   expect(select.value).toBe('/work/geo');
   fireEvent.keyDown(document.body, { key: 'Tab', ctrlKey: true });
@@ -187,7 +194,7 @@ it('switches project tabs by click and keyboard while preserving the project acr
 
 it('leaves project shortcuts alone while an assignment dialog is open', () => {
   useSessionStore.getState().setSessions([makeSession({ label: 'Geo session', projectPath: '/work/geo' })]);
-  useLayoutStore.setState({ kanbanProjectSwitcher: 'tabs' });
+  setSwitcher('tabs');
   render(<TooltipProvider><KanbanLayout /></TooltipProvider>);
 
   fireEvent.click(screen.getByRole('button', { name: 'Change project for Geo session' }));
@@ -206,7 +213,8 @@ it.each(['dropdown', 'tabs'] as const)('moves a session and restores focus with 
     makeSession({ sessionId: 'destination', label: 'Geo card', projectPath: '/work/geo' }),
   ]);
   useSessionStore.setState({ selectedSessionId: session.sessionId });
-  useLayoutStore.setState({ kanbanProject: '/work/geo', kanbanProjectSwitcher: switcher });
+  useLayoutStore.setState({ kanbanProject: '/work/geo' });
+  setSwitcher(switcher);
   const { container } = render(<TooltipProvider><KanbanLayout /></TooltipProvider>);
 
   fireEvent.keyDown(container.querySelector('[tabindex="-1"].overflow-x-auto')!, {

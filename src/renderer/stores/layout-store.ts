@@ -5,7 +5,7 @@ import {
   getLeaves,
 } from 'react-mosaic-component';
 import { LAYOUT_PERSIST_DEBOUNCE_MS } from '@shared/constants';
-import type { KanbanProjectSwitcher, SidebarTab, ViewMode } from '@shared/types';
+import type { SidebarTab, ViewMode } from '@shared/types';
 import {
   FILE_TILE_PREFIX,
   DIFF_TILE_PREFIX,
@@ -18,6 +18,7 @@ import {
   type GitReviewTarget,
 } from '../utils/tile-id';
 import { useSessionStore } from './session-store';
+import { useSettingsStore } from './settings-store';
 import { useEditorStore } from './editor-store';
 import { useTerminalPanelStore, type PanelNode, type TabGroup, type TerminalEntry } from './terminal-panel-store';
 
@@ -65,9 +66,7 @@ interface LayoutState {
   sidebarWidth: number;
   sidebarCollapsed: boolean;
   activeSidebarTab: SidebarTab;
-  showActivityTab: boolean;
   viewMode: ViewMode;
-  kanbanProjectSwitcher: KanbanProjectSwitcher;
   kanbanProject: string | null; // null shows All Sessions
   kanbanCompletedCollapsed: boolean; // Completed column shown as a narrow rail; persisted preference, default true
   kanbanShowTerminals: boolean; // Plain terminal sessions shown on the board; persisted preference, default false
@@ -100,9 +99,7 @@ interface LayoutState {
   setSidebarWidth(width: number): void;
   toggleSidebar(): void;
   setActiveSidebarTab(tab: SidebarTab): void;
-  setShowActivityTab(show: boolean): void;
   setViewMode(mode: ViewMode): void;
-  setKanbanProjectSwitcher(switcher: KanbanProjectSwitcher): void;
   setKanbanProject(projectPath: string | null): void;
   setKanbanCompletedCollapsed(collapsed: boolean): void;
   setKanbanShowTerminals(show: boolean): void;
@@ -295,9 +292,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   sidebarWidth: 280,
   sidebarCollapsed: false,
   activeSidebarTab: 'sessions' as SidebarTab,
-  showActivityTab: false,
   viewMode: 'tiles' as ViewMode,
-  kanbanProjectSwitcher: 'dropdown',
   kanbanProject: null,
   kanbanCompletedCollapsed: true,
   kanbanShowTerminals: false,
@@ -453,16 +448,6 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
     get().persist();
   },
 
-  setShowActivityTab: (show) => {
-    const updates: Partial<LayoutState> = { showActivityTab: show };
-    // If hiding the activity tab while it is active, fall back to sessions.
-    if (!show && get().activeSidebarTab === 'activity') {
-      updates.activeSidebarTab = 'sessions';
-    }
-    set(updates);
-    window.mcode.preferences.set('showActivityTab', String(show)).catch(console.error);
-  },
-
   setViewMode: (mode) => {
     set({
       viewMode: mode,
@@ -474,11 +459,6 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
       maximizedTree: null,
     });
     window.mcode.preferences.set('viewMode', mode).catch(console.error);
-  },
-
-  setKanbanProjectSwitcher: (kanbanProjectSwitcher) => {
-    set({ kanbanProjectSwitcher });
-    window.mcode.preferences.set('kanbanProjectSwitcher', kanbanProjectSwitcher).catch(console.error);
   },
 
   setKanbanProject: (kanbanProject) => set({ kanbanProject }),
@@ -725,17 +705,13 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   },
 
   restore: async () => {
-    const [snapshot, viewModePref, showActivityTabPref, projectSwitcherPref, completedCollapsedPref, showTerminalsPref] = await Promise.all([
+    const [snapshot, viewModePref, completedCollapsedPref, showTerminalsPref] = await Promise.all([
       window.mcode.layout.load(),
       window.mcode.preferences.get('viewMode'),
-      window.mcode.preferences.get('showActivityTab'),
-      window.mcode.preferences.get('kanbanProjectSwitcher'),
       window.mcode.preferences.get('kanbanCompletedCollapsed'),
       window.mcode.preferences.get('kanbanShowTerminals'),
     ]);
     const viewMode: ViewMode = viewModePref === 'kanban' ? 'kanban' : 'tiles';
-    const showActivityTab = showActivityTabPref === 'true';
-    const kanbanProjectSwitcher: KanbanProjectSwitcher = projectSwitcherPref === 'tabs' ? 'tabs' : 'dropdown';
     const kanbanCompletedCollapsed = completedCollapsedPref !== 'false';
     const kanbanShowTerminals = showTerminalsPref === 'true';
     if (snapshot) {
@@ -748,9 +724,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
         sidebarWidth: snapshot.sidebarWidth,
         sidebarCollapsed: snapshot.sidebarCollapsed ?? false,
         activeSidebarTab: migrateTab(snapshot.activeSidebarTab ?? 'sessions'),
-        showActivityTab,
         viewMode,
-        kanbanProjectSwitcher,
         kanbanCompletedCollapsed,
         kanbanShowTerminals,
       });
@@ -775,7 +749,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
         });
       }
     } else {
-      set({ viewMode, showActivityTab, kanbanProjectSwitcher, kanbanCompletedCollapsed, kanbanShowTerminals });
+      set({ viewMode, kanbanCompletedCollapsed, kanbanShowTerminals });
     }
   },
 
@@ -798,3 +772,12 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
       return { mosaicTree: pruned, maximizedTree: nextMax };
     }),
 }));
+
+// Hiding the Activity tab (from Settings or app_set_setting) while it is the
+// open sidebar tab falls back to Sessions.
+useSettingsStore.subscribe((s, prev) => {
+  if (s.settings.showActivityTab || !prev.settings.showActivityTab) return;
+  if (useLayoutStore.getState().activeSidebarTab === 'activity') {
+    useLayoutStore.getState().setActiveSidebarTab('sessions');
+  }
+});

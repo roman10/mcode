@@ -15,6 +15,12 @@ interface AppSettings {
   confirmCloseWithSessions: boolean;
   terminalFontSize: number;
   defaultScrollbackLines: number;
+  terminalPreserveScrollback: boolean;
+  editorVimEnabled: boolean;
+  showActivityTab: boolean;
+  kanbanProjectSwitcher: 'dropdown' | 'tabs';
+  commitScanAllBranches: boolean;
+  mcpServerEnabled: boolean;
 }
 
 // Settings dialog values exposed via app_get_settings / app_set_setting.
@@ -53,6 +59,46 @@ describe('app settings', () => {
     expect(typeof s.confirmCloseWithSessions).toBe('boolean');
     expect(typeof s.terminalFontSize).toBe('number');
     expect(typeof s.defaultScrollbackLines).toBe('number');
+    expect(typeof s.terminalPreserveScrollback).toBe('boolean');
+    expect(typeof s.editorVimEnabled).toBe('boolean');
+    expect(typeof s.showActivityTab).toBe('boolean');
+    expect(['dropdown', 'tabs']).toContain(s.kanbanProjectSwitcher);
+    expect(typeof s.commitScanAllBranches).toBe('boolean');
+    expect(typeof s.mcpServerEnabled).toBe('boolean');
+  });
+
+  it('round-trips an enum setting and rejects an unknown option', async () => {
+    const tabs = await client.callToolJson<AppSettings>('app_set_setting', {
+      name: 'kanbanProjectSwitcher',
+      value: 'tabs',
+    });
+    expect(tabs.kanbanProjectSwitcher).toBe('tabs');
+    const res = await client.callTool('app_set_setting', { name: 'kanbanProjectSwitcher', value: 'grid' });
+    expect(res.isError).toBe(true);
+  });
+
+  it('the older per-feature tools read and write the same settings', async () => {
+    await client.callTool('terminal_set_preserve_scrollback', { enabled: true });
+    expect((await client.callToolJson<AppSettings>('app_get_settings')).terminalPreserveScrollback).toBe(true);
+    await client.callTool('app_set_setting', { name: 'terminalPreserveScrollback', value: false });
+    const viaOld = await client.callToolJson<{ enabled: boolean }>('terminal_get_preserve_scrollback');
+    expect(viaOld.enabled).toBe(false);
+
+    // commits_set_scan_mode writes from main; app_get_settings must see it.
+    const before = (await client.callToolJson<AppSettings>('app_get_settings')).commitScanAllBranches;
+    await client.callTool('commits_set_scan_mode', { scanAllBranches: !before });
+    expect((await client.callToolJson<AppSettings>('app_get_settings')).commitScanAllBranches).toBe(!before);
+    await client.callTool('app_set_setting', { name: 'commitScanAllBranches', value: before });
+    const mode = await client.callToolJson<{ scanAllBranches: boolean }>('commits_get_scan_mode');
+    expect(mode.scanAllBranches).toBe(before);
+  });
+
+  it('hiding the Activity tab while it is open falls back to Sessions', async () => {
+    await client.callTool('app_set_setting', { name: 'showActivityTab', value: true });
+    await client.callTool('sidebar_switch_tab', { tab: 'activity' });
+    expect(await client.callToolText('sidebar_get_active_tab')).toContain('activity');
+    await client.callTool('app_set_setting', { name: 'showActivityTab', value: false });
+    expect(await client.callToolText('sidebar_get_active_tab')).toContain('sessions');
   });
 
   it('round-trips a boolean setting', async () => {

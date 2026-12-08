@@ -12,7 +12,6 @@ const mockPruneTiles = vi.fn();
 const mockStripFileTiles = vi.fn();
 const mockPersist = vi.fn();
 const mockRemoveTile = vi.fn();
-const mockEditorLoad = vi.fn().mockResolvedValue(undefined);
 const mockAccountsRefresh = vi.fn().mockResolvedValue(undefined);
 const mockAccountsRefreshCli = vi.fn().mockResolvedValue(undefined);
 const mockAddTerminal = vi.fn();
@@ -48,12 +47,6 @@ vi.mock('../../../../src/renderer/stores/task-store', () => ({
     getState: vi.fn(() => ({
       setTasks: mockSetTasks,
     })),
-  },
-}));
-
-vi.mock('../../../../src/renderer/stores/editor-store', () => ({
-  useEditorStore: {
-    getState: vi.fn(() => ({ load: mockEditorLoad })),
   },
 }));
 
@@ -98,7 +91,6 @@ describe('loadInitialData', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockRestore.mockResolvedValue(undefined);
-    mockEditorLoad.mockResolvedValue(undefined);
     mockAccountsRefresh.mockResolvedValue(undefined);
     mockAccountsRefreshCli.mockResolvedValue(undefined);
     mockPanelTerminals = {};
@@ -190,12 +182,6 @@ describe('loadInitialData', () => {
 
     expect(mockPruneTiles).toHaveBeenCalledWith(new Set(['s1']));
     expect(mockStripFileTiles).toHaveBeenCalledOnce();
-  });
-
-  it('loads editor preferences', async () => {
-    await loadInitialData({ cancelled: false });
-
-    expect(mockEditorLoad).toHaveBeenCalledOnce();
   });
 
   it('prunes ended bottom-panel terminals after layout restore', async () => {

@@ -2,10 +2,7 @@ import { useEffect, useState } from 'react';
 import { SCROLLBACK_PRESETS } from '@shared/constants';
 import { TERMINAL_FONT_SIZE_MAX, TERMINAL_FONT_SIZE_MIN } from '@shared/app-settings';
 import type { McpServerStatus } from '@shared/types';
-import { useEditorStore } from '../stores/editor-store';
-import { useLayoutStore } from '../stores/layout-store';
 import { useSettingsStore } from '../stores/settings-store';
-import { useTerminalStore } from '../stores/terminal-store';
 import Dialog from './shared/Dialog';
 import SegmentedControl from './shared/SegmentedControl';
 import Switch from './shared/Switch';
@@ -19,44 +16,27 @@ interface SettingsDialogProps {
   onOpenChange(open: boolean): void;
 }
 
-type CommitScope = 'main' | 'all';
-
 function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.Element {
   const [preventSleep, setPreventSleep] = useState(true);
   const [sleepBlocking, setSleepBlocking] = useState(false);
-  const [commitScope, setCommitScope] = useState<CommitScope>('main');
-  const [mcpServerEnabled, setMcpServerEnabled] = useState(false);
   const [mcpStatus, setMcpStatus] = useState<McpServerStatus | null>(null);
   const [version, setVersion] = useState('');
 
   const settings = useSettingsStore((s) => s.settings);
   const setSetting = useSettingsStore((s) => s.set);
-  const vimEnabled = useEditorStore((s) => s.vimEnabled);
-  const setVimEnabled = useEditorStore((s) => s.setVimEnabled);
-  const preserveScrollback = useTerminalStore((s) => s.preserveScrollback);
-  const setPreserveScrollback = useTerminalStore((s) => s.setPreserveScrollback);
-  const showActivityTab = useLayoutStore((s) => s.showActivityTab);
-  const setShowActivityTab = useLayoutStore((s) => s.setShowActivityTab);
-  const kanbanProjectSwitcher = useLayoutStore((s) => s.kanbanProjectSwitcher);
-  const setKanbanProjectSwitcher = useLayoutStore((s) => s.setKanbanProjectSwitcher);
 
   useEffect(() => {
     if (!open) return;
     const { preferences, app } = window.mcode;
+    // Main writes some settings directly (e.g. commits_set_scan_mode), so
+    // re-read the stored values rather than trust the startup snapshot.
+    useSettingsStore.getState().load().catch(() => {});
     preferences
       .getSleepStatus()
       .then((status) => {
         setPreventSleep(status.enabled);
         setSleepBlocking(status.blocking);
       })
-      .catch(() => {});
-    preferences
-      .get('commitScanAllBranches')
-      .then((val) => setCommitScope(val === 'true' ? 'all' : 'main'))
-      .catch(() => {});
-    preferences
-      .get('mcpServerEnabled')
-      .then((val) => setMcpServerEnabled(val === 'true'))
       .catch(() => {});
     app.getMcpServerStatus().then(setMcpStatus).catch(() => {});
     app.getVersion().then(setVersion).catch(() => {});
@@ -69,22 +49,6 @@ function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.
       .then(() => window.mcode.preferences.getSleepStatus())
       .then((status) => setSleepBlocking(status.blocking))
       .catch(() => setPreventSleep(!next));
-  };
-
-  const handleMcpServer = (next: boolean): void => {
-    setMcpServerEnabled(next);
-    window.mcode.preferences
-      .set('mcpServerEnabled', String(next))
-      .catch(() => setMcpServerEnabled(!next));
-  };
-
-  const handleCommitScope = (next: CommitScope): void => {
-    const prev = commitScope;
-    setCommitScope(next);
-    window.mcode.preferences
-      .set('commitScanAllBranches', String(next === 'all'))
-      .then(() => window.mcode.commits.refresh())
-      .catch(() => setCommitScope(prev));
   };
 
   const fontSize = settings.terminalFontSize;
@@ -199,7 +163,11 @@ function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.
           title="Keep scrollback when agents redraw"
           description="Keeps history when Claude Code, Codex or Copilot redraw their screen. Can leave stray fragments on screen, so it is off by default."
           control={(id) => (
-            <Switch id={id} checked={preserveScrollback} onChange={setPreserveScrollback} />
+            <Switch
+              id={id}
+              checked={settings.terminalPreserveScrollback}
+              onChange={(v) => setSetting('terminalPreserveScrollback', v)}
+            />
           )}
         />
       </SettingsSection>
@@ -208,7 +176,13 @@ function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.
         <SettingRow
           title="Vim keybindings"
           description="In the file viewer. :w saves, :q closes."
-          control={(id) => <Switch id={id} checked={vimEnabled} onChange={setVimEnabled} />}
+          control={(id) => (
+            <Switch
+              id={id}
+              checked={settings.editorVimEnabled}
+              onChange={(v) => setSetting('editorVimEnabled', v)}
+            />
+          )}
         />
       </SettingsSection>
 
@@ -220,8 +194,8 @@ function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.
             <SegmentedControl
               id={id}
               label="Kanban project switcher"
-              value={kanbanProjectSwitcher}
-              onChange={setKanbanProjectSwitcher}
+              value={settings.kanbanProjectSwitcher}
+              onChange={(v) => setSetting('kanbanProjectSwitcher', v)}
               options={[
                 { value: 'dropdown', label: 'Dropdown' },
                 { value: 'tabs', label: 'Tabs' },
@@ -232,7 +206,13 @@ function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.
         <SettingRow
           title="Show Activity tab"
           description="Sidebar tab listing Claude Code hook events."
-          control={(id) => <Switch id={id} checked={showActivityTab} onChange={setShowActivityTab} />}
+          control={(id) => (
+            <Switch
+              id={id}
+              checked={settings.showActivityTab}
+              onChange={(v) => setSetting('showActivityTab', v)}
+            />
+          )}
         />
         <SettingRow
           title="Commits counted"
@@ -241,8 +221,8 @@ function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.
             <SegmentedControl
               id={id}
               label="Commits counted"
-              value={commitScope}
-              onChange={handleCommitScope}
+              value={settings.commitScanAllBranches ? 'all' : 'main'}
+              onChange={(v) => setSetting('commitScanAllBranches', v === 'all')}
               options={[
                 { value: 'main', label: 'Main branch' },
                 { value: 'all', label: 'All branches' },
@@ -256,9 +236,15 @@ function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.
         <SettingRow
           title="MCP server"
           description="Lets external agents and tools control mcode over localhost."
-          control={(id) => <Switch id={id} checked={mcpServerEnabled} onChange={handleMcpServer} />}
+          control={(id) => (
+            <Switch
+              id={id}
+              checked={settings.mcpServerEnabled}
+              onChange={(v) => setSetting('mcpServerEnabled', v)}
+            />
+          )}
         >
-          <McpServerStatusLine enabled={mcpServerEnabled} status={mcpStatus} />
+          <McpServerStatusLine enabled={settings.mcpServerEnabled} status={mcpStatus} />
         </SettingRow>
       </SettingsSection>
 

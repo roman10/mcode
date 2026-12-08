@@ -470,6 +470,8 @@ export function initDevtoolsBridge(): void {
       }
       case 'app-get-settings': {
         const { useSettingsStore } = await import('../stores/settings-store');
+        // Re-read so settings main wrote directly (commits_set_scan_mode) are current.
+        await useSettingsStore.getState().load();
         result = useSettingsStore.getState().settings;
         break;
       }
@@ -483,14 +485,14 @@ export function initDevtoolsBridge(): void {
         break;
       }
       case 'terminal-get-preserve-scrollback': {
-        const { useTerminalStore } = await import('../stores/terminal-store');
-        result = { enabled: useTerminalStore.getState().preserveScrollback };
+        const { useSettingsStore } = await import('../stores/settings-store');
+        result = { enabled: useSettingsStore.getState().settings.terminalPreserveScrollback };
         break;
       }
       case 'terminal-set-preserve-scrollback': {
         const { enabled } = params as { enabled: boolean };
-        const { useTerminalStore } = await import('../stores/terminal-store');
-        useTerminalStore.getState().setPreserveScrollback(enabled);
+        const { useSettingsStore } = await import('../stores/settings-store');
+        useSettingsStore.getState().set('terminalPreserveScrollback', enabled);
         result = { enabled };
         break;
       }

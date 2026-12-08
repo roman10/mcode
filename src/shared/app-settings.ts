@@ -31,6 +31,15 @@ interface IntSetting {
   allowed?: readonly number[];
 }
 
+interface EnumSetting {
+  key: string;
+  kind: 'enum';
+  default: string;
+  options: readonly string[];
+}
+
+type SettingDef = BoolSetting | IntSetting | EnumSetting;
+
 export const APP_SETTINGS = {
   /** macOS notification when a session newly needs the user (mcode unfocused). */
   notifyOnAttention: { key: 'notifyOnAttention', kind: 'bool', default: true },
@@ -53,17 +62,42 @@ export const APP_SETTINGS = {
     default: DEFAULT_SCROLLBACK_LINES,
     allowed: SCROLLBACK_PRESETS,
   },
-} as const satisfies Record<string, BoolSetting | IntSetting>;
+  /**
+   * Keep scrollback when agent TUIs erase the screen (suppresses ED3). Live:
+   * open terminals install/remove the suppression on change.
+   */
+  terminalPreserveScrollback: { key: 'terminalPreserveScrollback', kind: 'bool', default: false },
+  /** Vim keybindings (and editing) in the file viewer. */
+  editorVimEnabled: { key: 'editorVimEnabled', kind: 'bool', default: false },
+  /** Sidebar tab listing hook events. */
+  showActivityTab: { key: 'showActivityTab', kind: 'bool', default: false },
+  /** How the Kanban view picks a project. */
+  kanbanProjectSwitcher: {
+    key: 'kanbanProjectSwitcher',
+    kind: 'enum',
+    default: 'dropdown',
+    options: ['dropdown', 'tabs'],
+  },
+  /** Count commits on every branch instead of only the default branch. Main rescans on change. */
+  commitScanAllBranches: { key: 'commitScanAllBranches', kind: 'bool', default: false },
+  /** Localhost MCP server for external agents. Read once at startup: takes effect after restart. */
+  mcpServerEnabled: { key: 'mcpServerEnabled', kind: 'bool', default: false },
+} as const satisfies Record<string, SettingDef>;
 
 export type AppSettingName = keyof typeof APP_SETTINGS;
-export type AppSettings = {
-  [K in AppSettingName]: (typeof APP_SETTINGS)[K]['kind'] extends 'bool' ? boolean : number;
-};
+type ValueOf<D> = D extends { kind: 'bool' }
+  ? boolean
+  : D extends { kind: 'int' }
+    ? number
+    : D extends { kind: 'enum'; options: readonly (infer O)[] }
+      ? O
+      : never;
+export type AppSettings = { [K in AppSettingName]: ValueOf<(typeof APP_SETTINGS)[K]> };
 
 export const APP_SETTING_NAMES = Object.keys(APP_SETTINGS) as AppSettingName[];
 
 export function defaultAppSettings(): AppSettings {
-  const out = {} as Record<AppSettingName, boolean | number>;
+  const out = {} as Record<AppSettingName, unknown>;
   for (const name of APP_SETTING_NAMES) out[name] = APP_SETTINGS[name].default;
   return out as AppSettings;
 }
@@ -83,9 +117,14 @@ export function coerceAppSetting<K extends AppSettingName>(
   name: K,
   value: unknown,
 ): AppSettings[K] | null {
-  const def: BoolSetting | IntSetting = APP_SETTINGS[name];
+  const def: SettingDef = APP_SETTINGS[name];
   if (def.kind === 'bool') {
     return (typeof value === 'boolean' ? value : null) as AppSettings[K] | null;
+  }
+  if (def.kind === 'enum') {
+    return (typeof value === 'string' && def.options.includes(value) ? value : null) as
+      | AppSettings[K]
+      | null;
   }
   if (typeof value !== 'number') return null;
   return clampInt(def, value) as AppSettings[K] | null;
@@ -96,9 +135,9 @@ export function parseAppSetting<K extends AppSettingName>(
   name: K,
   raw: string | null,
 ): AppSettings[K] {
-  const def: BoolSetting | IntSetting = APP_SETTINGS[name];
+  const def: SettingDef = APP_SETTINGS[name];
   if (raw === null) return def.default as AppSettings[K];
-  const typed = def.kind === 'bool' ? raw === 'true' : Number(raw);
+  const typed = def.kind === 'bool' ? raw === 'true' : def.kind === 'int' ? Number(raw) : raw;
   return (coerceAppSetting(name, typed) ?? def.default) as AppSettings[K];
 }
 

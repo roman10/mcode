@@ -30,7 +30,7 @@ afterEach(() => {
   useSessionStore.getState().setSessions([]);
   useSessionStore.setState({ selectedSessionId: null });
   useLayoutStore.setState({
-    kanbanExpandedSessionId: null, kanbanProject: null, kanbanProjectSwitcher: 'dropdown',
+    kanbanExpandedSessionId: null, kanbanProject: null,
     kanbanCompletedCollapsed: true, kanbanShowTerminals: false, selectedTileId: null,
   });
   vi.unstubAllGlobals();

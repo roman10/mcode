@@ -18,7 +18,6 @@ const mcode = {
     getSleepStatus: vi.fn().mockResolvedValue({ enabled: true, blocking: true }),
     setPreventSleep: vi.fn().mockResolvedValue(undefined),
   },
-  commits: { refresh: vi.fn().mockResolvedValue(undefined) },
 };
 (window as unknown as { mcode: unknown }).mcode = mcode;
 
@@ -72,7 +71,34 @@ it('default scrollback select stores the chosen preset', () => {
 it('commit scope is a two-option choice that writes the existing preference', async () => {
   renderOpen();
   fireEvent.click(screen.getByRole('radio', { name: 'All branches' }));
+  expect(useSettingsStore.getState().settings.commitScanAllBranches).toBe(true);
   expect(prefSet).toHaveBeenCalledWith('commitScanAllBranches', 'true');
+});
+
+it('migrated settings persist through the settings store under their existing keys', () => {
+  renderOpen();
+  fireEvent.click(screen.getByRole('switch', { name: 'Vim keybindings' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Keep scrollback when agents redraw' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Show Activity tab' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Tabs' }));
+  expect(useSettingsStore.getState().settings).toMatchObject({
+    editorVimEnabled: true,
+    terminalPreserveScrollback: true,
+    showActivityTab: true,
+    kanbanProjectSwitcher: 'tabs',
+  });
+  expect(prefSet).toHaveBeenCalledWith('editorVimEnabled', 'true');
+  expect(prefSet).toHaveBeenCalledWith('terminalPreserveScrollback', 'true');
+  expect(prefSet).toHaveBeenCalledWith('showActivityTab', 'true');
+  expect(prefSet).toHaveBeenCalledWith('kanbanProjectSwitcher', 'tabs');
+});
+
+it('re-reads stored settings when opened, so values written by main show up', async () => {
+  prefGet.mockImplementation(async (key: string) => (key === 'commitScanAllBranches' ? 'true' : null));
+  renderOpen();
+  await waitFor(() =>
+    expect(screen.getByRole('radio', { name: 'All branches' }).getAttribute('aria-checked')).toBe('true'),
+  );
 });
 
 it('shows live sleep status and the app version', async () => {

@@ -3,6 +3,7 @@ import type { SessionInfo } from '@shared/types';
 import { useShallow } from 'zustand/react/shallow';
 import { useSessionStore } from '../../stores/session-store';
 import { useLayoutStore } from '../../stores/layout-store';
+import { useSettingsStore } from '../../stores/settings-store';
 import { ErrorBoundary, ErrorFallback } from '../shared/ErrorBoundary';
 import KanbanBoard from './KanbanBoard';
 import KanbanColumn from './KanbanColumn';
@@ -30,7 +31,7 @@ function KanbanLayout(): React.JSX.Element {
     Object.values(s.sessions).filter((session) => isKanbanSession(session, showTerminals))));
   const selectedSessionId = useSessionStore((s) => s.selectedSessionId);
   const project = useLayoutStore((s) => s.kanbanProject);
-  const showProjectTabs = useLayoutStore((s) => s.kanbanProjectSwitcher === 'tabs');
+  const showProjectTabs = useSettingsStore((s) => s.settings.kanbanProjectSwitcher === 'tabs');
   const setProject = useLayoutStore((s) => s.setKanbanProject);
   const kanbanExpandedSessionId = useLayoutStore((s) => s.kanbanExpandedSessionId);
   const kanbanOpenFiles = useLayoutStore((s) => s.kanbanOpenFiles);

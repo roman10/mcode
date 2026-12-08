@@ -20,7 +20,7 @@ import { SleepBlocker } from './sleep-blocker';
 import { FileLister } from './file-lister';
 import { FileSearch } from './file-search';
 import { AutoUpdater } from './auto-updater';
-import { getAppSetting, getPreferenceBool, onPreferenceChange } from './preferences';
+import { getAppSetting, onPreferenceChange } from './preferences';
 import { APP_SETTINGS } from '../shared/app-settings';
 import { startHookServer, stopHookServer } from './hooks/hook-server';
 import { reconcileOnStartup, cleanupOnQuit } from './hooks/hook-config';
@@ -537,7 +537,7 @@ app.whenReady().then(async () => {
     tokenTracker.pruneStaleTrackedFiles();
   }, HOOK_PRUNE_INTERVAL_MS);
 
-  const mcpEnabled = is.dev || getPreferenceBool('mcpServerEnabled', false);
+  const mcpEnabled = is.dev || getAppSetting('mcpServerEnabled');
   if (mcpEnabled) {
     mcpServerStatus = { state: 'starting', port: null, devMode: is.dev };
     import('../devtools/mcp-server').then(({ startMcpServer }) => {

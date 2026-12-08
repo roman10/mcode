@@ -1,5 +1,11 @@
 import { getDb } from './db';
-import { APP_SETTINGS, parseAppSetting, type AppSettingName, type AppSettings } from '../shared/app-settings';
+import {
+  APP_SETTINGS,
+  parseAppSetting,
+  serializeAppSetting,
+  type AppSettingName,
+  type AppSettings,
+} from '../shared/app-settings';
 
 type PreferenceListener = (key: string, value: string) => void;
 const listeners = new Set<PreferenceListener>();
@@ -37,4 +43,9 @@ export function setPreferenceBool(key: string, value: boolean): void {
 /** Read a typed setting from the shared registry (default when unset or invalid). */
 export function getAppSetting<K extends AppSettingName>(name: K): AppSettings[K] {
   return parseAppSetting(name, getPreference(APP_SETTINGS[name].key));
+}
+
+/** Write a typed setting under its registry key (listeners are notified). */
+export function setAppSetting<K extends AppSettingName>(name: K, value: AppSettings[K]): void {
+  setPreference(APP_SETTINGS[name].key, serializeAppSetting(name, value));
 }

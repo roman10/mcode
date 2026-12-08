@@ -34,6 +34,39 @@ describe('settings-store', () => {
     expect(s.dockBadge).toBe(true);
   });
 
+  it('load reads migrated settings from the keys the old stores used', async () => {
+    get().mockImplementation(async (key: string) =>
+      ({
+        editorVimEnabled: 'true',
+        terminalPreserveScrollback: 'true',
+        showActivityTab: 'true',
+        kanbanProjectSwitcher: 'tabs',
+        commitScanAllBranches: 'true',
+        mcpServerEnabled: 'true',
+      })[key] ?? null,
+    );
+    await useSettingsStore.getState().load();
+    expect(useSettingsStore.getState().settings).toMatchObject({
+      editorVimEnabled: true,
+      terminalPreserveScrollback: true,
+      showActivityTab: true,
+      kanbanProjectSwitcher: 'tabs',
+      commitScanAllBranches: true,
+      mcpServerEnabled: true,
+    });
+  });
+
+  it('a load that resolves after a set does not clobber the newer value', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    get().mockImplementation(async () => { await gate; return null; }); // DB still says default
+    const loading = useSettingsStore.getState().load();
+    useSettingsStore.getState().set('editorVimEnabled', true);
+    release();
+    await loading;
+    expect(useSettingsStore.getState().settings.editorVimEnabled).toBe(true);
+  });
+
   it('set writes the normalized value under the registry key', () => {
     expect(useSettingsStore.getState().set('terminalFontSize', 50)).toBe(32);
     expect(useSettingsStore.getState().settings.terminalFontSize).toBe(32);

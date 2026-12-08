@@ -16,6 +16,7 @@ import TerminalPanel from './components/BottomPanel/TerminalPanel';
 import StatusBar from './components/BottomPanel/StatusBar';
 import { useActionAttentionCount, useSessionStore } from './stores/session-store';
 import { useLayoutStore } from './stores/layout-store';
+import { useSettingsStore } from './stores/settings-store';
 import { useDialogStore } from './stores/dialog-store';
 import { useTaskStore } from './stores/task-store';
 import { useChangesStore } from './stores/changes-store';
@@ -114,7 +115,7 @@ function App(): React.JSX.Element {
   const toggleSidebar = useLayoutStore((s) => s.toggleSidebar);
   const activeSidebarTab = useLayoutStore((s) => s.activeSidebarTab);
   const setActiveSidebarTab = useLayoutStore((s) => s.setActiveSidebarTab);
-  const showActivityTab = useLayoutStore((s) => s.showActivityTab);
+  const showActivityTab = useSettingsStore((s) => s.settings.showActivityTab);
   const viewMode = useLayoutStore((s) => s.viewMode);
 
   const attentionCount = useActionAttentionCount();

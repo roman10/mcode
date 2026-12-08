@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, beforeAll, afterAll } from 'vitest';
 import { getDb, resetDbForTest } from '../../../src/main/db';
 import { truncateTestData } from '../db-helpers';
-import { getAppSetting, onPreferenceChange, setPreference } from '../../../src/main/preferences';
+import { getAppSetting, onPreferenceChange, setAppSetting, setPreference } from '../../../src/main/preferences';
 
 describe('preferences', () => {
   beforeAll(() => resetDbForTest());
@@ -24,5 +24,16 @@ describe('preferences', () => {
     setPreference('terminalFontSize', '16');
     expect(getAppSetting('confirmCloseWithSessions')).toBe(false);
     expect(getAppSetting('terminalFontSize')).toBe(16);
+  });
+
+  it('setAppSetting stores the serialized value under the registry key and notifies', () => {
+    const seen: string[] = [];
+    const off = onPreferenceChange((key, value) => seen.push(`${key}=${value}`));
+    setAppSetting('commitScanAllBranches', true);
+    setAppSetting('kanbanProjectSwitcher', 'tabs');
+    off();
+    expect(seen).toEqual(['commitScanAllBranches=true', 'kanbanProjectSwitcher=tabs']);
+    expect(getAppSetting('commitScanAllBranches')).toBe(true);
+    expect(getAppSetting('kanbanProjectSwitcher')).toBe('tabs');
   });
 });

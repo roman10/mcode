@@ -19,6 +19,8 @@ const { useLayoutStore, migrateTab } = await import(
   '../../../../src/renderer/stores/layout-store'
 );
 const { sessionIdFromTileId } = await import('../../../../src/renderer/utils/tile-id');
+const { useSettingsStore } = await import('../../../../src/renderer/stores/settings-store');
+const { defaultAppSettings } = await import('../../../../src/shared/app-settings');
 
 function getTree(): MosaicNode<string> | null {
   return useLayoutStore.getState().mosaicTree;
@@ -59,6 +61,24 @@ describe('layout-store', () => {
       maximizedTree: null,
       pendingFileLine: null,
       selectedTileId: null,
+    });
+  });
+
+  describe('Activity tab setting', () => {
+    beforeEach(() => {
+      useSettingsStore.setState({ settings: { ...defaultAppSettings(), showActivityTab: true } });
+    });
+
+    it('falls back to the Sessions tab when the Activity tab is hidden while open', () => {
+      useLayoutStore.getState().setActiveSidebarTab('activity');
+      useSettingsStore.getState().set('showActivityTab', false);
+      expect(useLayoutStore.getState().activeSidebarTab).toBe('sessions');
+    });
+
+    it('leaves another open tab alone', () => {
+      useLayoutStore.getState().setActiveSidebarTab('search');
+      useSettingsStore.getState().set('showActivityTab', false);
+      expect(useLayoutStore.getState().activeSidebarTab).toBe('search');
     });
   });
 
@@ -532,29 +552,6 @@ describe('layout-store', () => {
   });
 
   describe('kanban state', () => {
-    it('saves and restores the project switcher without changing the selected project', async () => {
-      const { setKanbanProjectSwitcher, setKanbanProject, restore } = useLayoutStore.getState();
-      setKanbanProject('/work/mcode');
-      setKanbanProjectSwitcher('tabs');
-      expect(mockMcode.preferences.set).toHaveBeenCalledWith('kanbanProjectSwitcher', 'tabs');
-      expect(useLayoutStore.getState().kanbanProject).toBe('/work/mcode');
-
-      mockMcode.preferences.get.mockImplementation(async (key: string) =>
-        key === 'kanbanProjectSwitcher' ? 'tabs' : null,
-      );
-      try {
-        useLayoutStore.setState({ kanbanProjectSwitcher: 'dropdown', kanbanProject: null });
-        await restore();
-        expect(useLayoutStore.getState().kanbanProjectSwitcher).toBe('tabs');
-        expect(useLayoutStore.getState().kanbanProject).toBeNull();
-      } finally {
-        mockMcode.preferences.get.mockResolvedValue(null);
-      }
-
-      await restore();
-      expect(useLayoutStore.getState().kanbanProjectSwitcher).toBe('dropdown');
-    });
-
     it('collapses the Completed column by default', () => {
       expect(useLayoutStore.getInitialState().kanbanCompletedCollapsed).toBe(true);
     });

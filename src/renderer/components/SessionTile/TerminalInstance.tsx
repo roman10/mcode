@@ -24,7 +24,6 @@ import { useTerminalRefit } from '../../hooks/useTerminalRefit';
 import { useTerminalPanelStore } from '../../stores/terminal-panel-store';
 import { useSessionStore } from '../../stores/session-store';
 import { useLayoutStore } from '../../stores/layout-store';
-import { useTerminalStore } from '../../stores/terminal-store';
 import { useSettingsStore } from '../../stores/settings-store';
 import { useSlashCommandWarningStore } from '../../stores/slash-command-warning-store';
 import ContextMenu, { type MenuItem } from '../shared/ContextMenu';
@@ -360,10 +359,11 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
       edHandler = null;
       edHandlerDec = null;
     };
-    if (useTerminalStore.getState().preserveScrollback) installEraseSuppression();
-    const unsubPreserveScrollback = useTerminalStore.subscribe((s, prev) => {
-      if (s.preserveScrollback === prev.preserveScrollback) return;
-      if (s.preserveScrollback) installEraseSuppression();
+    if (useSettingsStore.getState().settings.terminalPreserveScrollback) installEraseSuppression();
+    const unsubPreserveScrollback = useSettingsStore.subscribe((s, prev) => {
+      const on = s.settings.terminalPreserveScrollback;
+      if (on === prev.settings.terminalPreserveScrollback) return;
+      if (on) installEraseSuppression();
       else removeEraseSuppression();
     });
 

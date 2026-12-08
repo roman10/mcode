@@ -16,15 +16,12 @@ export function isDirty(document: EditorDocument): boolean {
 }
 
 interface EditorState {
-  vimEnabled: boolean;
   documents: ReadonlyMap<string, EditorDocument>;
   openDocument(path: string, file: TextFile): void;
   editDocument(path: string, draft: string): void;
   saveDocument(path: string, cwd: string, filename: string): Promise<boolean>;
   replaceDocument(path: string, previous: EditorDocument, file: TextFile): boolean;
   confirmClose(paths: string[]): boolean;
-  setVimEnabled(enabled: boolean): void;
-  load(): Promise<void>;
 }
 
 export const useEditorStore = create<EditorState>((set, get) => {
@@ -33,7 +30,6 @@ export const useEditorStore = create<EditorState>((set, get) => {
   }
 
   return {
-    vimEnabled: false,
     documents: new Map(),
 
     openDocument(path, file) {
@@ -102,20 +98,6 @@ export const useEditorStore = create<EditorState>((set, get) => {
       for (const path of openPaths) remaining.delete(path);
       set({ documents: remaining });
       return true;
-    },
-
-    setVimEnabled(enabled: boolean): void {
-      set({ vimEnabled: enabled });
-      window.mcode.preferences.set('editorVimEnabled', String(enabled)).catch(() => {
-        set({ vimEnabled: !enabled });
-      });
-    },
-
-    async load(): Promise<void> {
-      const val = await window.mcode.preferences.get('editorVimEnabled');
-      if (val !== null) {
-        set({ vimEnabled: val === 'true' });
-      }
     },
   };
 });

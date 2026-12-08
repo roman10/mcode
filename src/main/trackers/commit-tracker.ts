@@ -3,7 +3,8 @@ import { promisify } from 'node:util';
 import type { WebContents } from 'electron';
 import type { SessionManager } from '../session/session-manager';
 import { getDb } from '../db';
-import { getPreferenceBool } from '../preferences';
+import { getAppSetting, onPreferenceChange } from '../preferences';
+import { APP_SETTINGS } from '@shared/app-settings';
 import { logger } from '../logger';
 import { LruMap } from '../lru-map';
 import { localDateStr, todayDate, nDaysAgoStart, enumerateDates } from './date-utils';
@@ -230,7 +231,9 @@ export class CommitTracker {
   // entries indefinitely. 200 is generous for any realistic workspace.
   private repoRootCache = new LruMap<string, string | null>(200);
   private defaultBranchCache = new LruMap<string, string>(200);
-  private scanning = false;
+  /** In-flight scanAll; concurrent callers await it rather than returning early. */
+  private scanInFlight: Promise<void> | null = null;
+  private offScopeChange: (() => void) | null = null;
   // Trailing-debounce per repo root so N concurrent same-repo hook events
   // collapse into one scanRepo invocation 500 ms after the last event.
   private pendingRepoScans = new Map<string, ReturnType<typeof setTimeout>>();
@@ -257,9 +260,20 @@ export class CommitTracker {
         logger.warn('commits', 'Background scan failed', { error: String(err) });
       });
     }, BACKGROUND_POLL_MS);
+
+    // Commit scope (main branch vs all branches) is read per git log; rescan
+    // so the stats follow a change made from Settings or the devtools tools.
+    this.offScopeChange = onPreferenceChange((key) => {
+      if (key !== APP_SETTINGS.commitScanAllBranches.key) return;
+      this.scanAll().catch((err) => {
+        logger.warn('commits', 'Scope-change scan failed', { error: String(err) });
+      });
+    });
   }
 
   stop(): void {
+    this.offScopeChange?.();
+    this.offScopeChange = null;
     if (this.backgroundTimer) {
       clearInterval(this.backgroundTimer);
       this.backgroundTimer = null;
@@ -345,28 +359,27 @@ export class CommitTracker {
   }
 
   /** Scan all known repos (called on app focus, tile open, background poll). */
-  async scanAll(): Promise<void> {
-    if (this.scanning) return;
-    this.scanning = true;
+  scanAll(): Promise<void> {
+    this.scanInFlight ??= this.runScanAll().finally(() => {
+      this.scanInFlight = null;
+    });
+    return this.scanInFlight;
+  }
 
-    try {
-      const repos = await this.getTrackedRepos();
-      let totalNew = 0;
+  private async runScanAll(): Promise<void> {
+    const repos = await this.getTrackedRepos();
+    let totalNew = 0;
 
-      for (const repoPath of repos) {
-        try {
-          const newCount = await this.scanRepo(repoPath);
-          totalNew += newCount;
-        } catch (err) {
-          logger.warn('commits', 'Scan failed for repo', { repoPath, error: String(err) });
-        }
+    for (const repoPath of repos) {
+      try {
+        totalNew += await this.scanRepo(repoPath);
+      } catch (err) {
+        logger.warn('commits', 'Scan failed for repo', { repoPath, error: String(err) });
       }
+    }
 
-      if (totalNew > 0) {
-        this.broadcastUpdate();
-      }
-    } finally {
-      this.scanning = false;
+    if (totalNew > 0) {
+      this.broadcastUpdate();
     }
   }
 
@@ -834,7 +847,7 @@ export class CommitTracker {
   /** Run git log and parse output. */
   private async gitLog(repoPath: string, after: string): Promise<ParsedCommit[]> {
     try {
-      const scanAll = getPreferenceBool('commitScanAllBranches', false);
+      const scanAll = getAppSetting('commitScanAllBranches');
 
       const args = [
         'log',

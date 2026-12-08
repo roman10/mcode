@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import { resetDbForTest } from '../../../src/main/db';
 import {
   detectAIAssisted,
   detectAIProvider,
@@ -161,5 +162,52 @@ describe('extractCommandString', () => {
 
   it('returns empty string for empty object', () => {
     expect(extractCommandString({})).toBe('');
+  });
+});
+
+describe('CommitTracker scanning', () => {
+  // Minimal tracker: no window, no sessions; repo discovery is stubbed per test.
+  async function makeTracker(): Promise<import('../../../src/main/trackers/commit-tracker').CommitTracker> {
+    const { CommitTracker } = await import('../../../src/main/trackers/commit-tracker');
+    return new CommitTracker({} as never, () => null);
+  }
+
+  it('concurrent scanAll calls share one in-flight scan instead of returning early', async () => {
+    const tracker = await makeTracker();
+    let release!: (repos: string[]) => void;
+    const repos = vi
+      .spyOn(tracker as unknown as { getTrackedRepos(): Promise<string[]> }, 'getTrackedRepos')
+      .mockReturnValue(new Promise((r) => { release = r; }));
+    const first = tracker.scanAll();
+    const second = tracker.scanAll();
+    let secondDone = false;
+    void second.then(() => { secondDone = true; });
+    await Promise.resolve();
+    expect(secondDone).toBe(false); // waits for the in-flight scan
+    release([]);
+    await Promise.all([first, second]);
+    expect(repos).toHaveBeenCalledTimes(1);
+  });
+
+  describe('commit scope setting', () => {
+    beforeAll(() => resetDbForTest());
+    afterAll(() => resetDbForTest());
+
+    it('rescans when the commit scope preference changes, until stopped', async () => {
+      const { setPreference } = await import('../../../src/main/preferences');
+      const tracker = await makeTracker();
+      const scan = vi.spyOn(tracker, 'scanAll').mockResolvedValue(undefined);
+      tracker.start();
+      scan.mockClear();
+
+      setPreference('commitScanAllBranches', 'true');
+      expect(scan).toHaveBeenCalledTimes(1);
+      setPreference('viewMode', 'kanban');
+      expect(scan).toHaveBeenCalledTimes(1);
+
+      tracker.stop();
+      setPreference('commitScanAllBranches', 'false');
+      expect(scan).toHaveBeenCalledTimes(1);
+    });
   });
 });

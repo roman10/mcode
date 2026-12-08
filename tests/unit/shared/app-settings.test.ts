@@ -21,7 +21,40 @@ describe('app settings registry', () => {
       confirmCloseWithSessions: true,
       terminalFontSize: TERMINAL_FONT_SIZE,
       defaultScrollbackLines: DEFAULT_SCROLLBACK_LINES,
+      terminalPreserveScrollback: false,
+      editorVimEnabled: false,
+      showActivityTab: false,
+      kanbanProjectSwitcher: 'dropdown',
+      commitScanAllBranches: false,
+      mcpServerEnabled: false,
     });
+  });
+
+  it('migrated settings keep the preference keys users already have data under', () => {
+    expect(APP_SETTINGS.terminalPreserveScrollback.key).toBe('terminalPreserveScrollback');
+    expect(APP_SETTINGS.editorVimEnabled.key).toBe('editorVimEnabled');
+    expect(APP_SETTINGS.showActivityTab.key).toBe('showActivityTab');
+    expect(APP_SETTINGS.kanbanProjectSwitcher.key).toBe('kanbanProjectSwitcher');
+    expect(APP_SETTINGS.commitScanAllBranches.key).toBe('commitScanAllBranches');
+    expect(APP_SETTINGS.mcpServerEnabled.key).toBe('mcpServerEnabled');
+  });
+
+  it('parses legacy stored strings the way the old ad-hoc readers did', () => {
+    // Booleans: only the literal 'true' is on.
+    expect(parseAppSetting('editorVimEnabled', 'true')).toBe(true);
+    expect(parseAppSetting('editorVimEnabled', 'false')).toBe(false);
+    expect(parseAppSetting('mcpServerEnabled', '1')).toBe(false);
+    // Enum: anything but a known option falls back to the default.
+    expect(parseAppSetting('kanbanProjectSwitcher', 'tabs')).toBe('tabs');
+    expect(parseAppSetting('kanbanProjectSwitcher', 'dropdown')).toBe('dropdown');
+    expect(parseAppSetting('kanbanProjectSwitcher', 'grid')).toBe('dropdown');
+  });
+
+  it('enum settings only accept their options and serialize as the bare string', () => {
+    expect(coerceAppSetting('kanbanProjectSwitcher', 'tabs')).toBe('tabs');
+    expect(coerceAppSetting('kanbanProjectSwitcher', 'grid')).toBeNull();
+    expect(coerceAppSetting('kanbanProjectSwitcher', true)).toBeNull();
+    expect(serializeAppSetting('kanbanProjectSwitcher', 'tabs')).toBe('tabs');
   });
 
   it('every setting has a unique preference key', () => {
