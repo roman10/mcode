@@ -42,6 +42,8 @@ Press `Cmd+/` at any time to open the shortcut reference dialog inside mcode.
 | `F2` | Rename session |
 | `Enter` | Open session tile |
 | `⌫` | Kill / delete session |
+| `Ctrl+Tab` | Next Kanban project in tab view |
+| `Ctrl+Shift+Tab` | Previous Kanban project in tab view |
 
 ## Terminal
 

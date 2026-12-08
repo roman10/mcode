@@ -19,6 +19,8 @@ function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.
   const setPreserveScrollback = useTerminalStore((s) => s.setPreserveScrollback);
   const showActivityTab = useLayoutStore((s) => s.showActivityTab);
   const setShowActivityTab = useLayoutStore((s) => s.setShowActivityTab);
+  const kanbanProjectSwitcher = useLayoutStore((s) => s.kanbanProjectSwitcher);
+  const setKanbanProjectSwitcher = useLayoutStore((s) => s.setKanbanProjectSwitcher);
 
   useEffect(() => {
     if (!open) return;
@@ -67,6 +69,7 @@ function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.
       onOpenChange={onOpenChange}
       title="Settings"
       width="w-[380px]"
+      className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
     >
       {/* General */}
       <div>
@@ -196,6 +199,21 @@ function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.
               }`}
             />
           </button>
+        </label>
+      </div>
+
+      <div className="mt-4">
+        <h3 className="text-text-secondary text-xs font-medium uppercase tracking-wide mb-3">Kanban</h3>
+        <label className="flex items-center justify-between gap-3 text-sm text-text-primary">
+          Project switcher
+          <select
+            className="rounded border border-border-default bg-bg-primary px-2 py-1 text-sm text-text-primary"
+            value={kanbanProjectSwitcher}
+            onChange={(event) => setKanbanProjectSwitcher(event.target.value === 'tabs' ? 'tabs' : 'dropdown')}
+          >
+            <option value="dropdown">Dropdown</option>
+            <option value="tabs">Tabs</option>
+          </select>
         </label>
       </div>
 

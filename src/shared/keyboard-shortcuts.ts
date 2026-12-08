@@ -46,6 +46,8 @@ export const KEYBOARD_SHORTCUTS: ShortcutEntry[] = [
   { label: 'Open Session Tile', keys: 'Enter', mod: false, category: 'sessions' },
   { label: 'Kill / Delete Session', keys: '⌫', mod: false, category: 'sessions' },
   { label: 'Filter Sessions', keys: 'F', mod: true, category: 'sessions' },
+  { label: 'Next Kanban Project Tab', keys: 'Ctrl+Tab', mod: false, category: 'sessions' },
+  { label: 'Previous Kanban Project Tab', keys: 'Ctrl+Shift+Tab', mod: false, category: 'sessions' },
 
   // Terminal
   { label: 'Copy', keys: 'C', mod: true, category: 'terminal' },

@@ -5,7 +5,7 @@ import {
   getLeaves,
 } from 'react-mosaic-component';
 import { LAYOUT_PERSIST_DEBOUNCE_MS } from '@shared/constants';
-import type { SidebarTab, ViewMode } from '@shared/types';
+import type { KanbanProjectSwitcher, SidebarTab, ViewMode } from '@shared/types';
 import {
   FILE_TILE_PREFIX,
   DIFF_TILE_PREFIX,
@@ -61,6 +61,7 @@ interface LayoutState {
   activeSidebarTab: SidebarTab;
   showActivityTab: boolean;
   viewMode: ViewMode;
+  kanbanProjectSwitcher: KanbanProjectSwitcher;
   kanbanProject: string | null; // null shows All Sessions
   kanbanExpandedSessionId: string | null; // transient, not persisted
   kanbanOpenFiles: string[]; // transient, not persisted
@@ -93,6 +94,7 @@ interface LayoutState {
   setActiveSidebarTab(tab: SidebarTab): void;
   setShowActivityTab(show: boolean): void;
   setViewMode(mode: ViewMode): void;
+  setKanbanProjectSwitcher(switcher: KanbanProjectSwitcher): void;
   setKanbanProject(projectPath: string | null): void;
   expandKanbanSession(sessionId: string): void;
   clearKanbanExpand(): void;
@@ -285,6 +287,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   activeSidebarTab: 'sessions' as SidebarTab,
   showActivityTab: false,
   viewMode: 'tiles' as ViewMode,
+  kanbanProjectSwitcher: 'dropdown',
   kanbanProject: null,
   kanbanExpandedSessionId: null,
   kanbanOpenFiles: [],
@@ -454,9 +457,14 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
     window.mcode.preferences.set('viewMode', mode).catch(console.error);
   },
 
-  expandKanbanSession: (sessionId) => set({ kanbanExpandedSessionId: sessionId }),
+  setKanbanProjectSwitcher: (kanbanProjectSwitcher) => {
+    set({ kanbanProjectSwitcher });
+    window.mcode.preferences.set('kanbanProjectSwitcher', kanbanProjectSwitcher).catch(console.error);
+  },
 
   setKanbanProject: (kanbanProject) => set({ kanbanProject }),
+
+  expandKanbanSession: (sessionId) => set({ kanbanExpandedSessionId: sessionId }),
 
   clearKanbanExpand: () => set({ kanbanExpandedSessionId: null }),
 
@@ -686,13 +694,15 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   },
 
   restore: async () => {
-    const [snapshot, viewModePref, showActivityTabPref] = await Promise.all([
+    const [snapshot, viewModePref, showActivityTabPref, projectSwitcherPref] = await Promise.all([
       window.mcode.layout.load(),
       window.mcode.preferences.get('viewMode'),
       window.mcode.preferences.get('showActivityTab'),
+      window.mcode.preferences.get('kanbanProjectSwitcher'),
     ]);
     const viewMode: ViewMode = viewModePref === 'kanban' ? 'kanban' : 'tiles';
     const showActivityTab = showActivityTabPref === 'true';
+    const kanbanProjectSwitcher: KanbanProjectSwitcher = projectSwitcherPref === 'tabs' ? 'tabs' : 'dropdown';
     if (snapshot) {
       // Migrate: the stats dashboard used to live as a mosaic tile; strip any leftover leaf.
       const migratedTree = snapshot.mosaicTree
@@ -705,6 +715,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
         activeSidebarTab: migrateTab(snapshot.activeSidebarTab ?? 'sessions'),
         showActivityTab,
         viewMode,
+        kanbanProjectSwitcher,
       });
 
       // Restore terminal panel state
@@ -727,7 +738,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
         });
       }
     } else {
-      set({ viewMode, showActivityTab });
+      set({ viewMode, showActivityTab, kanbanProjectSwitcher });
     }
   },
 

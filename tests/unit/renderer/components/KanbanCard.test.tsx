@@ -39,7 +39,9 @@ afterEach(() => {
   useAccountsStore.setState({ accounts: [] });
   useSessionStore.getState().setSessions([]);
   useSessionStore.setState({ selectedSessionId: null, lastFocusedPtySessionId: null });
-  useLayoutStore.setState({ kanbanExpandedSessionId: null, kanbanProject: null, selectedTileId: null });
+  useLayoutStore.setState({
+    kanbanExpandedSessionId: null, kanbanProject: null, kanbanProjectSwitcher: 'dropdown', selectedTileId: null,
+  });
   vi.unstubAllGlobals();
 });
 
@@ -127,7 +129,63 @@ it('filters the board and scopes completed deletion to visible ended sessions', 
   expect(deleteAllEnded).toHaveBeenCalledOnce();
 });
 
-it('moves a session to another project and skips a selected card hidden by the filter', async () => {
+it('switches project tabs by click and keyboard while preserving the project across switcher styles', () => {
+  useSessionStore.getState().setSessions([
+    makeSession({ sessionId: 'geo', label: 'Geo session', projectPath: '/work/geo' }),
+    makeSession({ sessionId: 'mcode', label: 'mcode session', projectPath: '/work/mcode', status: 'waiting' }),
+    makeSession({ sessionId: 'unassigned', label: 'Unassigned session', projectPath: '' }),
+  ]);
+  useLayoutStore.setState({ kanbanProjectSwitcher: 'tabs' });
+  render(<TooltipProvider><input aria-label="Session filter" /><KanbanLayout /></TooltipProvider>);
+
+  const all = screen.getByRole('tab', { name: 'All Sessions', selected: true });
+  const geo = screen.getByRole('tab', { name: 'geo' });
+  const unassigned = screen.getByRole('tab', { name: 'Unassigned' });
+  fireEvent.click(geo);
+  expect(screen.getByRole('tabpanel', { name: 'geo' })).toBeTruthy();
+  expect(screen.getByText('Geo session')).toBeTruthy();
+  expect(screen.queryByText('mcode session')).toBeNull();
+  expect(geo.tabIndex).toBe(0);
+  expect(all.tabIndex).toBe(-1);
+  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Session filter' }), { key: 'Tab', ctrlKey: true });
+  expect(screen.getByRole('tab', { name: 'geo', selected: true })).toBe(geo);
+
+  fireEvent.keyDown(geo, { key: 'End' });
+  expect(document.activeElement).toBe(unassigned);
+  expect(screen.getByRole('tabpanel', { name: 'Unassigned' })).toBeTruthy();
+  expect(screen.getByText('Unassigned session')).toBeTruthy();
+  fireEvent.keyDown(unassigned, { key: 'ArrowRight' });
+  expect(document.activeElement).toBe(all);
+
+  fireEvent.keyDown(document.body, { key: 'Tab', ctrlKey: true, shiftKey: true });
+  expect(document.activeElement).toBe(unassigned);
+  fireEvent.keyDown(unassigned, { key: 'Tab', ctrlKey: true });
+  expect(document.activeElement).toBe(all);
+
+  fireEvent.click(geo);
+  fireEvent.click(screen.getByRole('button', { name: /1 need attention/ }));
+  expect(screen.getByRole('tab', { name: 'All Sessions', selected: true })).toBe(all);
+  expect(screen.getByText('mcode session')).toBeTruthy();
+
+  fireEvent.click(geo);
+  act(() => useLayoutStore.setState({ kanbanProjectSwitcher: 'dropdown' }));
+  const select = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Project' });
+  expect(select.value).toBe('/work/geo');
+  fireEvent.keyDown(document.body, { key: 'Tab', ctrlKey: true });
+  expect(select.value).toBe('/work/geo');
+});
+
+it('leaves project shortcuts alone while an assignment dialog is open', () => {
+  useSessionStore.getState().setSessions([makeSession({ label: 'Geo session', projectPath: '/work/geo' })]);
+  useLayoutStore.setState({ kanbanProjectSwitcher: 'tabs' });
+  render(<TooltipProvider><KanbanLayout /></TooltipProvider>);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Change project for Geo session' }));
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Tab', ctrlKey: true });
+  expect(useLayoutStore.getState().kanbanProject).toBeNull();
+});
+
+it.each(['dropdown', 'tabs'] as const)('moves a session and restores focus with the %s switcher', async (switcher) => {
   const session = makeSession({ sessionId: 'moved', label: 'Move me', projectPath: '/work/mcode' });
   const setProject = vi.fn(async (_id: string, projectOverride: string) => {
     useSessionStore.getState().upsertSession({ ...session, projectOverride });
@@ -138,7 +196,7 @@ it('moves a session to another project and skips a selected card hidden by the f
     makeSession({ sessionId: 'destination', label: 'Geo card', projectPath: '/work/geo' }),
   ]);
   useSessionStore.setState({ selectedSessionId: session.sessionId });
-  useLayoutStore.setState({ kanbanProject: '/work/geo' });
+  useLayoutStore.setState({ kanbanProject: '/work/geo', kanbanProjectSwitcher: switcher });
   const { container } = render(<TooltipProvider><KanbanLayout /></TooltipProvider>);
 
   fireEvent.keyDown(container.querySelector('[tabindex="-1"].overflow-x-auto')!, {
@@ -146,8 +204,11 @@ it('moves a session to another project and skips a selected card hidden by the f
   });
   expect(useLayoutStore.getState().kanbanExpandedSessionId).toBeNull();
 
-  const projectSelect = screen.getByRole('combobox', { name: 'Project' });
-  fireEvent.change(projectSelect, { target: { value: '/work/mcode' } });
+  const projectControl = switcher === 'tabs'
+    ? screen.getByRole('tab', { name: 'mcode' })
+    : screen.getByRole('combobox', { name: 'Project' });
+  if (switcher === 'tabs') fireEvent.click(projectControl);
+  else fireEvent.change(projectControl, { target: { value: '/work/mcode' } });
   const trigger = screen.getByRole('button', { name: 'Change project for Move me' });
   fireEvent.click(trigger);
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -157,6 +218,6 @@ it('moves a session to another project and skips a selected card hidden by the f
   fireEvent.change(screen.getByRole('combobox', { name: 'Session project' }), { target: { value: '/work/geo' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(screen.getByText('No sessions in this project.')).toBeTruthy());
-  await waitFor(() => expect(document.activeElement).toBe(projectSelect));
+  await waitFor(() => expect(document.activeElement).toBe(projectControl));
   expect(setProject).toHaveBeenCalledWith(session.sessionId, '/work/geo');
 });

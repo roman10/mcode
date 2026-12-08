@@ -6,7 +6,11 @@ An alternative to the default tiling layout that groups sessions into columns by
 
 ## Projects
 
-Use the **Project** menu above the board to focus on one project or return to **All Sessions**. The board starts in All Sessions. While a project is selected, the attention button still counts sessions that need attention across all projects. Click it to return to All Sessions and jump to **Needs Attention**.
+Use the **Project** menu above the board to focus on one project or return to **All Sessions**. Under **Settings → Kanban → Project switcher**, choose **Tabs** to switch projects in one click. The setting is saved and the board starts in All Sessions each time you open mcode.
+
+In tab view, use **Ctrl+Tab** and **Ctrl+Shift+Tab** to cycle forward and backward on the board. With a tab focused, use the **Left** and **Right** arrow keys to switch projects, **Home** to select All Sessions, and **End** to select the last tab. Scroll the tab strip horizontally to reach projects that do not fit.
+
+The attention button counts sessions that need attention across all projects. Click it to return to All Sessions and jump to **Needs Attention**.
 
 Sessions are grouped using their starting folder. Git subdirectories and linked worktrees share the main repository's project. Other folders get their own project, and sessions whose starting folders could not be found appear under **Unassigned**. Use **Project…** on a card to pick a different project, browse to a project folder, move the session to Unassigned, or return to automatic grouping.
 

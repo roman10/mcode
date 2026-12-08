@@ -532,6 +532,29 @@ describe('layout-store', () => {
   });
 
   describe('kanban state', () => {
+    it('saves and restores the project switcher without changing the selected project', async () => {
+      const { setKanbanProjectSwitcher, setKanbanProject, restore } = useLayoutStore.getState();
+      setKanbanProject('/work/mcode');
+      setKanbanProjectSwitcher('tabs');
+      expect(mockMcode.preferences.set).toHaveBeenCalledWith('kanbanProjectSwitcher', 'tabs');
+      expect(useLayoutStore.getState().kanbanProject).toBe('/work/mcode');
+
+      mockMcode.preferences.get.mockImplementation(async (key: string) =>
+        key === 'kanbanProjectSwitcher' ? 'tabs' : null,
+      );
+      try {
+        useLayoutStore.setState({ kanbanProjectSwitcher: 'dropdown', kanbanProject: null });
+        await restore();
+        expect(useLayoutStore.getState().kanbanProjectSwitcher).toBe('tabs');
+        expect(useLayoutStore.getState().kanbanProject).toBeNull();
+      } finally {
+        mockMcode.preferences.get.mockResolvedValue(null);
+      }
+
+      await restore();
+      expect(useLayoutStore.getState().kanbanProjectSwitcher).toBe('dropdown');
+    });
+
     it('openKanbanFile adds and activates file', () => {
       useLayoutStore.getState().openKanbanFile('/a.ts');
 

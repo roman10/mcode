@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { SessionInfo } from '@shared/types';
 import { useShallow } from 'zustand/react/shallow';
 import { useSessionStore } from '../../stores/session-store';
@@ -8,6 +8,7 @@ import KanbanBoard from './KanbanBoard';
 import KanbanColumn from './KanbanColumn';
 import KanbanExpandedContent from './KanbanExpandedContent';
 import KanbanProjectDialog from './KanbanProjectDialog';
+import KanbanProjectTabs from './KanbanProjectTabs';
 import { KANBAN_COLUMNS, getKanbanColumn, groupSessionsByColumn } from './kanban-utils';
 import type { KanbanColumnId } from './kanban-utils';
 import { formatShortTimeAt, useRelativeTimeTick } from '../../hooks/useRelativeTime';
@@ -15,14 +16,18 @@ import { getProjectOptions, getSessionProject } from '../../utils/session-projec
 
 const isMac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac');
 const ALL_SESSIONS = 'all';
+const ALL_SESSIONS_OPTION = { path: null, label: 'All Sessions' };
 
 function KanbanLayout(): React.JSX.Element {
   const boardRef = useRef<HTMLDivElement>(null);
   const projectSelectRef = useRef<HTMLSelectElement>(null);
+  const projectTabRef = useRef<HTMLButtonElement>(null);
   const projectTriggerRef = useRef<HTMLButtonElement>(null);
+  const projectPanelId = useId();
   const sessions = useSessionStore(useShallow((s) => Object.values(s.sessions)));
   const selectedSessionId = useSessionStore((s) => s.selectedSessionId);
   const project = useLayoutStore((s) => s.kanbanProject);
+  const showProjectTabs = useLayoutStore((s) => s.kanbanProjectSwitcher === 'tabs');
   const setProject = useLayoutStore((s) => s.setKanbanProject);
   const kanbanExpandedSessionId = useLayoutStore((s) => s.kanbanExpandedSessionId);
   const kanbanOpenFiles = useLayoutStore((s) => s.kanbanOpenFiles);
@@ -46,7 +51,8 @@ function KanbanLayout(): React.JSX.Element {
     return { visibleSessions: visible, projectPaths: [...paths], attentionCount: attention };
   }, [project, sessions]);
   const projectOptions = useMemo(() => getProjectOptions(projectPaths), [projectPaths]);
-  const projectLabel = projectOptions.find(({ path }) => path === project)?.label;
+  const activeProjectIndex = projectOptions.findIndex(({ path }) => path === project);
+  const projectLabel = projectOptions[activeProjectIndex]?.label;
   const grouped = useMemo(() => groupSessionsByColumn(visibleSessions), [visibleSessions]);
   const groupedSessionIds = useMemo(
     () => Object.fromEntries(
@@ -159,21 +165,31 @@ function KanbanLayout(): React.JSX.Element {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border-subtle bg-bg-secondary px-3 py-2 text-xs">
-        <label className="flex min-w-0 items-center gap-2 text-text-secondary">
-          Project
-          <select
-            ref={projectSelectRef}
-            className="min-w-0 max-w-64 rounded border border-border-default bg-bg-primary px-2 py-1 text-sm text-text-primary"
-            value={project ?? ALL_SESSIONS}
-            title={project || undefined}
-            onChange={(event) => setProject(event.target.value === ALL_SESSIONS ? null : event.target.value)}
-          >
-            <option value={ALL_SESSIONS}>All Sessions</option>
-            {projectOptions.map(({ path, label }) => (
-              <option key={path} value={path} title={path || undefined}>{label}</option>
-            ))}
-          </select>
-        </label>
+        {showProjectTabs ? (
+          <KanbanProjectTabs
+            options={[ALL_SESSIONS_OPTION, ...projectOptions]}
+            activeIndex={activeProjectIndex + 1}
+            activeTabRef={projectTabRef}
+            panelId={projectPanelId}
+            onSelect={setProject}
+          />
+        ) : (
+          <label className="flex min-w-0 items-center gap-2 text-text-secondary">
+            Project
+            <select
+              ref={projectSelectRef}
+              className="min-w-0 max-w-64 rounded border border-border-default bg-bg-primary px-2 py-1 text-sm text-text-primary"
+              value={project ?? ALL_SESSIONS}
+              title={project || undefined}
+              onChange={(event) => setProject(event.target.value === ALL_SESSIONS ? null : event.target.value)}
+            >
+              <option value={ALL_SESSIONS}>{ALL_SESSIONS_OPTION.label}</option>
+              {projectOptions.map(({ path, label }) => (
+                <option key={path} value={path} title={path || undefined}>{label}</option>
+              ))}
+            </select>
+          </label>
+        )}
         <span className="text-text-secondary">
           {project === null ? `${sessions.length} sessions` : `${visibleSessions.length} of ${sessions.length} sessions`}
         </span>
@@ -192,7 +208,13 @@ function KanbanLayout(): React.JSX.Element {
           </button>
         )}
       </div>
-      <div className="min-h-0 flex-1">
+      <div
+        className="min-h-0 flex-1"
+        role={showProjectTabs ? 'tabpanel' : undefined}
+        id={showProjectTabs ? projectPanelId : undefined}
+        aria-labelledby={showProjectTabs ? `${projectPanelId}-tab-${activeProjectIndex + 1}` : undefined}
+        tabIndex={showProjectTabs ? 0 : undefined}
+      >
         {visibleSessions.length === 0 ? (
           <div className="flex h-full items-center justify-center px-3 text-center text-sm text-text-secondary">
             {project === null ? 'No sessions open. Click + in the sidebar to create one.' : 'No sessions in this project.'}
@@ -228,7 +250,7 @@ function KanbanLayout(): React.JSX.Element {
           onClose={() => setEditingSessionId(null)}
           onRestoreFocus={(saved) => {
             const trigger = projectTriggerRef.current;
-            if (saved || !trigger?.isConnected) projectSelectRef.current?.focus();
+            if (saved || !trigger?.isConnected) (projectTabRef.current ?? projectSelectRef.current)?.focus();
             else trigger.focus();
           }}
         />
