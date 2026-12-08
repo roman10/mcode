@@ -3,6 +3,21 @@ import { useSessionStore } from '../stores/session-store';
 import { useLayoutStore } from '../stores/layout-store';
 import { useTerminalPanelStore, type SplitDirection } from '../stores/terminal-panel-store';
 
+/**
+ * Select a kanban card (single click). The session is not opened, so its
+ * attention is kept and the card stays in its column.
+ */
+export function selectKanbanSession(sessionId: string): void {
+  useLayoutStore.getState().focusTile(`session:${sessionId}`, 'system');
+}
+
+/** Open a kanban card (double-click, Cmd+Enter, open button): focus, clear attention, expand. */
+export function openKanbanSession(sessionId: string): void {
+  const layout = useLayoutStore.getState();
+  layout.focusTile(`session:${sessionId}`);
+  layout.expandKanbanSession(sessionId);
+}
+
 /** Auto-expand a newly created session when in kanban view mode. */
 export function autoExpandInKanban(sessionId: string): void {
   const { viewMode, expandKanbanSession } = useLayoutStore.getState();

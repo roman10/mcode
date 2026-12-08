@@ -560,6 +560,14 @@ export async function expandKanbanSession(
   await client.callTool('kanban_expand_session', { sessionId });
 }
 
+/** Select a kanban card as a single click does (no expand, attention kept). */
+export async function selectKanbanSession(
+  client: McpTestClient,
+  sessionId: string,
+): Promise<void> {
+  await client.callTool('kanban_select_session', { sessionId });
+}
+
 export async function collapseKanban(client: McpTestClient): Promise<void> {
   await client.callTool('kanban_collapse');
 }

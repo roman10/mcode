@@ -727,20 +727,26 @@ describe('focusTile', () => {
   it('sets selectedTileId and calls selectSession for a session tile', () => {
     useLayoutStore.getState().focusTile('session:abc');
     expect(useLayoutStore.getState().selectedTileId).toBe('session:abc');
-    expect(mockSelectSession).toHaveBeenCalledWith('abc');
+    expect(mockSelectSession).toHaveBeenCalledWith('abc', 'user');
+  });
+
+  it('passes a system source through to selectSession so attention is kept', () => {
+    useLayoutStore.getState().focusTile('session:s1', 'system');
+    expect(useLayoutStore.getState().selectedTileId).toBe('session:s1');
+    expect(mockSelectSession).toHaveBeenCalledWith('s1', 'system');
   });
 
   it('sets selectedTileId and calls selectSession(null) for a file tile', () => {
     useLayoutStore.getState().focusTile('file:/test.ts');
     expect(useLayoutStore.getState().selectedTileId).toBe('file:/test.ts');
-    expect(mockSelectSession).toHaveBeenCalledWith(null);
+    expect(mockSelectSession).toHaveBeenCalledWith(null, 'user');
   });
 
   it('clears both when called with null', () => {
     useLayoutStore.setState({ selectedTileId: 'session:abc' });
     useLayoutStore.getState().focusTile(null);
     expect(useLayoutStore.getState().selectedTileId).toBeNull();
-    expect(mockSelectSession).toHaveBeenCalledWith(null);
+    expect(mockSelectSession).toHaveBeenCalledWith(null, 'user');
   });
 });
 
@@ -753,7 +759,7 @@ describe('addFileViewer auto-focus', () => {
   it('sets selectedTileId to the new file tile', () => {
     useLayoutStore.getState().addFileViewer('/test.ts');
     expect(useLayoutStore.getState().selectedTileId).toBe('file:/test.ts');
-    expect(mockSelectSession).toHaveBeenCalledWith(null);
+    expect(mockSelectSession).toHaveBeenCalledWith(null, 'user');
   });
 
   it('re-selects an existing file tile', () => {

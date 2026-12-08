@@ -10,10 +10,13 @@ import {
   setViewMode,
   getKanbanState,
   expandKanbanSession,
+  selectKanbanSession,
+  getSidebarSelected,
   collapseKanban,
   waitForTileCount,
   waitForViewMode,
   waitForAttention,
+  waitForAttentionCleared,
   waitForKanbanColumn,
   waitForKanbanCollapse,
   getKanbanCompletedCollapsed,
@@ -97,6 +100,37 @@ describe('kanban layout', () => {
     const state = await getKanbanState(client);
     const needsAttentionIds = state.columns['needs-attention']?.map((s) => s.sessionId) ?? [];
     expect(needsAttentionIds).toContain(session.sessionId);
+  });
+
+  it('keeps a finished session in needs-attention when its card is only selected', async () => {
+    await setViewMode(client, 'kanban');
+    await waitForViewMode(client, 'kanban');
+    await collapseKanban(client);
+
+    const session = await createLiveClaudeTestSession(client);
+    sessionIds.push(session.sessionId);
+    await injectHookEvent(client, session.sessionId, 'SessionStart');
+    const stopped = await injectHookEvent(client, session.sessionId, 'Stop');
+    expect(stopped.status).toBe('idle');
+    await waitForAttention(client, session.sessionId, 'action');
+    await waitForKanbanColumn(client, session.sessionId, 'needs-attention');
+
+    // A single click selects the card but does not open the session.
+    await selectKanbanSession(client, session.sessionId);
+    expect((await getSidebarSelected(client)).selectedSessionId).toBe(session.sessionId);
+    await sleep(500);
+    const info = await client.callToolJson<SessionInfo>('session_get_status', { sessionId: session.sessionId });
+    expect(info.attentionLevel).toBe('action');
+    const state = await getKanbanState(client);
+    expect(state.expandedSessionId).toBeNull();
+    expect(state.columns['needs-attention']?.map((s) => s.sessionId)).toContain(session.sessionId);
+
+    // Opening it is what acknowledges the attention.
+    await expandKanbanSession(client, session.sessionId);
+    await waitForAttentionCleared(client, session.sessionId);
+    await waitForKanbanColumn(client, session.sessionId, 'ready');
+    expect((await getKanbanState(client)).expandedSessionId).toBe(session.sessionId);
+    await collapseKanban(client);
   });
 
   it('expands a session and reports expandedSessionId', async () => {
