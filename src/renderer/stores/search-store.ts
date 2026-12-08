@@ -62,10 +62,9 @@ export const useSearchStore = create<SearchState>((set, get) => ({
 
   setQuery: (query: string) => {
     set({ query });
-    if (debounceTimer) clearTimeout(debounceTimer);
+    get().cancelSearch();
     if (!query.trim()) {
       // Clear results immediately on empty query
-      get().cancelSearch();
       set({
         results: new Map(),
         totalMatches: 0,
@@ -77,15 +76,15 @@ export const useSearchStore = create<SearchState>((set, get) => ({
       });
       return;
     }
-    debounceTimer = setTimeout(() => {
-      get().startSearch();
-    }, 300);
+    set({ searching: true, error: null });
+    debounceTimer = setTimeout(() => get().startSearch(), 300);
   },
 
   toggleRegex: () => {
     set((s) => ({ isRegex: !s.isRegex }));
     if (get().query.trim()) {
-      if (debounceTimer) clearTimeout(debounceTimer);
+      get().cancelSearch();
+      set({ searching: true, error: null });
       debounceTimer = setTimeout(() => get().startSearch(), 300);
     }
   },
@@ -93,19 +92,17 @@ export const useSearchStore = create<SearchState>((set, get) => ({
   toggleCaseSensitive: () => {
     set((s) => ({ caseSensitive: !s.caseSensitive }));
     if (get().query.trim()) {
-      if (debounceTimer) clearTimeout(debounceTimer);
+      get().cancelSearch();
+      set({ searching: true, error: null });
       debounceTimer = setTimeout(() => get().startSearch(), 300);
     }
   },
 
   startSearch: () => {
-    const { query, isRegex, caseSensitive, searchId: prevId } = get();
+    const { query, isRegex, caseSensitive } = get();
     if (!query.trim()) return;
 
-    // Cancel previous search
-    if (prevId) {
-      window.mcode.search.cancel(prevId).catch(() => {});
-    }
+    get().cancelSearch();
 
     // Collect unique cwds from all sessions
     const sessions = useSessionStore.getState().sessions;
@@ -130,15 +127,21 @@ export const useSearchStore = create<SearchState>((set, get) => ({
     });
 
     window.mcode.search.start({ id, query, isRegex, caseSensitive, cwds }).catch((err) => {
-      set({ error: String(err), searching: false });
+      if (get().searchId === id) {
+        set({ searchId: null, error: String(err), searching: false });
+      }
     });
   },
 
   cancelSearch: () => {
-    const { searchId } = get();
-    if (searchId) {
-      window.mcode.search.cancel(searchId).catch(() => {});
+    if (debounceTimer) {
+      clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+    const { searchId, searching } = get();
+    if (searchId || searching) {
       set({ searchId: null, searching: false });
+      if (searchId) window.mcode.search.cancel(searchId).catch(() => {});
     }
   },
 
@@ -189,6 +192,7 @@ export const useSearchStore = create<SearchState>((set, get) => ({
       });
     } else if (event.type === 'complete') {
       set({
+        searchId: null,
         searching: false,
         totalMatches: event.totalMatches,
         totalFiles: event.totalFiles,
@@ -196,7 +200,7 @@ export const useSearchStore = create<SearchState>((set, get) => ({
         durationMs: event.durationMs,
       });
     } else if (event.type === 'error') {
-      set({ error: event.message, searching: false });
+      set({ searchId: null, error: event.message, searching: false });
     }
   },
 

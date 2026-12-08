@@ -275,7 +275,7 @@ function SearchPanel(): React.JSX.Element {
       {/* Results */}
       <div className="flex-1 min-h-0 overflow-y-auto">
         {error && (
-          <div className="px-3 py-2 text-xs text-danger">{error}</div>
+          <div role="alert" className="px-3 py-2 text-xs text-danger whitespace-pre-wrap break-words">{error}</div>
         )}
 
         {!query.trim() && !error && (

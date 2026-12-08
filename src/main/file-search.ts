@@ -12,6 +12,7 @@ const GIT_COMMAND_TIMEOUT_MS = 5_000;
 const BATCH_INTERVAL_MS = 50;
 const DEFAULT_MAX_RESULTS = 500;
 const MAX_COUNT_PER_FILE = 100;
+const MAX_ERROR_LENGTH = 8_192;
 
 /** Resolve the ripgrep binary path, handling asar-unpacked in packaged builds. */
 function resolveRgPath(): string | null {
@@ -61,6 +62,15 @@ export class FileSearch {
     }
 
     const startTime = Date.now();
+    const processes: ChildProcess[] = [];
+    this.activeSearches.set(searchId, processes);
+    const isActive = (): boolean => this.activeSearches.get(searchId) === processes;
+
+    const fail = (message: string): void => {
+      if (!isActive()) return;
+      this.cancel(searchId);
+      this.emit({ type: 'error', searchId, message });
+    };
 
     // Filter out overly broad directories (e.g. home dir from auth terminal sessions)
     const home = homedir();
@@ -68,14 +78,14 @@ export class FileSearch {
 
     // Deduplicate cwds by git root
     const repoRoots = await this.deduplicateByGitRoot(filteredCwds);
+    if (!isActive()) return searchId;
     if (repoRoots.length === 0) {
+      this.activeSearches.delete(searchId);
       this.emit({ type: 'complete', searchId, totalMatches: 0, totalFiles: 0, truncated: false, durationMs: 0 });
       return searchId;
     }
 
-    const processes: ChildProcess[] = [];
-    this.activeSearches.set(searchId, processes);
-
+    const args = this.buildRgArgs(query, isRegex, caseSensitive);
     let totalMatches = 0;
     let totalFiles = 0;
     let truncated = false;
@@ -97,14 +107,14 @@ export class FileSearch {
     };
 
     for (const { root, name } of repoRoots) {
-      if (truncated) {
-        checkAllDone();
-        continue;
-      }
-
-      const args = this.buildRgArgs(query, isRegex, caseSensitive);
       const child = spawn(this.rgPath, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
       processes.push(child);
+
+      // Drain stderr so ripgrep can exit even if diagnostics exceed the pipe buffer.
+      let stderr = '';
+      child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+        stderr += chunk.slice(0, MAX_ERROR_LENGTH - stderr.length);
+      });
 
       // Parse NDJSON output, batch results
       const rl = createInterface({ input: child.stdout! });
@@ -113,7 +123,7 @@ export class FileSearch {
       const filesInRepo = new Set<string>();
 
       const flushBatch = (): void => {
-        if (batch.length === 0) return;
+        if (!isActive() || batch.length === 0) return;
         const toSend = batch;
         batch = [];
         batchTimer = null;
@@ -121,6 +131,7 @@ export class FileSearch {
       };
 
       rl.on('line', (line) => {
+        if (!isActive()) return;
         if (totalMatches >= maxResults) {
           truncated = true;
           child.kill();
@@ -145,20 +156,29 @@ export class FileSearch {
         }
       });
 
-      child.on('close', () => {
+      child.on('close', (code, signal) => {
         if (batchTimer) clearTimeout(batchTimer);
+        if (!isActive()) return;
+
+        // ripgrep exits with 1 for a valid search with no matches. Killed
+        // processes here were stopped by the result cap.
+        if (!child.killed && code !== 0 && code !== 1) {
+          fail(stderr.trim() || `ripgrep exited with ${signal ?? `code ${code}`}.`);
+          return;
+        }
+
         flushBatch();
+        if (!isActive()) return;
         totalFiles += filesInRepo.size;
         checkAllDone();
       });
 
-      // 'close' always fires after 'error' (including ENOENT), so checkAllDone is called via the close handler.
       child.on('error', (err) => {
         const code = (err as NodeJS.ErrnoException).code;
         const message = code === 'ENOENT' && this.rgPath === 'rg'
           ? 'ripgrep (rg) not found. Install with: brew install ripgrep'
           : err.message;
-        this.emit({ type: 'error', searchId, message });
+        fail(message);
       });
     }
 
@@ -169,10 +189,10 @@ export class FileSearch {
   cancel(searchId: string): void {
     const processes = this.activeSearches.get(searchId);
     if (!processes) return;
-    for (const child of processes) {
-      if (!child.killed) child.kill();
-    }
     this.activeSearches.delete(searchId);
+    for (const child of processes) {
+      if (child.exitCode === null && child.signalCode === null && !child.killed) child.kill();
+    }
   }
 
   /** Cancel all active searches (e.g., on app quit). */
