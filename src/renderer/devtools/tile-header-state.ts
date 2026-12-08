@@ -27,6 +27,10 @@ export type TileHeaderState =
       bannerText: string | null;
       /** Banner offers the plan-mode "Queue response" action. */
       planResponseAction: boolean;
+      /** Allow / Deny the banner offers for a held permission request; null when none. */
+      permission: TilePermissionState | null;
+      /** Brief notice after an answer attempt (e.g. "Answered in terminal"); null when none. */
+      permissionNotice: string | null;
       autoCloseChip: boolean;
       /** aria-labels of the header's direct buttons, in order. */
       directActions: string[];
@@ -34,6 +38,30 @@ export type TileHeaderState =
       /** Labels of the overflow menu's items while it is open. */
       overflowMenuItems: string[];
     };
+
+export interface TilePermissionState {
+  requestId: string;
+  /** Requests held for the session (the banner acts on the oldest). */
+  pendingCount: number;
+  allowOffered: boolean;
+  /** false during the short inert period after the buttons appear. */
+  armed: boolean;
+  /** Decision being sent ('allow' | 'deny'); null when idle. */
+  sending: string | null;
+}
+
+function readPermissionActions(container: HTMLElement | null, moreText: string | null): TilePermissionState | null {
+  const actions = container?.querySelector<HTMLElement>('[data-testid="permission-actions"]');
+  if (!actions) return null;
+  const more = moreText ? Number.parseInt(moreText.replace(/\D/g, ''), 10) : 0;
+  return {
+    requestId: actions.dataset.requestId ?? '',
+    pendingCount: 1 + (Number.isFinite(more) ? more : 0),
+    allowOffered: actions.querySelector('[data-testid="permission-allow"]') !== null,
+    armed: actions.dataset.armed === 'true',
+    sending: actions.dataset.sending ?? null,
+  };
+}
 
 function isDisplayed(el: Element): boolean {
   for (let node: Element | null = el; node; node = node.parentElement) {
@@ -75,6 +103,8 @@ export function readTileHeaderState(sessionId: string, root: Document = document
     activityState: activity?.dataset.activityState ?? null,
     bannerText: banner?.dataset.bannerText ?? null,
     planResponseAction: q('tile-queue-response') !== null,
+    permission: readPermissionActions(banner, q('tile-permission-more')?.textContent ?? null),
+    permissionNotice: q('tile-permission-notice')?.textContent ?? null,
     autoCloseChip: q('tile-autoclose-chip') !== null,
     directActions: Array.from(actions?.querySelectorAll('button') ?? [])
       .map((b) => b.getAttribute('aria-label') ?? '')

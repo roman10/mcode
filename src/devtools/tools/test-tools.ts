@@ -146,7 +146,9 @@ export function registerTestTools(
 
   server.registerTool('hook_inject_event', {
     description:
-      'Inject a synthetic hook event into the same processing path as the HTTP hook server. For testing and agent-driven verification.',
+      'Inject a synthetic hook event into the same processing path as the HTTP hook server. For testing and agent-driven verification. ' +
+      'An injected PermissionRequest updates status/attention like a real one but is never held for Allow / Deny ' +
+      '(there is no HTTP request to answer); POST a real PermissionRequest to the hook server for that.',
     inputSchema: {
       sessionId: z.string().describe('The mcode session ID'),
       hookEventName: z

@@ -3,6 +3,7 @@ import { Provider as TooltipProvider } from '@radix-ui/react-tooltip';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useSessionStore } from '../../../../src/renderer/stores/session-store';
+import { usePermissionStore } from '../../../../src/renderer/stores/permission-store';
 import type { SessionInfo } from '../../../../src/shared/types';
 import { readTileHeaderState } from '../../../../src/renderer/devtools/tile-header-state';
 import { makeSession } from '../../test-factories';
@@ -16,6 +17,7 @@ const { default: TerminalTile } = await import('../../../../src/renderer/compone
 
 afterEach(() => {
   cleanup();
+  usePermissionStore.setState({ bySession: {}, sending: {}, notices: {} });
   useSessionStore.getState().setSessions([]);
   useSessionStore.setState({ selectedSessionId: null });
 });
@@ -104,10 +106,28 @@ describe('readTileHeaderState (devtools)', () => {
       activityState: null,
       bannerText: 'Needs you — Waiting for your response',
       planResponseAction: true,
+      permission: null,
+      permissionNotice: null,
       autoCloseChip: true,
       directActions: ['Maximize tile', 'More actions', 'Close tile'],
       overflowMenuOpen: false,
       overflowMenuItems: [],
+    });
+  });
+
+  it('reports the banner\'s Allow / Deny for held permission requests', () => {
+    const base = {
+      sessionId: 'test-session-1', toolName: 'Bash', summary: 'Run ls', toolInput: { command: 'ls' }, tooLarge: false,
+      inputBytes: 16, toolUseId: null, cwd: '/code', createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    usePermissionStore.getState().setRequests([
+      { ...base, requestId: 'r1' },
+      { ...base, requestId: 'r2', createdAt: '2026-01-01T00:00:01.000Z' },
+    ]);
+    renderTile({ status: 'waiting', attentionLevel: 'action', attentionReason: 'Permission needed: Bash' });
+    expect(readTileHeaderState('test-session-1')).toMatchObject({
+      permission: { requestId: 'r1', pendingCount: 2, allowOffered: true, armed: false, sending: null },
+      permissionNotice: null,
     });
   });
 

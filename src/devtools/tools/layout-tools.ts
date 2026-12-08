@@ -270,8 +270,10 @@ export function registerLayoutTools(
       'Read what a session tile shows, from the rendered DOM: whether it is focused (accent ring), whether it ' +
       'needs the user (attention-tinted header/border + "Needs you — <reason>" banner) and the banner text, ' +
       'label, project, activity line (text as in its title, e.g. "Run pnpm test · done", and its state), ' +
-      'auto-close chip, direct header buttons, and the overflow ("More actions") ' +
-      'menu state/items. Returns {rendered:false} when the session has no mounted tile.',
+      'auto-close chip, direct header buttons, the overflow ("More actions") ' +
+      'menu state/items, and the banner\'s Allow / Deny for a held Claude permission request ' +
+      '(permission: { requestId, pendingCount, allowOffered, armed, sending } or null; permissionNotice). ' +
+      'Returns {rendered:false} when the session has no mounted tile.',
     inputSchema: {
       sessionId: z.string().describe('The session ID whose tile to inspect'),
     },
@@ -948,7 +950,7 @@ export function registerLayoutTools(
   });
 
   server.registerTool('kanban_get_columns', {
-    description: 'Get the kanban board state: expandedSessionId, completedCollapsed (Completed column shown as a rail) and columns (needs-attention, working, ready, completed) with their sessions. Each session carries the activity line its card shows ({ verb, target, state } or null). Completed sessions are listed even while the rail is collapsed.',
+    description: 'Get the kanban board state: expandedSessionId, completedCollapsed (Completed column shown as a rail) and columns (needs-attention, working, ready, completed) with their sessions. Each session carries the activity line its card shows ({ verb, target, state } or null) and the held Claude permission request its card shows (permission: { requestId, toolName, title, allowOffered, limit: null | "file-change" | "too-large", pendingCount, sending } or null; never the tool input). Completed sessions are listed even while the rail is collapsed.',
     annotations: { readOnlyHint: true },
   }, async () => {
     try {
@@ -961,6 +963,15 @@ export function registerLayoutTools(
           status: string;
           attentionLevel: string;
           activity: ToolActivity | null;
+          permission: {
+            requestId: string;
+            toolName: string;
+            title: string;
+            allowOffered: boolean;
+            limit: string | null;
+            pendingCount: number;
+            sending: string | null;
+          } | null;
         }>>;
       }>(
         ctx.mainWindow,
