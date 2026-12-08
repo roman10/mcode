@@ -151,6 +151,17 @@ describe('computeTransition', () => {
       expect(r!.attention.type).toBe('preserve');
     });
 
+    it('waiting → idle replaces the stale permission reason (prompt denied, turn ended)', () => {
+      // After a Deny (from mcode or the terminal) Claude ends the turn with the
+      // session still 'waiting' / "Permission needed: Bash". The prompt is gone,
+      // so the card must say the agent finished, not keep asking for permission.
+      const r = computeTransition('Stop', ctx({ currentStatus: 'waiting', lastTool: 'Bash' }));
+      expect(r!.status).toBe('idle');
+      expect(r!.attention).toEqual({ type: 'set-action', reason: 'Finished — awaiting input' });
+      expect(resolveAttention(r!.attention, 'action', { hasPendingTasks: false }))
+        .toEqual({ level: 'action', reason: 'Finished — awaiting input' });
+    });
+
     it('lastTool=ExitPlanMode → waiting, action, clears lastTool', () => {
       const r = computeTransition('Stop', ctx({ lastTool: 'ExitPlanMode' }));
       expect(r!.status).toBe('waiting');

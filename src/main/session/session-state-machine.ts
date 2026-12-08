@@ -165,11 +165,19 @@ function computeStopTransition(
       selfHealed,
     };
   }
+  const finished = 'Finished — awaiting input';
+  let attention: AttentionRule = { type: 'preserve' };
+  if (effectiveStatus === 'active') {
+    attention = { type: 'set-action-if-active-no-pending', reason: finished };
+  } else if (effectiveStatus === 'waiting') {
+    // The turn ended while a prompt was thought to be up (a permission
+    // request denied from mcode or the terminal): the prompt is gone, so
+    // replace its reason instead of leaving "Permission needed: …" behind.
+    attention = { type: 'set-action', reason: finished };
+  }
   return {
     status: 'idle',
-    attention: effectiveStatus === 'active'
-      ? { type: 'set-action-if-active-no-pending', reason: 'Finished — awaiting input' }
-      : { type: 'preserve' },
+    attention,
     lastTool: { type: 'preserve' },
     activity: { type: 'settle' },
     selfHealed,
