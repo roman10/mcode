@@ -1,6 +1,6 @@
 # Sidebar Panels
 
-The sidebar has a vertical activity bar with six panels: **Sessions**, **Search**, **Changes**, **Stats**, **Activity**, and **Todos**. Click the icons in the activity bar to switch, or use the keyboard shortcuts below.
+The sidebar has a vertical activity bar with six panels: **Sessions**, **Search**, **Changes**, **Stats**, **Activity**, and **Todos**. Click the icons in the activity bar to switch (the active one has a filled background; Changes and Todos counts are plain numerals, only the amber Sessions badge signals attention), or use the keyboard shortcuts below.
 
 ## Search in Files
 
