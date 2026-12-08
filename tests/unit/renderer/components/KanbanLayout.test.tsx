@@ -205,3 +205,37 @@ describe('terminal sessions', () => {
     expect(window.mcode.sessions.deleteBatch).not.toHaveBeenCalled();
   });
 });
+
+describe('card selection and attention', () => {
+  const attentionSession = (): ReturnType<typeof makeSession> => makeSession({
+    sessionId: 'a', label: 'Awaiting one', status: 'idle', attentionLevel: 'action',
+    attentionReason: 'Finished — awaiting input',
+  });
+  const card = (container: HTMLElement, id: string): HTMLElement =>
+    container.querySelector<HTMLElement>(`[data-kanban-session="${id}"]`)!;
+
+  it('selecting a needs-attention card keeps its attention (it was not opened)', () => {
+    const container = renderBoard([attentionSession()]);
+    fireEvent.click(card(container, 'a'));
+    expect(useSessionStore.getState().selectedSessionId).toBe('a');
+    expect(useLayoutStore.getState().selectedTileId).toBe('session:a');
+    expect(window.mcode.sessions.clearAttention).not.toHaveBeenCalled();
+    expect(within(column(container, 'needs-attention')).getByText('Awaiting one')).toBeTruthy();
+  });
+
+  it('opening a card with a double-click clears its attention and expands it', () => {
+    const container = renderBoard([attentionSession()]);
+    fireEvent.click(card(container, 'a'));
+    fireEvent.doubleClick(card(container, 'a'));
+    expect(window.mcode.sessions.clearAttention).toHaveBeenCalledWith('a');
+    expect(useLayoutStore.getState().kanbanExpandedSessionId).toBe('a');
+  });
+
+  it('opening the selected card with Cmd+Enter clears its attention', () => {
+    const container = renderBoard([attentionSession()]);
+    fireEvent.click(card(container, 'a'));
+    fireEvent.keyDown(card(container, 'a'), { key: 'Enter', metaKey: true, ctrlKey: true });
+    expect(window.mcode.sessions.clearAttention).toHaveBeenCalledWith('a');
+    expect(useLayoutStore.getState().kanbanExpandedSessionId).toBe('a');
+  });
+});

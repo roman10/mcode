@@ -91,7 +91,12 @@ interface LayoutState {
   setMosaicTree(tree: MosaicNode<string> | null): void;
   setSelectedTileId(id: string | null): void;
   /** Single entry point for focus changes — atomically updates selectedTileId and selectedSessionId. */
-  focusTile(tileId: string | null): void;
+  /**
+   * Select a tile and its session. `source` is passed to selectSession: 'user'
+   * (default) means the user opened/focused it and clears its attention;
+   * 'system' selects without acknowledging attention (e.g. a kanban card click).
+   */
+  focusTile(tileId: string | null, source?: 'user' | 'system'): void;
   addTile(sessionId: string): void;
   addTileAdjacent(anchorSessionId: string, newSessionId: string, direction: 'row' | 'column'): void;
   removeTile(sessionId: string): void;
@@ -313,10 +318,10 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
 
   setMosaicTree: (tree) => set({ mosaicTree: tree }),
   setSelectedTileId: (id) => set({ selectedTileId: id }),
-  focusTile: (tileId) => {
+  focusTile: (tileId, source = 'user') => {
     set({ selectedTileId: tileId });
     const sid = tileId ? sessionIdFromTileId(tileId) : null;
-    useSessionStore.getState().selectSession(sid);
+    useSessionStore.getState().selectSession(sid, source);
   },
 
   addTile: (sessionId) =>

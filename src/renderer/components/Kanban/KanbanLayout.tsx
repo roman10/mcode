@@ -14,6 +14,7 @@ import { KANBAN_COLUMNS, getKanbanColumn, groupSessionsByColumn, isKanbanSession
 import type { KanbanColumnId } from './kanban-utils';
 import { formatCompactTimeAt, useRelativeTimeTick } from '../../hooks/useRelativeTime';
 import { getProjectOptions, getSessionProject } from '../../utils/session-project';
+import { openKanbanSession, selectKanbanSession } from '../../utils/session-actions';
 
 const isMac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac');
 const ALL_SESSIONS = 'all';
@@ -34,7 +35,6 @@ function KanbanLayout(): React.JSX.Element {
   const setProject = useLayoutStore((s) => s.setKanbanProject);
   const kanbanExpandedSessionId = useLayoutStore((s) => s.kanbanExpandedSessionId);
   const kanbanOpenFiles = useLayoutStore((s) => s.kanbanOpenFiles);
-  const expandKanbanSession = useLayoutStore((s) => s.expandKanbanSession);
   const clearKanbanExpand = useLayoutStore((s) => s.clearKanbanExpand);
   const completedCollapsed = useLayoutStore((s) => s.kanbanCompletedCollapsed);
   const setCompletedCollapsed = useLayoutStore((s) => s.setKanbanCompletedCollapsed);
@@ -95,15 +95,15 @@ function KanbanLayout(): React.JSX.Element {
   }, [clearKanbanExpand, expandedSession, kanbanExpandedSessionId]);
 
   const handleSelectSession = useCallback((sessionId: string) => {
-    useLayoutStore.getState().focusTile(`session:${sessionId}`);
+    // Selecting a card does not open the session, so its attention is kept.
+    selectKanbanSession(sessionId);
     // Focus the board so it can receive Cmd+Enter keyboard events
     boardRef.current?.focus();
   }, []);
 
   const handleExpandSession = useCallback((sessionId: string) => {
-    useLayoutStore.getState().focusTile(`session:${sessionId}`);
-    expandKanbanSession(sessionId);
-  }, [expandKanbanSession]);
+    openKanbanSession(sessionId);
+  }, []);
 
   const handleKillSession = useCallback(async (sessionId: string) => {
     try {

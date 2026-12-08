@@ -990,8 +990,28 @@ export function registerLayoutTools(
     }
   });
 
+  server.registerTool('kanban_select_session', {
+    description: 'Select a session card on the kanban board, as a single click does. The session is not opened: its attention is kept, so a needs-attention card stays in that column.',
+    annotations: { readOnlyHint: false },
+    inputSchema: {
+      sessionId: z.string().describe('The session ID to select'),
+    },
+  }, async ({ sessionId }) => {
+    try {
+      await queryRenderer(ctx.mainWindow, 'kanban-select-session', { sessionId });
+      return {
+        content: [{ type: 'text', text: `Selected session ${sessionId} on the kanban board` }],
+      };
+    } catch (err) {
+      return {
+        content: [{ type: 'text', text: `Failed: ${err instanceof Error ? err.message : String(err)}` }],
+        isError: true,
+      };
+    }
+  });
+
   server.registerTool('kanban_expand_session', {
-    description: 'Expand a session to full terminal view in kanban mode',
+    description: 'Expand a session to full terminal view in kanban mode, as opening its card does (double-click, Cmd+Enter or the open button): it is selected and its attention is cleared.',
     annotations: { readOnlyHint: false },
     inputSchema: {
       sessionId: z.string().describe('The session ID to expand'),

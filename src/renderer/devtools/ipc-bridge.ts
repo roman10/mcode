@@ -349,9 +349,16 @@ export function initDevtoolsBridge(): void {
       }
       case 'kanban-expand-session': {
         const { sessionId } = params as { sessionId: string };
-        const { useLayoutStore } = await import('../stores/layout-store');
-        useLayoutStore.getState().expandKanbanSession(sessionId);
+        const { openKanbanSession } = await import('../utils/session-actions');
+        openKanbanSession(sessionId);
         result = { expanded: sessionId };
+        break;
+      }
+      case 'kanban-select-session': {
+        const { sessionId } = params as { sessionId: string };
+        const { selectKanbanSession } = await import('../utils/session-actions');
+        selectKanbanSession(sessionId);
+        result = { selected: sessionId };
         break;
       }
       case 'kanban-get-completed-collapsed': {
