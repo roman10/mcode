@@ -1,8 +1,10 @@
 import { execFile } from 'node:child_process';
-import { readFile, writeFile as fsWriteFile, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { constants } from 'node:fs';
+import { open, readFile, writeFile as fsWriteFile, stat } from 'node:fs/promises';
 import { resolve, extname, basename } from 'node:path';
 import fg from 'fast-glob';
-import type { FileListResult, FileReadResult } from '../shared/types';
+import type { FileListResult, FileReadResult, FileSaveResult } from '../shared/types';
 
 export type { FileListResult, FileReadResult };
 
@@ -10,6 +12,10 @@ const CACHE_TTL_MS = 30_000;
 const MAX_FILES = 50_000;
 const MAX_FILE_SIZE = 1_024 * 1_024; // 1 MB
 const BINARY_CHECK_SIZE = 8_192;
+
+function fileVersion(bytes: Buffer): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
 
 const DEFAULT_IGNORE = [
   'node_modules/**',
@@ -118,6 +124,7 @@ function isBinaryBuffer(buffer: Buffer): boolean {
 }
 
 export class FileLister {
+  private pendingWrites = new Map<string, Promise<unknown>>();
   private cache = new Map<string, CacheEntry>();
 
   async listFiles(cwd: string): Promise<FileListResult> {
@@ -178,14 +185,7 @@ export class FileLister {
   }
 
   async readFile(cwd: string, relativePath: string): Promise<FileReadResult> {
-    const resolvedCwd = resolve(cwd);
-    const resolved = resolve(resolvedCwd, relativePath);
-
-    // Path traversal guard: ensure resolved path is within cwd
-    if (!resolved.startsWith(resolvedCwd + '/')) {
-      throw new Error('Path traversal detected');
-    }
-
+    const resolved = this.resolveFile(cwd, relativePath);
     const info = await stat(resolved);
     if (info.size > MAX_FILE_SIZE) {
       return { isTooLarge: true };
@@ -199,18 +199,81 @@ export class FileLister {
     return {
       content: buffer.toString('utf-8'),
       language: inferLanguage(relativePath),
+      version: fileVersion(buffer),
     };
   }
 
   async writeFile(cwd: string, relativePath: string, content: string): Promise<void> {
+    const resolved = this.resolveFile(cwd, relativePath);
+    return this.queueWrite(resolved, () => fsWriteFile(resolved, content, 'utf-8'));
+  }
+
+  async saveFile(cwd: string, relativePath: string, content: string, expectedVersion: string): Promise<FileSaveResult> {
+    const resolved = this.resolveFile(cwd, relativePath);
+    return this.queueWrite(resolved, async () => {
+      try {
+        // Keep the checked file open for the write. An atomic replacement of its
+        // pathname must never redirect this write to the replacement's inode.
+        const file = await open(resolved, constants.O_RDWR | constants.O_NONBLOCK);
+        try {
+          const original = await file.stat({ bigint: true });
+          if (!original.isFile() || original.size > MAX_FILE_SIZE) return { status: 'conflict' };
+
+          // Read only the observed size. A later stat catches concurrent growth
+          // or replacement; a bounded read also avoids allocating for huge edits.
+          const bytes = Buffer.alloc(Number(original.size));
+          let offset = 0;
+          while (offset < bytes.length) {
+            const { bytesRead } = await file.read(bytes, offset, bytes.length - offset, offset);
+            if (bytesRead === 0) return { status: 'conflict' };
+            offset += bytesRead;
+          }
+          if (fileVersion(bytes) !== expectedVersion) return { status: 'conflict' };
+
+          const current = await stat(resolved, { bigint: true });
+          if (
+            current.dev !== original.dev || current.ino !== original.ino ||
+            current.size !== original.size || current.mtimeNs !== original.mtimeNs ||
+            current.ctimeNs !== original.ctimeNs
+          ) return { status: 'conflict' };
+
+          const next = Buffer.from(content, 'utf-8');
+          await file.writeFile(next);
+          await file.truncate(next.length);
+
+          const saved = await stat(resolved, { bigint: true });
+          if (saved.dev !== original.dev || saved.ino !== original.ino) return { status: 'conflict' };
+          return { status: 'saved', version: fileVersion(next) };
+        } finally {
+          await file.close();
+        }
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === 'ENOENT' || code === 'EISDIR' || code === 'ENOTDIR') return { status: 'conflict' };
+        throw error;
+      }
+    });
+  }
+
+  private resolveFile(cwd: string, relativePath: string): string {
     const resolvedCwd = resolve(cwd);
     const resolved = resolve(resolvedCwd, relativePath);
-
-    if (!resolved.startsWith(resolvedCwd + '/')) {
+    const prefix = resolvedCwd.endsWith('/') ? resolvedCwd : resolvedCwd + '/';
+    if (resolved === resolvedCwd || !resolved.startsWith(prefix)) {
       throw new Error('Path traversal detected');
     }
+    return resolved;
+  }
 
-    await fsWriteFile(resolved, content, 'utf-8');
+  private async queueWrite<T>(path: string, write: () => Promise<T>): Promise<T> {
+    const previous = this.pendingWrites.get(path);
+    const next = previous ? previous.catch(() => {}).then(write) : write();
+    this.pendingWrites.set(path, next);
+    try {
+      return await next;
+    } finally {
+      if (this.pendingWrites.get(path) === next) this.pendingWrites.delete(path);
+    }
   }
 
   invalidateCache(cwd: string): void {

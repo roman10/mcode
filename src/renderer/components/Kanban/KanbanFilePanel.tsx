@@ -12,16 +12,9 @@ function KanbanFilePanel(): React.JSX.Element {
   const setKanbanActiveFile = useLayoutStore((s) => s.setKanbanActiveFile);
   const clearKanbanFiles = useLayoutStore((s) => s.clearKanbanFiles);
 
-  const handleCloseTab = useCallback(
-    (e: React.MouseEvent, filePath: string) => {
-      e.stopPropagation();
-      closeKanbanFile(filePath);
-    },
-    [closeKanbanFile],
-  );
-
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       const mod = isMac ? e.metaKey : e.ctrlKey;
       if (mod && e.key === 'w' && kanbanActiveFile) {
         e.preventDefault();
@@ -30,6 +23,7 @@ function KanbanFilePanel(): React.JSX.Element {
       }
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         clearKanbanFiles();
       }
     },
@@ -52,26 +46,32 @@ function KanbanFilePanel(): React.JSX.Element {
         {kanbanOpenFiles.map((filePath) => {
           const isActive = filePath === kanbanActiveFile;
           return (
-            <button
+            <div
               key={filePath}
-              className={`flex items-center gap-1.5 h-full px-3 text-xs border-r border-border-default shrink-0 transition-colors ${
+              className={`flex items-center gap-1 h-full px-2 text-xs border-r border-border-default shrink-0 transition-colors ${
                 isActive
                   ? 'bg-bg-primary text-text-primary'
                   : 'bg-bg-secondary text-text-muted hover:text-text-primary hover:bg-bg-tertiary'
               }`}
-              onClick={() => setKanbanActiveFile(filePath)}
-              title={filePath}
             >
-              <span className="truncate max-w-[160px]">{filenameFromPath(filePath)}</span>
-              <span
-                className="text-text-muted hover:text-text-primary ml-0.5 rounded p-0.5 hover:bg-bg-tertiary"
-                onClick={(e) => handleCloseTab(e, filePath)}
-                role="button"
-                tabIndex={-1}
+              <button
+                type="button"
+                className="flex h-full min-w-0 items-center px-1"
+                onClick={() => setKanbanActiveFile(filePath)}
+                title={filePath}
+                aria-pressed={isActive}
+              >
+                <span className="truncate max-w-[160px]">{filenameFromPath(filePath)}</span>
+              </button>
+              <button
+                type="button"
+                className="text-text-muted hover:text-text-primary rounded p-0.5 hover:bg-bg-tertiary"
+                aria-label={`Close ${filenameFromPath(filePath)}`}
+                onClick={() => closeKanbanFile(filePath)}
               >
                 <X size={12} strokeWidth={1.5} />
-              </span>
-            </button>
+              </button>
+            </div>
           );
         })}
       </div>

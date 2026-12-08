@@ -604,17 +604,18 @@ describe('layout-store', () => {
   });
 
   describe('setViewMode', () => {
-    it('switches mode and clears kanban state', () => {
+    it('clears the expanded session and keeps Kanban file tabs when switching modes', () => {
+      useLayoutStore.setState({ viewMode: 'kanban' });
       useLayoutStore.getState().expandKanbanSession('s1');
       useLayoutStore.getState().openKanbanFile('/a.ts');
 
-      useLayoutStore.getState().setViewMode('kanban');
+      useLayoutStore.getState().setViewMode('tiles');
 
       const state = useLayoutStore.getState();
-      expect(state.viewMode).toBe('kanban');
+      expect(state.viewMode).toBe('tiles');
       expect(state.kanbanExpandedSessionId).toBeNull();
-      expect(state.kanbanOpenFiles).toEqual([]);
-      expect(state.kanbanActiveFile).toBeNull();
+      expect(state.kanbanOpenFiles).toEqual(['/a.ts']);
+      expect(state.kanbanActiveFile).toBe('/a.ts');
     });
 
     it('clears tiles-mode maximize on view switch', () => {
