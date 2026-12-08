@@ -6,12 +6,13 @@ import { useLayoutStore } from '../../stores/layout-store';
 import { ErrorBoundary, ErrorFallback } from '../shared/ErrorBoundary';
 import KanbanBoard from './KanbanBoard';
 import KanbanColumn from './KanbanColumn';
+import KanbanCompletedRail from './KanbanCompletedRail';
 import KanbanExpandedContent from './KanbanExpandedContent';
 import KanbanProjectDialog from './KanbanProjectDialog';
 import KanbanProjectTabs from './KanbanProjectTabs';
 import { KANBAN_COLUMNS, getKanbanColumn, groupSessionsByColumn } from './kanban-utils';
 import type { KanbanColumnId } from './kanban-utils';
-import { formatShortTimeAt, useRelativeTimeTick } from '../../hooks/useRelativeTime';
+import { formatCompactTimeAt, useRelativeTimeTick } from '../../hooks/useRelativeTime';
 import { getProjectOptions, getSessionProject } from '../../utils/session-project';
 
 const isMac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac');
@@ -33,6 +34,11 @@ function KanbanLayout(): React.JSX.Element {
   const kanbanOpenFiles = useLayoutStore((s) => s.kanbanOpenFiles);
   const expandKanbanSession = useLayoutStore((s) => s.expandKanbanSession);
   const clearKanbanExpand = useLayoutStore((s) => s.clearKanbanExpand);
+  const completedCollapsed = useLayoutStore((s) => s.kanbanCompletedCollapsed);
+  const setCompletedCollapsed = useLayoutStore((s) => s.setKanbanCompletedCollapsed);
+  // Set only by the rail / collapse buttons so a store change from elsewhere
+  // (devtools, restore) never moves keyboard focus.
+  const focusAfterCompletedToggle = useRef(false);
   const relativeTimeTick = useRelativeTimeTick();
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const editingSession = useSessionStore((s) => editingSessionId ? s.sessions[editingSessionId] : undefined);
@@ -68,7 +74,7 @@ function KanbanLayout(): React.JSX.Element {
     const nowMs = Date.now();
     const result: Record<string, string> = {};
     for (const session of visibleSessions) {
-      result[session.sessionId] = formatShortTimeAt(session.startedAt, nowMs);
+      result[session.sessionId] = formatCompactTimeAt(session.startedAt, nowMs);
     }
     return result;
   }, [visibleSessions, relativeTimeTick]);
@@ -136,6 +142,23 @@ function KanbanLayout(): React.JSX.Element {
       console.error('Failed to delete ended sessions:', err);
     }
   }, [grouped.completed, project, projectLabel]);
+
+  const toggleCompleted = useCallback((collapsed: boolean) => {
+    focusAfterCompletedToggle.current = true;
+    setCompletedCollapsed(collapsed);
+  }, [setCompletedCollapsed]);
+  const expandCompleted = useCallback(() => toggleCompleted(false), [toggleCompleted]);
+  const collapseCompleted = useCallback(() => toggleCompleted(true), [toggleCompleted]);
+
+  // Keep keyboard users in place: the rail and the collapse button swap, so
+  // move focus to whichever one replaced the button they just pressed.
+  useEffect(() => {
+    if (!focusAfterCompletedToggle.current) return;
+    focusAfterCompletedToggle.current = false;
+    boardRef.current
+      ?.querySelector<HTMLElement>(completedCollapsed ? '[data-kanban-rail]' : '[data-kanban-collapse="completed"]')
+      ?.focus();
+  }, [completedCollapsed]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     const mod = isMac ? e.metaKey : e.ctrlKey;
@@ -221,7 +244,13 @@ function KanbanLayout(): React.JSX.Element {
           </div>
         ) : (
           <KanbanBoard boardRef={boardRef} sessionIdsByColumn={groupedSessionIds} onKeyDown={handleKeyDown}>
-            {KANBAN_COLUMNS.map((column) => (
+            {KANBAN_COLUMNS.map((column) => column.id === 'completed' && completedCollapsed ? (
+              <KanbanCompletedRail
+                key={column.id}
+                count={groupedSessionIds.completed.length}
+                onExpand={expandCompleted}
+              />
+            ) : (
               <KanbanColumn
                 key={column.id}
                 column={column}
@@ -237,6 +266,7 @@ function KanbanLayout(): React.JSX.Element {
                   label: projectLabel ? `Clear in ${projectLabel}` : 'Clear all',
                   onClick: handleClearCompleted,
                 } : undefined}
+                onCollapse={column.id === 'completed' ? collapseCompleted : undefined}
               />
             ))}
           </KanbanBoard>

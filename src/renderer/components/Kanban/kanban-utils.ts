@@ -1,5 +1,6 @@
 import type { SessionInfo } from '@shared/types';
 import { STATUS_COLORS } from '../../utils/status-colors';
+import type { StatusGlyphKind } from '../../utils/status-colors';
 
 export type KanbanColumnId = 'needs-attention' | 'working' | 'ready' | 'completed';
 
@@ -7,33 +8,40 @@ export interface KanbanColumnDef {
   id: KanbanColumnId;
   label: string;
   emptyMessage: string;
-  accentColor: string; // Tailwind border color class
+  /** Status hue as a Tailwind border-top class. The board header now draws `glyph` instead; kept for other consumers. */
+  accentColor: string;
+  /** Status glyph drawn in the column header (same shape as the cards' StatusBadge). */
+  glyph: StatusGlyphKind;
 }
 
 export const KANBAN_COLUMNS: KanbanColumnDef[] = [
   {
     id: 'needs-attention',
     label: 'Needs Attention',
-    emptyMessage: 'No sessions need attention',
+    emptyMessage: 'Nothing needs you',
     accentColor: STATUS_COLORS.waiting.borderTop,
+    glyph: 'attention',
   },
   {
     id: 'working',
     label: 'Working',
     emptyMessage: 'No active sessions',
     accentColor: STATUS_COLORS.active.borderTop,
+    glyph: 'working',
   },
   {
     id: 'ready',
     label: 'Ready',
     emptyMessage: 'No idle sessions',
     accentColor: STATUS_COLORS.idle.borderTop,
+    glyph: 'ready',
   },
   {
     id: 'completed',
     label: 'Completed',
     emptyMessage: 'No ended sessions',
     accentColor: STATUS_COLORS.ended.borderTop,
+    glyph: 'ended',
   },
 ];
 

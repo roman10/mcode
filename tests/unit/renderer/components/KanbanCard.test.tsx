@@ -41,6 +41,7 @@ afterEach(() => {
   useSessionStore.setState({ selectedSessionId: null, lastFocusedPtySessionId: null });
   useLayoutStore.setState({
     kanbanExpandedSessionId: null, kanbanProject: null, kanbanProjectSwitcher: 'dropdown', selectedTileId: null,
+    kanbanCompletedCollapsed: true,
   });
   vi.unstubAllGlobals();
 });
@@ -56,8 +57,11 @@ it('shows account initials outside the title and reveals the provider identity o
 
   const badge = screen.getByRole('img', { name: 'Account: Work Profile' });
   expect(badge.textContent).toBe('WP');
-  expect(screen.getByTitle(label).nextElementSibling).toBe(badge);
-  expect(badge.nextElementSibling).toBe(screen.getByText('5m'));
+  // Title row: label + time. Meta row: location, then account.
+  const title = screen.getByTitle(label);
+  expect(title.contains(badge)).toBe(false);
+  expect(title.parentElement!.contains(screen.getByText('5m'))).toBe(true);
+  expect(screen.getByText('test').nextElementSibling).toBe(badge);
   expect(badge.tabIndex).toBe(0);
 
   act(() => badge.focus());
@@ -103,7 +107,7 @@ it('opens the focused badge’s card when another card is selected', () => {
 it('filters the board and scopes completed deletion to visible ended sessions', () => {
   const deleteBatch = vi.fn().mockResolvedValue([]);
   const deleteAllEnded = vi.fn().mockResolvedValue([]);
-  vi.stubGlobal('mcode', { sessions: { deleteBatch, deleteAllEnded } });
+  vi.stubGlobal('mcode', { sessions: { deleteBatch, deleteAllEnded }, preferences: { set: vi.fn().mockResolvedValue(undefined) } });
   vi.stubGlobal('confirm', vi.fn().mockReturnValue(true));
   useSessionStore.getState().setSessions([
     makeSession({ sessionId: 'ended-here', label: 'Ended here', projectPath: '/work/mcode', status: 'ended' }),
@@ -114,6 +118,8 @@ it('filters the board and scopes completed deletion to visible ended sessions', 
   render(<TooltipProvider><KanbanLayout /></TooltipProvider>);
 
   const project = screen.getByRole('combobox', { name: 'Project' });
+  expect(screen.queryByText('Ended elsewhere')).toBeNull(); // Completed starts collapsed
+  fireEvent.click(screen.getByRole('button', { name: 'Expand Completed, 2 sessions' }));
   expect(screen.getByText('Ended elsewhere')).toBeTruthy();
   fireEvent.change(project, { target: { value: '/work/mcode' } });
   expect(screen.getByText('Active here')).toBeTruthy();
@@ -222,33 +228,139 @@ it.each(['dropdown', 'tabs'] as const)('moves a session and restores focus with 
   expect(setProject).toHaveBeenCalledWith(session.sessionId, '/work/geo');
 });
 
-it('collapses the hover action row to zero height with padding inside the clipped wrapper', () => {
-  renderCard(null);
-  const kill = screen.getByText('Kill');
-  const inner = kill.closest('div')!;
-  const clip = inner.parentElement!;
-  const grid = clip.parentElement!;
-  expect(grid.className).toContain('grid-rows-[0fr]');
-  expect(grid.className).toContain('group-hover:grid-rows-[1fr]');
-  expect(grid.className).toContain('focus-within:grid-rows-[1fr]');
-  expect(grid.className).not.toMatch(/\bp[bty]?-\d/);
-  expect(clip.className).toContain('overflow-hidden');
-  expect(clip.className).toContain('min-h-0');
-  expect(clip.className).not.toMatch(/\bp[bty]?-\d/);
-  expect(inner.className).toContain('pb-2');
+function renderSession(overrides: Parameters<typeof makeSession>[0], props: { isSelected?: boolean; shortTime?: string } = {}) {
+  const session = makeSession(overrides);
+  useSessionStore.getState().setSessions([session]);
+  const handlers = { onSelect: vi.fn(), onExpand: vi.fn(), onKill: vi.fn(), onDelete: vi.fn(), onChangeProject: vi.fn() };
+  const view = render(
+    <TooltipProvider>
+      <KanbanCard sessionId={session.sessionId} shortTime={props.shortTime ?? '5m'} isSelected={props.isSelected ?? false}
+        {...handlers} />
+    </TooltipProvider>,
+  );
+  return { session, handlers, card: view.container.querySelector<HTMLElement>('[data-kanban-session]')! };
+}
+
+it('reveals icon actions in an overlay that never changes the card height', () => {
+  const { card } = renderSession({ label: 'Overlay' });
+  const kill = screen.getByRole('button', { name: 'Kill Overlay' });
+  const actions = kill.closest('[data-kanban-actions]') as HTMLElement;
+  expect(actions).not.toBeNull();
+  expect(actions.className).toContain('absolute');
+  expect(actions.className).toContain('opacity-0');
+  expect(actions.className).toContain('pointer-events-none');
+  expect(actions.className).toContain('group-hover:opacity-100');
+  expect(actions.className).toContain('focus-within:opacity-100');
+  expect(actions.className).toContain('focus-within:pointer-events-auto');
+  expect(card.innerHTML).not.toContain('grid-rows');
+});
+
+it('renders Open, Kill and Project… as labelled icon buttons', () => {
+  const { session, handlers } = renderSession({ label: 'Icons', status: 'active' });
+  for (const name of ['Open Icons', 'Kill Icons', 'Change project for Icons']) {
+    const button = screen.getByRole('button', { name });
+    expect(button.tagName).toBe('BUTTON');
+    expect(button.querySelector('svg')).not.toBeNull();
+    expect(button.textContent).toBe('');
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Open Icons' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Kill Icons' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Change project for Icons' }));
+  expect(handlers.onExpand).toHaveBeenCalledWith(session.sessionId);
+  expect(handlers.onKill).toHaveBeenCalledWith(session.sessionId);
+  expect(handlers.onChangeProject).toHaveBeenCalledWith(session.sessionId, expect.any(HTMLButtonElement));
+  expect(handlers.onSelect).not.toHaveBeenCalled();
+});
+
+it('offers Delete and View / Resume for ended sessions', () => {
+  const { session, handlers } = renderSession({ label: 'Done', status: 'ended' });
+  expect(screen.queryByRole('button', { name: 'Kill Done' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Done' }));
+  expect(handlers.onDelete).toHaveBeenCalledWith(session.sessionId);
+  expect(screen.getByRole('button', { name: 'View / Resume Done' }).querySelector('svg')).not.toBeNull();
+});
+
+it('shows the project name instead of the absolute cwd, with the full path on hover', () => {
+  renderSession({ cwd: '/Users/me/code/storefront/packages/web', projectPath: '/Users/me/code/storefront' });
+  const location = screen.getByText('storefront');
+  expect(location.getAttribute('title')).toBe('/Users/me/code/storefront/packages/web');
+  expect(screen.queryByText('/Users/me/code/storefront/packages/web')).toBeNull();
+});
+
+it('truncates a long last tool so it cannot squeeze out the project name', () => {
+  const tool = 'mcp__mcode-devtools__session_wait_for_attention_with_a_very_long_name';
+  renderSession({ cwd: '/work/storefront', lastTool: tool });
+  const location = screen.getByText('storefront');
+  const toolChip = screen.getByText(tool);
+  expect(location.className).toContain('shrink-0');
+  expect(location.className).toMatch(/max-w-/);
+  expect(location.className).toContain('truncate');
+  expect(toolChip.className).toContain('truncate');
+  expect(toolChip.className).toContain('min-w-0');
+  expect(toolChip.className).not.toContain('shrink-0');
+});
+
+it('hides the last tool for ended sessions', () => {
+  renderSession({ status: 'ended', lastTool: 'Bash' });
+  expect(screen.queryByText('Bash')).toBeNull();
+});
+
+it('keeps the auto chip in the meta row', () => {
+  renderSession({ autoClose: true, cwd: '/work/storefront' });
+  expect(screen.getByText('storefront').parentElement!.contains(screen.getByText('auto'))).toBe(true);
+});
+
+it('shows the attention reason as visible attention-coloured text', () => {
+  const reason = 'Permission: Bash — stripe listen --forward-to localhost:3000/api/hooks';
+  renderSession({ status: 'waiting', attentionLevel: 'action', attentionReason: reason });
+  const text = screen.getByText(reason);
+  expect(text.getAttribute('title')).toBe(reason);
+  expect(text.className).toContain('text-status-attention');
+  expect(text.className).toMatch(/truncate|line-clamp/);
+});
+
+it('omits the reason line when attention is cleared', () => {
+  renderSession({ attentionLevel: 'none', attentionReason: 'stale reason' });
+  expect(screen.queryByText('stale reason')).toBeNull();
+});
+
+it('shows the compact time with the absolute start time on hover', () => {
+  const startedAt = new Date(2026, 11, 8, 14, 12).toISOString();
+  renderSession({ startedAt }, { shortTime: '3h' });
+  const time = screen.getByText('3h');
+  expect(time.tagName).toBe('TIME');
+  expect(time.getAttribute('datetime')).toBe(startedAt);
+  expect(time.getAttribute('title')).toBe(`Started ${new Date(startedAt).toLocaleString()}`);
+});
+
+it('uses a medium-weight title', () => {
+  renderSession({ label: 'Weighty' });
+  expect(screen.getByTitle('Weighty').className).toContain('font-medium');
+});
+
+it('marks the selected card with an accent focus ring', () => {
+  const { card } = renderSession({}, { isSelected: true });
+  expect(card.className).toContain('ring-accent');
+  expect(card.className).toContain('border-accent');
+  expect(card.getAttribute('aria-current')).toBe('true');
+  cleanup();
+  const { card: plain } = renderSession({});
+  expect(plain.className).not.toContain('ring-accent');
+  expect(plain.hasAttribute('aria-current')).toBe(false);
 });
 
 it.each([
-  ['action', 'border-l-status-attention'],
-  ['info', 'border-l-status-attention/40'],
-] as const)('renders the %s attention border', (attentionLevel, cls) => {
-  const session = makeSession({ attentionLevel });
-  useSessionStore.getState().setSessions([session]);
-  const { container } = render(
-    <TooltipProvider>
-      <KanbanCard sessionId={session.sessionId} shortTime="" isSelected={false}
-        onSelect={vi.fn()} onExpand={vi.fn()} onKill={vi.fn()} onDelete={vi.fn()} />
-    </TooltipProvider>,
-  );
-  expect(container.querySelector('[data-kanban-session]')!.className).toContain(cls);
+  ['action', 'border-status-attention/'],
+  ['info', 'border-status-attention/'],
+] as const)('tints the %s attention card border', (attentionLevel, cls) => {
+  const { card } = renderSession({ attentionLevel });
+  expect(card.className).toContain(cls);
+});
+
+it('tints the background only for action-level attention', () => {
+  const { card } = renderSession({ attentionLevel: 'action' });
+  expect(card.className).toContain('var(--color-status-attention)');
+  cleanup();
+  const { card: info } = renderSession({ attentionLevel: 'info' });
+  expect(info.className).not.toContain('var(--color-status-attention)');
 });

@@ -12,44 +12,54 @@ In tab view, use **Ctrl+Tab** and **Ctrl+Shift+Tab** to cycle forward and backwa
 
 The attention button counts sessions that need attention across all projects. Click it to return to All Sessions and jump to **Needs Attention**.
 
-Sessions are grouped using their starting folder. Git subdirectories and linked worktrees share the main repository's project. Other folders get their own project, and sessions whose starting folders could not be found appear under **Unassigned**. Use **Project…** on a card to pick a different project, browse to a project folder, move the session to Unassigned, or return to automatic grouping.
+Sessions are grouped using their starting folder. Git subdirectories and linked worktrees share the main repository's project. Other folders get their own project, and sessions whose starting folders could not be found appear under **Unassigned**. Use the **Change project** button on a card to pick a different project, browse to a project folder, move the session to Unassigned, or return to automatic grouping.
 
 ## Columns
 
-| Column | Color | Sessions shown |
+Each column header shows the column's status glyph, its name, and how many sessions it holds.
+
+| Column | Glyph | Sessions shown |
 |---|---|---|
-| Needs Attention | Amber | Action-level attention, or waiting for input |
-| Working | Blue | Starting or actively running |
-| Ready | Green | Idle (waiting for a prompt) |
-| Completed | Gray | Ended |
+| Needs Attention | Amber ring with a filled centre | Action-level attention, or waiting for input |
+| Working | Spinning blue arc | Starting or actively running |
+| Ready | Green check | Idle (waiting for a prompt) |
+| Completed | Grey hollow circle | Ended |
 
 Sessions with raised attention are placed in "Needs Attention" regardless of their run status. Within each column, sessions are sorted by attention level first, then by recency.
+
+**Needs Attention** is slightly wider than the other columns when it has cards. When nothing needs you it shrinks to a narrow strip that says **Nothing needs you**, leaving the space to the other columns.
+
+### Completed column
+
+**Completed** starts collapsed as a narrow rail at the right edge of the board, showing the number of completed sessions. Click the rail (or Tab to it and press `Enter` or `Space`) to expand it into a normal column; click the **»** button in its header to collapse it again. Keyboard focus moves to the rail or the collapse button, whichever replaced the one you pressed. mcode remembers whether the column is collapsed across restarts.
+
+When a session ends while the column is collapsed, the rail is briefly outlined so you can see where it went.
 
 ## Cards
 
 Each card shows:
 
-- Status badge (colored dot)
-- Session label
-- Account initials badge for non-default profiles. Hover over it or focus it with Tab to see the profile name and provider identity when available.
-- AI model (if specified, e.g., `sonnet-3.7`, `gpt-4o`, `gemini-2.0-pro`)
-- Relative time since session started
-- Working directory
-- Last tool used (for running sessions) — the most recent tool call (e.g., `Read`, `Edit`, `Bash`), updated live
-- Attention border (amber left border — solid for action, faded for info — matching the [attention system](attention-and-tasks.md))
+- **Title row** — status glyph (see [Status glyphs](attention-and-tasks.md#status-glyphs)), agent icon and session label, and the time since the session started (`now`, `5m`, `3h`, `2d`, then a date; hover for the full date and time)
+- **The ask** — for sessions that need attention, the reason in amber text (for example `Permission: Bash`). Long reasons are cut off; hover to read the full text.
+- **Meta row** — the project name (hover to see the full working directory), the account initials badge for non-default profiles, the `auto` chip for auto-close sessions, and the last tool used by a running session (e.g., `Read`, `Edit`, `Bash`, updated live). A long tool name is cut off so it never hides the project name.
+
+Hover over the account initials or focus them with Tab to see the profile name and provider identity when available.
+
+Cards that need action have an amber border and a faint amber background, so the Needs Attention column reads at a glance. Info-level attention gets a fainter amber border. The selected card has a blue outline.
 
 ### Actions
 
 - **Click** a card to select it
-- **Double-click** (or click "Open") to expand the session to a full terminal view
-- **Hover** to reveal action buttons:
-  - **Kill** — terminates the Claude process (running sessions only)
+- **Double-click** a card to expand the session to a full terminal view
+- **Hover** a card, or Tab into it, to reveal icon buttons in its top-right corner (hover each for a tooltip). They appear on top of the card, so the card does not change size:
+  - **Open** — expand to full terminal view (**View / Resume** for ended sessions)
+  - **Change project** — pick a different project for the session (see [Projects](#projects))
+  - **Kill** — terminates the agent process (running sessions only)
   - **Delete** — permanently removes the session (ended sessions only)
-  - **Open** — expand to full terminal view
 
-Use `Cmd+Enter` to expand the card that has keyboard focus, or the selected session when focus is on the board.
+Use `Cmd+Enter` to expand the card that has keyboard focus, or the selected session when focus is elsewhere on the board (including on the collapsed Completed rail).
 
-In **All Sessions**, the **Completed** column's **Clear all** button deletes all ended sessions after confirmation. In a project view, **Clear in [project]** deletes only completed sessions shown in that project.
+In **All Sessions**, the expanded **Completed** column's **Clear all** button deletes all ended sessions after confirmation. In a project view, **Clear in [project]** deletes only completed sessions shown in that project.
 
 ## Expanded View
 

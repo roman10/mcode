@@ -555,6 +555,40 @@ describe('layout-store', () => {
       expect(useLayoutStore.getState().kanbanProjectSwitcher).toBe('dropdown');
     });
 
+    it('collapses the Completed column by default', () => {
+      expect(useLayoutStore.getInitialState().kanbanCompletedCollapsed).toBe(true);
+    });
+
+    it('persists the Completed rail state as a preference', () => {
+      useLayoutStore.getState().setKanbanCompletedCollapsed(false);
+      expect(useLayoutStore.getState().kanbanCompletedCollapsed).toBe(false);
+      expect(mockMcode.preferences.set).toHaveBeenCalledWith('kanbanCompletedCollapsed', 'false');
+
+      useLayoutStore.getState().setKanbanCompletedCollapsed(true);
+      expect(useLayoutStore.getState().kanbanCompletedCollapsed).toBe(true);
+      expect(mockMcode.preferences.set).toHaveBeenCalledWith('kanbanCompletedCollapsed', 'true');
+    });
+
+    it.each([
+      ['false', false],
+      ['true', true],
+      [null, true],
+    ])('restores the Completed rail from preference %s', async (pref, expected) => {
+      mockMcode.preferences.get.mockImplementation(async (key: string) =>
+        key === 'kanbanCompletedCollapsed' ? pref : null,
+      );
+      try {
+        for (const snapshot of [null, { mosaicTree: null, sidebarWidth: 280 }]) {
+          mockMcode.layout.load.mockResolvedValueOnce(snapshot);
+          useLayoutStore.setState({ kanbanCompletedCollapsed: !expected });
+          await useLayoutStore.getState().restore();
+          expect(useLayoutStore.getState().kanbanCompletedCollapsed).toBe(expected);
+        }
+      } finally {
+        mockMcode.preferences.get.mockResolvedValue(null);
+      }
+    });
+
     it('openKanbanFile adds and activates file', () => {
       useLayoutStore.getState().openKanbanFile('/a.ts');
 
