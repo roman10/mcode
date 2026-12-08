@@ -127,9 +127,10 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
     maximizedKey:
       s.maximizedTree == null ? '' : getLeaves(s.maximizedTree).slice().sort().join(','),
   })));
-  const [sessionStatus, attentionReason] = useSessionStore(
+  const [sessionStatus, attentionLevel, attentionReason] = useSessionStore(
     useShallow((s) => [
       s.sessions[sessionId]?.status,
+      s.sessions[sessionId]?.attentionLevel,
       s.sessions[sessionId]?.attentionReason,
     ] as const),
   );
@@ -163,22 +164,23 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
     scheduleRefit();
   }, [mosaicKey, maximizedKey, scheduleRefit, shouldMount]);
 
-  // TileTaskPanel inserts the plan-mode "Needs response" banner (and the panel
-  // wrapper itself, if no tasks were queued) when the session transitions to
-  // status='waiting' + attentionReason='Waiting for your response'; the state
-  // ExitPlanMode / AskUserQuestion drive via session-state-machine. That adds a
-  // flex child above the terminal and shrinks termRef. ResizeObserver picks up
-  // most reflows, but the dimension-mismatch failure mode b1773fd documented
-  // for the post-maximize setTimeout(0) fit applies to it too: a single
+  // TileAttentionBanner inserts the "Needs you — <reason>" strip above the
+  // terminal whenever the session needs the user (status='waiting' or
+  // attentionLevel='action'; e.g. ExitPlanMode / AskUserQuestion / permission
+  // prompts via session-state-machine). That adds a flex child above the
+  // terminal and shrinks termRef. ResizeObserver picks up most reflows, but
+  // the dimension-mismatch failure mode b1773fd documented for the
+  // post-maximize setTimeout(0) fit applies to it too: a single
   // ResizeObserver-scheduled fit can land before layout fully settles and lock
-  // the terminal at stale rows. Subscribe to the session fields TileTaskPanel
-  // actually reads so the multi-pass refit runs deterministically on banner
-  // toggle, independent of ResizeObserver timing.
+  // the terminal at stale rows. Subscribe to every session field the banner
+  // reads (status, attentionLevel, attentionReason) so the multi-pass refit
+  // runs deterministically on banner toggle, independent of ResizeObserver
+  // timing.
   useEffect(() => {
     if (!shouldMount) return;
     if (sessionStatus == null) return;
     scheduleRefit();
-  }, [sessionStatus, attentionReason, scheduleRefit, shouldMount]);
+  }, [sessionStatus, attentionLevel, attentionReason, scheduleRefit, shouldMount]);
 
   // Re-fit the terminal when it becomes visible (display:none → visible).
   // Hidden elements have zero dimensions so fit() must wait until visible.
