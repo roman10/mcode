@@ -9,6 +9,7 @@ import type { AccountService } from '../accounts';
 import { logger } from '../logger';
 import {
   type SessionUpdate,
+  type SessionHookStateRow,
   getSession as repoGetSession,
   getSessionRecord,
   listSessions as repoListSessions,
@@ -75,7 +76,13 @@ import {
   computeTransition,
   resolveAttention,
 } from './session-state-machine';
-import type { HookEventName } from './session-state-machine';
+import type { ActivityAction, HookEventName } from './session-state-machine';
+import {
+  parseToolActivity,
+  serializeToolActivity,
+  settleToolActivity,
+  summarizeToolActivity,
+} from '../../shared/tool-activity';
 import {
   DEFAULT_COLS,
   DEFAULT_ROWS,
@@ -155,6 +162,41 @@ async function extractCustomTitle(fh: FileHandle, fileSize: number, headChunk: s
     }
   }
   return undefined;
+}
+
+/**
+ * Apply the state machine's activity action to the stored activity line.
+ * Returns the serialized value to write, null to clear it, or undefined to
+ * leave it unchanged. Only the bounded, redacted summary is ever stored —
+ * the tool input itself never reaches the sessions table (or the logs).
+ */
+function resolveActivityUpdate(
+  action: ActivityAction,
+  event: HookEvent,
+  row: SessionHookStateRow,
+): string | null | undefined {
+  switch (action.type) {
+    case 'preserve':
+      return undefined;
+    case 'clear':
+      return null;
+    case 'settle': {
+      const current = parseToolActivity(row.last_activity);
+      return current?.state === 'running' ? serializeToolActivity(settleToolActivity(current)) : undefined;
+    }
+    case 'set': {
+      if (!event.toolName) return undefined;
+      // Prefer the cwd the agent reports (e.g. its worktree) over the launch cwd.
+      const cwd = typeof event.payload.cwd === 'string' ? event.payload.cwd : row.cwd;
+      return serializeToolActivity(summarizeToolActivity({
+        toolName: event.toolName,
+        toolInput: event.toolInput,
+        state: action.state,
+        cwd,
+        homeDir: homedir(),
+      }));
+    }
+  }
 }
 
 function extractExternalCwd(headChunk: string, scannedCwd: string): string {
@@ -514,6 +556,7 @@ export class SessionManager {
       hookMode: prepared.hookMode,
       autoClose: 0,
       lastTool: null,
+      lastActivity: null,
       lastEventAt: null,
       attentionLevel: 'none',
       attentionReason: null,
@@ -961,6 +1004,9 @@ export class SessionManager {
     } else if (result.lastTool.type === 'clear') {
       fields.lastTool = null;
     }
+
+    const activity = resolveActivityUpdate(result.activity, event, row);
+    if (activity !== undefined) fields.lastActivity = activity;
 
     updateSession(sessionId, fields);
 

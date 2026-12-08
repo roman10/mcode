@@ -512,3 +512,40 @@ describe('USER_CHOICE_TOOLS', () => {
     expect(USER_CHOICE_TOOLS.has('Bash')).toBe(false);
   });
 });
+
+// --- Activity line action ---
+
+describe('computeTransition activity', () => {
+  it.each([
+    ['PreToolUse', 'Bash', { type: 'set', state: 'running' }],
+    ['PostToolUse', 'Bash', { type: 'set', state: 'done' }],
+    ['PostToolUseFailure', 'Bash', { type: 'set', state: 'failed' }],
+    ['PreToolUse', null, { type: 'preserve' }],
+    ['PostToolUse', null, { type: 'preserve' }],
+    ['PostToolUseFailure', null, { type: 'preserve' }],
+    ['SessionStart', null, { type: 'preserve' }],
+    ['PermissionRequest', 'Bash', { type: 'preserve' }],
+    ['Notification', null, { type: 'preserve' }],
+    ['SessionEnd', null, { type: 'preserve' }],
+    ['UserPromptSubmit', null, { type: 'clear' }],
+  ] as const)('%s (tool %s) → %j', (event, toolName, expected) => {
+    const r = computeTransition(event, ctx({ toolName }));
+    expect(r!.activity).toEqual(expected);
+  });
+
+  it('Stop settles a running activity instead of leaving it claiming to run', () => {
+    const r = computeTransition('Stop', ctx({ currentStatus: 'active', lastTool: 'Bash' }));
+    expect(r!.activity).toEqual({ type: 'settle' });
+  });
+
+  it('Stop after a user-choice tool clears the activity together with lastTool', () => {
+    const r = computeTransition('Stop', ctx({ lastTool: 'ExitPlanMode' }));
+    expect(r!.lastTool).toEqual({ type: 'clear' });
+    expect(r!.activity).toEqual({ type: 'clear' });
+  });
+
+  it('PostToolUseFailure leaves lastTool untouched', () => {
+    const r = computeTransition('PostToolUseFailure', ctx({ toolName: 'Bash' }));
+    expect(r!.lastTool).toEqual({ type: 'preserve' });
+  });
+});

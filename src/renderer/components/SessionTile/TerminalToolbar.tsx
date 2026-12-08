@@ -13,6 +13,7 @@ import type { MenuItem } from '../shared/ContextMenu';
 import StatusBadge from '../Sidebar/StatusBadge';
 import ModelPill from './ModelPill';
 import AccountPill from '../shared/AccountPill';
+import ActivityLine from '../shared/ActivityLine';
 import ContextUsagePill from './ContextUsagePill';
 import TileOverflowMenu from './TileOverflowMenu';
 import { getTileAttention, tileHeaderSurface } from './tile-attention';
@@ -37,8 +38,8 @@ const ICON_BUTTON =
  * Tile header, 32px. Left: status glyph, agent icon, label (the thing a tile
  * is identified by — it gets the space), muted project name. Right: quiet
  * metadata that yields first — container queries hide it as the header
- * narrows (last tool first), and the flex shrink factors make project and
- * last tool give way before the label. Then state chips, then the actions:
+ * narrows (activity line first), and the flex shrink factors make project
+ * and activity give way before the label. Then state chips, then the actions:
  * Maximize and Close direct, everything else in the More menu.
  */
 function TerminalToolbar({
@@ -56,7 +57,6 @@ function TerminalToolbar({
   const status = session?.status ?? 'ended';
   const attentionLevel = session?.attentionLevel ?? 'none';
   const { needsYou } = getTileAttention(session);
-  const lastTool = session?.lastTool;
   const cwd = session?.cwd ?? '';
   const project = cwd ? basename(cwd) : '';
   const shortTime = useRelativeTime(session?.startedAt ?? '');
@@ -207,15 +207,13 @@ function TerminalToolbar({
       )}
       {!project && !isEditing && <span className="grow" />}
 
-      {/* Quiet metadata — hidden as the header narrows, last tool first */}
-      {lastTool && status !== 'ended' && (
-        <span
-          data-testid="tile-last-tool"
-          className="hidden @xl:inline truncate min-w-0 max-w-[10rem] shrink-[8] text-text-muted"
-          title={lastTool}
-        >
-          {lastTool}
-        </span>
+      {/* Quiet metadata — hidden as the header narrows, activity line first */}
+      {session && (
+        <ActivityLine
+          session={session}
+          testId="tile-activity"
+          className="hidden @xl:flex max-w-[10rem] shrink-[8]"
+        />
       )}
       <span className="hidden @lg:[&:not(:empty)]:flex items-center shrink-0">
         {session?.accountId && <AccountPill accountId={session.accountId} sessionType={session.sessionType} />}

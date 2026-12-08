@@ -93,13 +93,25 @@ it('shows the compact time with the absolute start time on hover', () => {
   expect(time.getAttribute('title')).toBe(`Started ${new Date(startedAt).toLocaleString()}`);
 });
 
-it('truncates a long last tool instead of squeezing the project name', () => {
-  const tool = 'mcp__mcode-devtools__terminal_wait_for_content_extremely_long';
-  renderSession({ cwd: '/work/storefront', lastTool: tool });
+it('shows the activity line, truncating instead of squeezing the project name', () => {
+  const target = 'mcode-devtools · terminal_wait_for_content_extremely_long';
+  renderSession({
+    cwd: '/work/storefront',
+    lastTool: 'mcp__mcode-devtools__terminal_wait_for_content_extremely_long',
+    lastActivity: { verb: '', target, state: 'running' },
+  });
   expect(screen.getByText('storefront').className).toContain('shrink-0');
-  const chip = screen.getByText(tool);
+  const activity = screen.getByTestId('session-activity');
+  expect(screen.getByText('storefront').parentElement!.contains(activity)).toBe(true);
+  expect(activity.getAttribute('title')).toBe(target);
+  const chip = screen.getByText(target);
   expect(chip.className).toContain('truncate');
   expect(chip.className).not.toContain('shrink-0');
+});
+
+it('hides the activity line once the session ended', () => {
+  renderSession({ status: 'ended', lastTool: 'Bash', lastActivity: { verb: 'Run', target: 'ls', state: 'done' } });
+  expect(screen.queryByTestId('session-activity')).toBeNull();
 });
 
 it('draws the status as a glyph with an accessible name', () => {

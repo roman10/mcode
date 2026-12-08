@@ -63,6 +63,7 @@ tests/
 │   ├── permission-modes   # CLI permission mode validation
 │   ├── hook-config        # Hook config merge/remove logic (unit)
 │   ├── hook-integration   # Hook event lifecycle, HTTP errors
+│   ├── session-activity   # Activity line: tool summary in session state, sidebar, kanban, tile header
 │   ├── attention-system   # Attention levels, priority, clearing
 │   ├── task-queue         # Task CRUD, update, dispatch, scheduling
 │   ├── commit-tracking    # Commit stats, heatmap, streaks, cadence
@@ -489,7 +490,7 @@ Uses a fake UUID `00000000-0000-0000-0000-000000000000` for all calls.
 |---|------|-----------|----------------|
 | 1 | hook runtime is ready or degraded, never initializing | `app_get_hook_runtime` | State is `ready` or `degraded`, not `initializing` |
 | 2 | SessionStart transitions to active | `hook_inject_event`, `session_create`, `session_wait_for_status` | Status becomes `active`, claudeSessionId is set |
-| 3 | PreToolUse updates lastTool | `hook_inject_event` | `lastTool` reflects the tool name |
+| 3 | PreToolUse updates lastTool | `hook_inject_event` | `lastTool` reflects the tool name (the activity line summary is covered by suite 43) |
 | 4 | PostToolUse stays active | `hook_inject_event` | Status remains `active` |
 | 5 | Stop transitions to idle with action attention | `hook_inject_event` | Status `idle`, attention `action` |
 | 6 | PermissionRequest transitions to waiting with action attention | `hook_inject_event` | Status `waiting`, attention `action`, reason contains tool name |
@@ -817,16 +818,33 @@ Uses a fake UUID `00000000-0000-0000-0000-000000000000` for all calls.
 | 5 | clears the banner once the user responds | `hook_inject_event`, `layout_get_tile_header_state` | After UserPromptSubmit: no banner |
 | 6 | lists the overflow menu items while the menu is open | `window_execute_js`, `layout_get_tile_header_state` | Menu items Add task / Enable auto-close / Refit terminal / Kill session; Escape closes it |
 
+### 43. Session Activity Line
+
+**File**: `tests/suites/session-activity.test.ts`
+**What it verifies**: Hook events with a `toolInput` become a one-line activity (`{ verb, target, state }`) in session state, `sidebar_get_sessions`, `kanban_get_columns` and the rendered tile header (`layout_get_tile_header_state` `activity` / `activityState`).
+
+**Setup**: Creates 1 live Claude test session (1 tile).
+
+| # | Test | MCP tools | What it checks |
+|---|------|-----------|----------------|
+| 1 | summarises a running Bash command and shows it everywhere | `hook_inject_event`, `session_get_status`, `sidebar_get_sessions`, `kanban_get_columns`, `layout_get_tile_header_state` | `lastActivity` = Run / `pnpm test partner` / running (first line, `cd … &&` dropped); same value in the sidebar list and Kanban entry; tile header shows "Run pnpm test partner" |
+| 2 | relativises edited paths to the session cwd | `hook_inject_event` | Edit target is `src/partner/sync.ts` |
+| 3 | shows MCP tools as "server · tool" | `hook_inject_event` | `mcp__plugin_playwright_playwright__browser_wait_for` → `playwright · browser_wait_for` |
+| 4 | marks a failed tool and shows the failure in the tile header | `hook_inject_event`, `layout_get_tile_header_state` | PostToolUseFailure → state `failed`; tile text "Run pnpm build · failed" |
+| 5 | stops claiming the tool is running once the turn ends | `hook_inject_event`, `layout_get_tile_header_state` | Stop → state `done`; tile text "Read README.md · done" |
+| 6 | redacts secrets and never stores the raw input | `hook_inject_event` | `GITHUB_TOKEN=*** gh pr list`; the token appears nowhere in the session JSON |
+| 7 | clears on the next user prompt | `hook_inject_event`, `layout_get_tile_header_state` | UserPromptSubmit clears `lastActivity` and `lastTool`; tile activity becomes null |
+
 ---
 
 ## Coverage Summary
 
-Current inventory: **41 suites** and **248 `it(...)` / `it.skipIf(...)` test cases** under `tests/suites`.
+Current inventory: **63 suites** and **323 `it(...)` / `it.skipIf(...)` test cases** under `tests/suites` (not every suite has a numbered section above).
 
 | Feature Area | Representative suites | Key behaviors verified |
 |-------------|-----------------------|------------------------|
 | Session lifecycle and metadata | 1, 2, 17, 18, 29, 30, 31 | Create, status transitions, list, label, PTY info, kill/delete flows, error handling, account assignment, label source rules, model persistence |
-| Layout and navigation | 3, 4, 5, 6, 7, 8, 9, 36, 37, 41 | Tile lifecycle, kanban grouping, sidebar state, tab/filter behavior, page scroll regression coverage, terminal panel resize |
+| Layout and navigation | 3, 4, 5, 6, 7, 8, 9, 36, 37, 41, 42, 43 | Tile lifecycle, kanban grouping, sidebar state, tab/filter behavior, page scroll regression coverage, terminal panel resize |
 | Terminal and window tools | 10, 11, 12, 13 | Terminal I/O, resize, signals, clipboard actions, file drop, screenshots, window bounds and resize |
 | App and hook runtime | 14, 15, 16, 19, 20, 21, 22 | App metadata, sleep prevention, startup bridge, permission mode checks, hook config, hook lifecycle integration, attention behavior |
 | Tasking and analytics | 23, 24, 26, 33 | Task CRUD/reordering/dispatch, commit tracking, token usage, concurrent task dispatch |

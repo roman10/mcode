@@ -12,6 +12,21 @@ export type SessionType = 'claude' | 'codex' | 'gemini' | 'copilot' | 'agy' | 't
 export type SessionStatus = 'starting' | 'active' | 'idle' | 'waiting' | 'detached' | 'ended';
 export type SessionAttentionLevel = 'none' | 'info' | 'action';
 
+/** Lifecycle of the tool call an activity describes. */
+export type ToolActivityState = 'running' | 'done' | 'failed';
+
+/**
+ * One-line, human-readable summary of what a session's agent is doing
+ * (e.g. verb "Run", target "pnpm test"). Produced by `summarizeToolActivity`
+ * in `tool-activity.ts`; bounded and redacted — never the raw tool input.
+ * `verb` is empty for tools shown by name only (MCP / unknown tools).
+ */
+export interface ToolActivity {
+  verb: string;
+  target: string;
+  state: ToolActivityState;
+}
+
 export interface SessionInfo {
   sessionId: string;
   label: string;
@@ -34,6 +49,8 @@ export interface SessionInfo {
   geminiSessionId: string | null;
   copilotSessionId: string | null;
   lastTool: string | null;
+  /** Null for rows written before the activity line existed; display falls back to `lastTool`. */
+  lastActivity: ToolActivity | null;
   lastEventAt: string | null;
   attentionLevel: SessionAttentionLevel;
   attentionReason: string | null;

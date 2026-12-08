@@ -293,6 +293,7 @@ export function initDevtoolsBridge(): void {
         const { useSessionStore } = await import('../stores/session-store');
         const { useLayoutStore } = await import('../stores/layout-store');
         const { groupSessionsByColumn } = await import('../components/Kanban/kanban-utils');
+        const { sessionActivity } = await import('@shared/tool-activity');
         const sessions = useSessionStore.getState().sessions;
         const grouped = groupSessionsByColumn(sessions);
         const layoutState = useLayoutStore.getState();
@@ -306,7 +307,14 @@ export function initDevtoolsBridge(): void {
           columns: Object.fromEntries(
             Object.entries(grouped).map(([col, colSessions]) => [
               col,
-              colSessions.map((s) => ({ sessionId: s.sessionId, label: s.label, status: s.status, attentionLevel: s.attentionLevel })),
+              colSessions.map((s) => ({
+                sessionId: s.sessionId,
+                label: s.label,
+                status: s.status,
+                attentionLevel: s.attentionLevel,
+                // The activity line as the card shows it (null when hidden).
+                activity: sessionActivity(s),
+              })),
             ]),
           ),
         };

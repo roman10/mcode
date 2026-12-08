@@ -22,6 +22,8 @@ export interface SessionInfo {
   geminiSessionId: string | null;
   copilotSessionId: string | null;
   lastTool: string | null;
+  /** Activity line summary; null for pre-052 rows and after a new prompt. */
+  lastActivity: { verb: string; target: string; state: 'running' | 'done' | 'failed' } | null;
   lastEventAt: string | null;
   attentionLevel: string;
   attentionReason: string | null;
@@ -505,6 +507,8 @@ export interface KanbanColumnEntry {
   label: string;
   status: string;
   attentionLevel: string;
+  /** The activity line the card shows; null when hidden. */
+  activity: SessionInfo['lastActivity'];
 }
 
 export interface KanbanState {

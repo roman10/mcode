@@ -6,6 +6,7 @@ import { splitLabelIcon } from '../../utils/label-utils';
 import { getSessionLocationLabel } from '../../utils/session-project';
 import { ATTENTION_CARD_CLASSES } from '../../utils/status-colors';
 import AccountPill from '../shared/AccountPill';
+import ActivityLine from '../shared/ActivityLine';
 import AgentIcon from '../shared/AgentIcon';
 import StatusBadge from '../Sidebar/StatusBadge';
 import Tooltip from '../shared/Tooltip';
@@ -92,7 +93,7 @@ function KanbanCard({
         </div>
       )}
 
-      {/* Meta row: project name (full cwd on hover), account, auto, last tool */}
+      {/* Meta row: project name (full cwd on hover), account, auto, activity line */}
       <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-text-muted">
         <span className="shrink-0 max-w-[60%] truncate text-text-secondary" title={session.cwd}>
           {getSessionLocationLabel(session)}
@@ -101,13 +102,7 @@ function KanbanCard({
         {session.autoClose && (
           <span className="shrink-0 rounded bg-accent/15 px-1 text-accent">auto</span>
         )}
-        {session.lastTool && !isEnded && (
-          <Tooltip content={`Last tool: ${session.lastTool}`} side="top">
-            <span className="min-w-0 truncate rounded bg-bg-primary px-1 font-mono">
-              {session.lastTool}
-            </span>
-          </Tooltip>
-        )}
+        <ActivityLine session={session} />
       </div>
 
       {/* Actions: absolutely positioned so revealing them never changes the card height.

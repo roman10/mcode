@@ -361,3 +361,91 @@ describe('SessionManager Codex thread id capture from hook', () => {
   });
 });
 
+/**
+ * The activity line: handleHookEvent summarises the tool call into a short
+ * { verb, target, state } and persists only that (never the tool input).
+ */
+describe('SessionManager activity line from hooks', () => {
+  let manager: SessionManager;
+  const fakeWc = { send: vi.fn(), isDestroyed: () => false };
+
+  beforeAll(() => resetDbForTest());
+  afterAll(() => resetDbForTest());
+
+  beforeEach(() => {
+    truncateTestData(getDb());
+    const ptyStub = new EventEmitter() as unknown as IObservablePtyManager;
+    const accountStub = {} as unknown as AccountService;
+    const hookRuntime: HookRuntimeInfo = { state: 'ready', port: 1234, warning: null };
+    manager = new SessionManager(
+      ptyStub,
+      () => fakeWc as unknown as Electron.WebContents,
+      () => hookRuntime,
+      accountStub,
+    );
+    insertSession('act', { cwd: '/repo' });
+  });
+
+  function hook(
+    hookEventName: string,
+    toolName: string | null = null,
+    toolInput: Record<string, unknown> | null = null,
+    payload: Record<string, unknown> = {},
+  ): void {
+    manager.handleHookEvent('act', {
+      sessionId: 'act',
+      claudeSessionId: null,
+      hookEventName,
+      toolName,
+      toolInput,
+      payload: { hook_event_name: hookEventName, ...payload },
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  function storedActivity(): string | null {
+    const row = getDb()
+      .prepare('SELECT last_activity FROM sessions WHERE session_id = ?')
+      .get('act') as { last_activity: string | null };
+    return row.last_activity;
+  }
+
+  it('runs → done → settled on Stop', () => {
+    hook('PreToolUse', 'Bash', { command: 'pnpm test partner' });
+    expect(manager.get('act')!.lastActivity).toEqual({ verb: 'Run', target: 'pnpm test partner', state: 'running' });
+    expect(manager.get('act')!.lastTool).toBe('Bash');
+
+    hook('PostToolUse', 'Bash', { command: 'pnpm test partner' });
+    expect(manager.get('act')!.lastActivity!.state).toBe('done');
+
+    hook('PreToolUse', 'Read', { file_path: '/repo/src/a.ts' });
+    hook('Stop');
+    expect(manager.get('act')!.lastActivity).toEqual({ verb: 'Read', target: 'src/a.ts', state: 'done' });
+  });
+
+  it('marks a failed tool as failed', () => {
+    hook('PreToolUse', 'Bash', { command: 'pnpm build' });
+    hook('PostToolUseFailure', 'Bash', { command: 'pnpm build' }, { error: 'exit 1' });
+    expect(manager.get('act')!.lastActivity).toEqual({ verb: 'Run', target: 'pnpm build', state: 'failed' });
+  });
+
+  it('relativises paths against the cwd the agent reports (e.g. its worktree)', () => {
+    hook('PreToolUse', 'Edit', { file_path: '/repo/.claude/worktrees/w1/src/b.ts' }, { cwd: '/repo/.claude/worktrees/w1' });
+    expect(manager.get('act')!.lastActivity!.target).toBe('src/b.ts');
+  });
+
+  it('clears on a new user prompt', () => {
+    hook('PreToolUse', 'Bash', { command: 'ls' });
+    hook('UserPromptSubmit');
+    expect(manager.get('act')!.lastActivity).toBeNull();
+    expect(storedActivity()).toBeNull();
+  });
+
+  it('stores only the bounded summary, never the tool input', () => {
+    hook('PreToolUse', 'Write', { file_path: '/repo/notes.md', content: 'TOP-SECRET-BODY' });
+    const raw = storedActivity()!;
+    expect(raw).not.toContain('TOP-SECRET-BODY');
+    expect(JSON.parse(raw)).toEqual({ verb: 'Edit', target: 'notes.md', state: 'running' });
+  });
+});
+

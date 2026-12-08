@@ -19,7 +19,10 @@ export type TileHeaderState =
       status: string | null;
       label: string | null;
       project: string | null;
-      lastTool: string | null;
+      /** Activity line text as shown in its title, e.g. "Run pnpm test · done"; null when hidden. */
+      activity: string | null;
+      /** 'running' | 'done' | 'failed'; null when no activity line. */
+      activityState: string | null;
       /** e.g. "Needs you — Permission: Bash"; null when no banner. */
       bannerText: string | null;
       /** Banner offers the plan-mode "Queue response" action. */
@@ -52,6 +55,7 @@ export function readTileHeaderState(sessionId: string, root: Document = document
   const q = (testId: string): HTMLElement | null => tile.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
   const header = q('tile-header');
   const banner = q('tile-attention-banner');
+  const activity = q('tile-activity');
   const actions = q('tile-actions');
   const trigger = q('tile-overflow-trigger');
   const menuId = trigger?.getAttribute('aria-controls');
@@ -67,7 +71,8 @@ export function readTileHeaderState(sessionId: string, root: Document = document
     status: header?.dataset.status ?? null,
     label: q('tile-label')?.textContent ?? null,
     project: q('tile-project')?.textContent ?? null,
-    lastTool: q('tile-last-tool')?.textContent ?? null,
+    activity: activity?.dataset.activityText ?? null,
+    activityState: activity?.dataset.activityState ?? null,
     bannerText: banner?.dataset.bannerText ?? null,
     planResponseAction: q('tile-queue-response') !== null,
     autoCloseChip: q('tile-autoclose-chip') !== null,

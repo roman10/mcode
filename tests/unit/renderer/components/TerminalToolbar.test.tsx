@@ -28,6 +28,7 @@ afterEach(() => {
 });
 
 const longTool = 'mcp__plugin_playwright_playwright__browser_wait_for';
+const activityTarget = 'playwright · browser_wait_for';
 
 function renderToolbar(
   overrides: Partial<SessionInfo> = {},
@@ -36,6 +37,7 @@ function renderToolbar(
   const session = makeSession({
     status: 'active',
     lastTool: longTool,
+    lastActivity: { verb: '', target: activityTarget, state: 'running' },
     label: 'My session label',
     cwd: '/Users/me/code/storefront',
     ...overrides,
@@ -91,28 +93,37 @@ describe('header hierarchy', () => {
     };
     const label = screen.getByTestId('tile-label');
     const project = screen.getByTestId('tile-project');
-    const tool = screen.getByTestId('tile-last-tool');
+    const tool = screen.getByTestId('tile-activity');
     expect(shrinkOf(project)).toBeGreaterThan(shrinkOf(label));
     expect(shrinkOf(tool)).toBeGreaterThan(shrinkOf(project));
   });
 
-  it('truncates lastTool with a title and hides it when the header is narrow', () => {
+  it('truncates the activity line with a title and hides it when the header is narrow', () => {
     renderToolbar();
-    const tool = screen.getByTestId('tile-last-tool');
-    expect(tool.textContent).toBe(longTool);
-    expect(tool.getAttribute('title')).toBe(longTool);
-    expect(tool.className).toContain('truncate');
+    const tool = screen.getByTestId('tile-activity');
+    expect(tool.textContent).toBe(activityTarget);
+    expect(tool.getAttribute('title')).toBe(activityTarget);
+    expect(within(tool).getByText(activityTarget).className).toContain('truncate');
+    expect(tool.className).toContain('min-w-0');
     expect(tool.className).toMatch(/max-w-/);
     expect(tool.className).toMatch(/(^|\s)hidden(\s|$)/);
-    expect(tool.className).toMatch(/@\w+:inline/);
+    expect(tool.className).toMatch(/@\w+:flex/);
     // Metadata sits after the label in reading order.
     const label = screen.getByTestId('tile-label');
     expect(label.compareDocumentPosition(tool) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('hides lastTool once the session ended', () => {
+  it('shows verb and target of a running tool', () => {
+    renderToolbar({ lastTool: 'Bash', lastActivity: { verb: 'Run', target: 'pnpm test partner', state: 'running' } });
+    const tool = screen.getByTestId('tile-activity');
+    expect(tool.dataset.activityText).toBe('Run pnpm test partner');
+    expect(within(tool).getByText('Run').className).toContain('text-text-muted');
+    expect(within(tool).getByText('pnpm test partner').className).toContain('font-mono');
+  });
+
+  it('hides the activity line once the session ended', () => {
     renderToolbar({ status: 'ended' });
-    expect(screen.queryByTestId('tile-last-tool')).toBeNull();
+    expect(screen.queryByTestId('tile-activity')).toBeNull();
   });
 
   it('is a container so metadata can hide by header width', () => {

@@ -74,6 +74,8 @@ The session list shows all sessions grouped by last-activity date (Today, Yester
 
 Amber always means "needs you"; red is reserved for errors and destructive actions. Sessions with raised attention show an amber left border (solid for action, faded for info) to draw your eye. See [Attention & Tasks](attention-and-tasks.md) for details.
 
+Below the label, each row shows the project folder, the start time, and the [activity line](kanban-view.md#activity-line): the agent's latest tool call in one line (for example `Edit` `src/partner/sync.ts`).
+
 You can resize the sidebar by dragging its right edge (200px–500px range).
 
 The **sidebar footer** shows the "mcode" label, today's estimated token cost, an Accounts button, and a [Settings](settings.md) button.
@@ -83,7 +85,7 @@ The **sidebar footer** shows the "mcode" label, today's estimated token cost, an
 Each terminal tile has a header that leads with what identifies it:
 
 - **Left** — the session's status indicator (hover it for the status and any attention reason), the agent icon, the session **label** (the most prominent text; it keeps its space longest), and the project folder name in muted text (hover for the full path).
-- **Right** — quiet metadata: last tool, account, model, context usage and uptime. As a tile gets narrower these hide one by one, last tool first, so the label stays readable.
+- **Right** — quiet metadata: the [activity line](kanban-view.md#activity-line) (what the agent is doing right now, e.g. `Run` `pnpm test`), account, model, context usage and uptime. As a tile gets narrower these hide one by one, activity line first, so the label stays readable.
 - **State chips** — always shown when they apply: **Auto-close** (the session closes when its task queue empties), the number of queued tasks, and a **Slash warning**.
 
 Header buttons:
