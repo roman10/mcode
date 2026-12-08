@@ -296,6 +296,7 @@ export function initDevtoolsBridge(): void {
         const { sessionActivity } = await import('@shared/tool-activity');
         const { usePermissionStore } = await import('../stores/permission-store');
         const { reviewPermissionRequest } = await import('../utils/permission-review');
+        const { canOfferQuickReply } = await import('../utils/quick-reply');
         const permissions = usePermissionStore.getState();
         // What the card's request panel shows, without the (possibly
         // secret-bearing) input itself: this tool also runs in production.
@@ -335,6 +336,8 @@ export function initDevtoolsBridge(): void {
                 activity: sessionActivity(s),
                 // The held permission request the card shows (null when none).
                 permission: cardPermission(s.sessionId, s.status),
+                // Whether the card offers the inline reply box (rule: canOfferQuickReply).
+                quickReply: canOfferQuickReply(s, (permissions.bySession[s.sessionId]?.length ?? 0) > 0),
               })),
             ]),
           ),
