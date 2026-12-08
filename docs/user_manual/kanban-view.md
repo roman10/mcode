@@ -41,9 +41,29 @@ Each card shows:
 
 - **Title row** — status glyph (see [Status glyphs](attention-and-tasks.md#status-glyphs)), agent icon and session label, and the time since the session started (`now`, `5m`, `3h`, `2d`, then a date; hover for the full date and time)
 - **The ask** — for sessions that need attention, the reason in amber text (for example `Permission: Bash`). Long reasons are cut off; hover to read the full text.
-- **Meta row** — the project name (hover to see the full working directory), the account initials badge for non-default profiles, the `auto` chip for auto-close sessions, and the last tool used by a running session (e.g., `Read`, `Edit`, `Bash`, updated live). A long tool name is cut off so it never hides the project name.
+- **Meta row** — the project name (hover to see the full working directory), the account initials badge for non-default profiles, the `auto` chip for auto-close sessions, and the [activity line](#activity-line): what the agent is doing right now, updated live. A long activity is cut off so it never hides the project name.
 
 Hover over the account initials or focus them with Tab to see the profile name and provider identity when available.
+
+### Activity line
+
+The activity line turns the agent's latest tool call into one short line, so you can tell whether a session is healthy, stuck or off track without opening its terminal. The same line appears on Kanban cards, sidebar session rows and tile headers. A muted verb comes first, then the target in a monospace chip:
+
+| Tool call | Activity line |
+|-----------|---------------|
+| Shell command (Claude `Bash`, Codex shell, Copilot `bash`) | `Run` `pnpm test partner` (first line of the command; a leading `cd <dir> &&` is dropped) |
+| File edit or write (`Edit`, `Write`, `MultiEdit`, `NotebookEdit`, Codex `apply_patch`, Copilot `edit` / `create`) | `Edit` `src/partner/sync.ts` (relative to the session folder; `~` for your home folder) |
+| File read (`Read`, Copilot `view`) | `Read` `src/partner/sync.ts` |
+| Search (`Grep`, `Glob`) | `Search` `"pattern"` |
+| Web (`WebFetch`, `WebSearch`) | `Fetch` `docs.example.com` (host only) / `Web search` `"query"` |
+| Subagent (`Task` / `Agent`) | `Agent` `<description>` |
+| `TodoWrite` | `Update todos` |
+| MCP tool (`mcp__<server>__<tool>`) | `playwright · browser_click` |
+| Any other tool | the tool name |
+
+When a tool fails, a red **failed** marker follows the line. Hover the line to read it in full, including whether the tool is still running, done or failed. When the agent finishes its turn the line stays, but it no longer counts as running. A new prompt clears it, and it is hidden once the session ends.
+
+The line is read-only: it never sends anything to the session. Only the short summary is kept, never the full tool input, and common secrets in commands are masked: tokens, passwords, `NAME_TOKEN=…`-style values, `Bearer …` headers and `user:password@` in URLs. Sessions last active before this feature show the bare tool name until their next tool call.
 
 Cards that need action have an amber border and a faint amber background, so the Needs Attention column reads at a glance. Info-level attention gets a fainter amber border. The selected card has a blue outline.
 
