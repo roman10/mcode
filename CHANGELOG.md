@@ -2,6 +2,21 @@
 
 All notable changes to mcode are documented here.
 
+## [0.2.11] — 2026-12-08
+
+### New Features
+
+- **Faster Kanban triage** — group sessions into project tabs, see what each session needs, and queue a follow-up from a completed card. Completed sessions collapse into a rail.
+- **Claude permission prompts in mcode** — allow or deny pending requests from a tile or Kanban card. Choose Manual mode to review requests as they come in. Claude sessions also honor the selected model.
+- **Session activity at a glance** — the latest tool activity appears on cards, sidebar rows, and tile headers. The refreshed title bar adds a Board/Tiles switch and a New session button, and the status bar shows a session summary.
+
+### Bug Fixes
+
+- Preserve editor drafts, guard against stale saves, and keep failed tasks and rejected drafts recoverable.
+- Fix External History resume, sidebar keyboard navigation, Git review comparisons, and session repository discovery.
+- Show terminal search match counts and report file search errors.
+- Block devtools from answering permission, plan, and question prompts in regular sessions.
+
 ## [0.2.10] — 2026-12-08
 
 ### New Features
