@@ -136,6 +136,8 @@ export function buildClaudeCreatePlan(ctx: AgentCreateContext): PreparedCreate {
     args.push('--worktree');
     if (ctx.input.worktree) args.push(ctx.input.worktree);
   }
+  const model = ctx.input.model?.trim() || null;
+  if (model) args.push('--model', model);
   if (ctx.input.permissionMode) args.push('--permission-mode', ctx.input.permissionMode);
   if (ctx.input.effort) args.push('--effort', ctx.input.effort);
   if (ctx.input.enableAutoMode) args.push('--enable-auto-mode');
@@ -144,6 +146,7 @@ export function buildClaudeCreatePlan(ctx: AgentCreateContext): PreparedCreate {
 
   const dbFields = {
     permissionMode: ctx.input.permissionMode ?? null,
+    model,
     effort: ctx.input.effort ?? null,
     enableAutoMode:
       ctx.input.enableAutoMode === true ? 1 : ctx.input.enableAutoMode === false ? 0 : null,

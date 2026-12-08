@@ -415,7 +415,25 @@ describe('buildClaudeCreatePlan', () => {
       enableAutoMode: 1,
       allowBypassPermissions: 1,
       worktree: 'wt',
+      model: null,
     });
+  });
+
+  it('passes an explicit model via --model and records it', () => {
+    const result = buildClaudeCreatePlan(makeCtx({ input: { model: ' haiku ', initialPrompt: 'hi' } }));
+    expect(result.args).toEqual(['--model', 'haiku', 'hi']);
+    expect(result.dbFields.model).toBe('haiku');
+  });
+
+  it('omits --model when model is unset or blank', () => {
+    expect(buildClaudeCreatePlan(makeCtx({ input: { model: '  ' } })).args).toEqual([]);
+    expect(buildClaudeCreatePlan(makeCtx({ input: {} })).dbFields.model).toBeNull();
+  });
+
+  it('passes the explicit ask-every-time mode as --permission-mode default', () => {
+    const result = buildClaudeCreatePlan(makeCtx({ input: { permissionMode: 'default' } }));
+    expect(result.args).toEqual(['--permission-mode', 'default']);
+    expect(result.dbFields.permissionMode).toBe('default');
   });
 
   it('accepts xhigh effort', () => {
