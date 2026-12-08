@@ -1,4 +1,5 @@
 import type { SessionInfo } from '@shared/types';
+import { STATUS_COLORS } from '../../utils/status-colors';
 
 export type KanbanColumnId = 'needs-attention' | 'working' | 'ready' | 'completed';
 
@@ -14,25 +15,25 @@ export const KANBAN_COLUMNS: KanbanColumnDef[] = [
     id: 'needs-attention',
     label: 'Needs Attention',
     emptyMessage: 'No sessions need attention',
-    accentColor: 'border-t-red-400',
+    accentColor: STATUS_COLORS.waiting.borderTop,
   },
   {
     id: 'working',
     label: 'Working',
     emptyMessage: 'No active sessions',
-    accentColor: 'border-t-blue-400',
+    accentColor: STATUS_COLORS.active.borderTop,
   },
   {
     id: 'ready',
     label: 'Ready',
     emptyMessage: 'No idle sessions',
-    accentColor: 'border-t-green-400',
+    accentColor: STATUS_COLORS.idle.borderTop,
   },
   {
     id: 'completed',
     label: 'Completed',
     emptyMessage: 'No ended sessions',
-    accentColor: 'border-t-neutral-500',
+    accentColor: STATUS_COLORS.ended.borderTop,
   },
 ];
 

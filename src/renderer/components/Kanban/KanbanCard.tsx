@@ -1,5 +1,6 @@
 import { useSession } from '../../stores/session-store';
 import { splitLabelIcon } from '../../utils/label-utils';
+import { ATTENTION_BORDER_CLASSES } from '../../utils/status-colors';
 import AccountPill from '../shared/AccountPill';
 import AgentIcon from '../shared/AgentIcon';
 import StatusBadge from '../Sidebar/StatusBadge';
@@ -17,13 +18,6 @@ interface KanbanCardProps {
   onChangeProject?(sessionId: string, trigger: HTMLButtonElement): void;
 }
 
-const attentionBorderColors: Record<string, string> = {
-  high: 'border-l-2 border-l-red-400',
-  medium: 'border-l-2 border-l-amber-400',
-  low: 'border-l-2 border-l-blue-400',
-  none: '',
-};
-
 function KanbanCard({
   sessionId,
   shortTime,
@@ -37,7 +31,7 @@ function KanbanCard({
   const session = useSession(sessionId);
   if (!session) return null;
   const [labelIcon, labelText] = splitLabelIcon(session.label);
-  const attentionBorder = attentionBorderColors[session.attentionLevel] ?? '';
+  const attentionBorder = ATTENTION_BORDER_CLASSES[session.attentionLevel] ?? '';
 
   return (
     <div
@@ -91,7 +85,8 @@ function KanbanCard({
 
       {/* Hover actions — collapsed until hover to save vertical space */}
       <div className="grid grid-rows-[0fr] group-hover:grid-rows-[1fr] focus-within:grid-rows-[1fr] transition-[grid-template-rows] duration-150">
-        <div className="overflow-hidden flex items-center gap-1 px-3 pb-2">
+        <div className="overflow-hidden min-h-0">
+        <div className="flex items-center gap-1 px-3 pb-2">
           {session.status !== 'ended' ? (
             <Tooltip content="Kill session" side="top">
               <button
@@ -145,6 +140,7 @@ function KanbanCard({
               Project…
             </button>
           )}
+        </div>
         </div>
       </div>
     </div>

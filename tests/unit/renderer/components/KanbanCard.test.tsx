@@ -221,3 +221,34 @@ it.each(['dropdown', 'tabs'] as const)('moves a session and restores focus with 
   await waitFor(() => expect(document.activeElement).toBe(projectControl));
   expect(setProject).toHaveBeenCalledWith(session.sessionId, '/work/geo');
 });
+
+it('collapses the hover action row to zero height with padding inside the clipped wrapper', () => {
+  renderCard(null);
+  const kill = screen.getByText('Kill');
+  const inner = kill.closest('div')!;
+  const clip = inner.parentElement!;
+  const grid = clip.parentElement!;
+  expect(grid.className).toContain('grid-rows-[0fr]');
+  expect(grid.className).toContain('group-hover:grid-rows-[1fr]');
+  expect(grid.className).toContain('focus-within:grid-rows-[1fr]');
+  expect(grid.className).not.toMatch(/\bp[bty]?-\d/);
+  expect(clip.className).toContain('overflow-hidden');
+  expect(clip.className).toContain('min-h-0');
+  expect(clip.className).not.toMatch(/\bp[bty]?-\d/);
+  expect(inner.className).toContain('pb-2');
+});
+
+it.each([
+  ['action', 'border-l-red-400'],
+  ['info', 'border-l-amber-400'],
+] as const)('renders the %s attention border', (attentionLevel, cls) => {
+  const session = makeSession({ attentionLevel });
+  useSessionStore.getState().setSessions([session]);
+  const { container } = render(
+    <TooltipProvider>
+      <KanbanCard sessionId={session.sessionId} shortTime="" isSelected={false}
+        onSelect={vi.fn()} onExpand={vi.fn()} onKill={vi.fn()} onDelete={vi.fn()} />
+    </TooltipProvider>,
+  );
+  expect(container.querySelector('[data-kanban-session]')!.className).toContain(cls);
+});

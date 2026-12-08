@@ -13,6 +13,7 @@ import AccountPill from '../shared/AccountPill';
 import ContextUsagePill from './ContextUsagePill';
 import { canSessionQueueTasks } from '@shared/session-capabilities';
 import type { SessionStatus } from '@shared/types';
+import { STATUS_COLORS } from '../../utils/status-colors';
 import { useSlashCommandWarningStore } from '../../stores/slash-command-warning-store';
 
 interface TerminalToolbarProps {
@@ -30,15 +31,6 @@ const statusLabels: Record<SessionStatus, string> = {
   waiting: 'Waiting',
   detached: 'Detached',
   ended: 'Ended',
-};
-
-const statusColors: Record<SessionStatus, string> = {
-  starting: 'text-amber-400',
-  active: 'text-green-400',
-  idle: 'text-blue-400',
-  waiting: 'text-red-400',
-  detached: 'text-neutral-400',
-  ended: 'text-neutral-500',
 };
 
 function TerminalToolbar({
@@ -118,13 +110,13 @@ function TerminalToolbar({
       className={`flex items-center h-8 px-3 bg-bg-secondary border-b border-border-default shrink-0 [-webkit-app-region:no-drag] ${actionAttentionGlow}`}
     >
       {/* Status + label */}
-      <span className={`text-xs mr-1.5 ${statusColors[status]}`}>
+      <span className={`text-xs mr-1.5 shrink-0 ${STATUS_COLORS[status].text}`}>
         {statusLabels[status]}
       </span>
       <ModelPill model={session?.model ?? null} sessionType={session?.sessionType ?? 'terminal'} />
       {session?.accountId && <AccountPill accountId={session.accountId} sessionType={session.sessionType} />}
       {lastTool && status !== 'ended' && (
-        <span className="text-xs text-text-muted mr-1.5">
+        <span className="text-xs text-text-muted mr-1.5 truncate max-w-[10rem] min-w-0" title={lastTool}>
           {lastTool}
         </span>
       )}
@@ -146,7 +138,7 @@ function TerminalToolbar({
         />
       ) : (
         <span
-          className="text-xs text-text-primary truncate flex-1"
+          className="text-xs text-text-primary truncate flex-1 min-w-[4rem]"
           title={label}
           onDoubleClick={(e) => {
             e.stopPropagation();
@@ -178,7 +170,7 @@ function TerminalToolbar({
       <ContextUsagePill agentSessionId={contextUsageAgentSessionId} />
 
       {/* Actions */}
-      <div className="flex items-center gap-1 ml-2">
+      <div className="flex items-center gap-1 ml-2 shrink-0">
         {canQueueTasks && (
           <Tooltip content="Add task (⌘⇧T)" side="bottom">
             <button

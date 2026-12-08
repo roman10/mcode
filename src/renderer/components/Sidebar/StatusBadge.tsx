@@ -1,4 +1,5 @@
 import type { SessionStatus, SessionAttentionLevel } from '@shared/types';
+import { STATUS_COLORS } from '../../utils/status-colors';
 import Tooltip from '../shared/Tooltip';
 
 interface StatusBadgeProps {
@@ -7,15 +8,6 @@ interface StatusBadgeProps {
   attentionReason?: string | null;
   size?: 'sm' | 'md';
 }
-
-const statusColors: Record<SessionStatus, string> = {
-  starting: 'bg-amber-400',
-  active: 'bg-green-400',
-  idle: 'bg-blue-400',
-  waiting: 'bg-red-400',
-  detached: 'bg-neutral-400',
-  ended: 'bg-neutral-500',
-};
 
 const attentionRingColors: Record<string, string> = {
   action: 'ring-red-400/80 animate-pulse',
@@ -48,7 +40,7 @@ function StatusBadge({
   return (
     <Tooltip content={buildTooltipContent(status, attentionLevel, attentionReason)} side="right">
       <span
-        className={`shrink-0 rounded-full ${dotSize} ${statusColors[status]} ${ringClass}`}
+        className={`shrink-0 rounded-full ${dotSize} ${STATUS_COLORS[status].dot} ${ringClass}`}
       />
     </Tooltip>
   );
