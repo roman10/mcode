@@ -1,4 +1,5 @@
 import { USER_CHOICE_TOOLS } from '../session/session-state-machine';
+import { formatToolActivity, summarizeToolActivity } from '../../shared/tool-activity';
 import type { PermissionRegistry, PermissionResponder } from './permission-registry';
 import type {
   HookEvent,
@@ -61,6 +62,8 @@ export interface PermissionServiceDeps {
   onSessionUpdated(listener: (session: SessionInfo, previousStatus: SessionStatus | null) => void): () => void;
   /** Push the full pending list to the renderer. */
   publish(list: PendingPermission[]): void;
+  /** Shown as `~` in request summaries. */
+  homeDir?: string;
 }
 
 export class PermissionService {
@@ -96,12 +99,18 @@ export class PermissionService {
     const session = this.deps.getSession(sessionId);
     if (!canHoldPermissionRequest(event, session)) return false;
     const payload = event.payload;
+    const toolName = event.toolName as string;
+    const toolInput = payload.tool_input as Record<string, unknown>;
+    const cwd = typeof payload.cwd === 'string' ? payload.cwd : (session?.cwd ?? null);
     this.registry.hold({
       sessionId,
-      toolName: event.toolName as string,
-      toolInput: payload.tool_input as Record<string, unknown>,
+      toolName,
+      summary: formatToolActivity(summarizeToolActivity({
+        toolName, toolInput, state: 'running', cwd, homeDir: this.deps.homeDir ?? null,
+      })),
+      toolInput,
       promptId: typeof payload.prompt_id === 'string' ? payload.prompt_id : null,
-      cwd: typeof payload.cwd === 'string' ? payload.cwd : null,
+      cwd,
       responder,
     });
     return true;

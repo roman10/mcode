@@ -62,6 +62,7 @@ function holdBash(registry: PermissionRegistry, responder = fakeResponder(), ses
   const pending = registry.hold({
     sessionId,
     toolName: 'Bash',
+    summary: 'Run npm test',
     toolInput: BASH_INPUT,
     promptId: 'p1',
     cwd: '/repo',
@@ -119,7 +120,7 @@ describe('PermissionRegistry hold', () => {
   it('marks inputs over the cap as too large and keeps no copy of them', () => {
     const registry = makeRegistry({ maxInputBytes: 32 });
     const pending = registry.hold({
-      sessionId: 's1', toolName: 'Write', toolInput: { file_path: '/a', content: 'x'.repeat(100) },
+      sessionId: 's1', toolName: 'Write', summary: 'Edit /a', toolInput: { file_path: '/a', content: 'x'.repeat(100) },
       promptId: null, cwd: null, responder: fakeResponder(),
     });
     expect(pending.tooLarge).toBe(true);
@@ -130,7 +131,7 @@ describe('PermissionRegistry hold', () => {
   it('holds several requests per session, oldest first', () => {
     const registry = makeRegistry();
     holdBash(registry);
-    registry.hold({ sessionId: 's1', toolName: 'WebFetch', toolInput: { url: 'https://x' }, promptId: null, cwd: null, responder: fakeResponder() });
+    registry.hold({ sessionId: 's1', toolName: 'WebFetch', summary: 'Fetch x', toolInput: { url: 'https://x' }, promptId: null, cwd: null, responder: fakeResponder() });
     expect(registry.listForSession('s1').map((p) => p.toolName)).toEqual(['Bash', 'WebFetch']);
     expect(registry.listForSession('other')).toEqual([]);
   });

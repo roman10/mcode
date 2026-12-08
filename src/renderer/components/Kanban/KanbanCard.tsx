@@ -8,6 +8,7 @@ import { ATTENTION_CARD_CLASSES } from '../../utils/status-colors';
 import AccountPill from '../shared/AccountPill';
 import ActivityLine from '../shared/ActivityLine';
 import AgentIcon from '../shared/AgentIcon';
+import KanbanPermissionRequest from './KanbanPermissionRequest';
 import StatusBadge from '../Sidebar/StatusBadge';
 import Tooltip from '../shared/Tooltip';
 
@@ -92,6 +93,9 @@ function KanbanCard({
           {session.attentionReason}
         </div>
       )}
+
+      {/* The permission request itself, with Allow / Deny (Claude prompts mcode holds open) */}
+      {!isEnded && <KanbanPermissionRequest sessionId={sessionId} onOpen={() => onExpand(session.sessionId)} />}
 
       {/* Meta row: project name (full cwd on hover), account, auto, activity line */}
       <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-text-muted">

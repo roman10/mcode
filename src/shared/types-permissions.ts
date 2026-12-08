@@ -21,6 +21,8 @@ export interface PendingPermission {
   requestId: string;
   sessionId: string;
   toolName: string;
+  /** One-line, length-capped, secret-redacted summary ("Run npm test"), from the shared activity summariser. */
+  summary: string;
   /** The complete tool input; null when it exceeds the review cap (`tooLarge`). */
   toolInput: Record<string, unknown> | null;
   /** Input bigger than PERMISSION_INPUT_MAX_BYTES: not shown, not allow-able from a card. */

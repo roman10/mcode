@@ -45,6 +45,8 @@ export interface PermissionResponder {
 export interface PermissionHoldInput {
   sessionId: string;
   toolName: string;
+  /** Bounded, redacted one-liner (safe to show anywhere). */
+  summary: string;
   /** The complete tool input from the hook payload (not the 4 KB event stub). */
   toolInput: Record<string, unknown>;
   promptId: string | null;
@@ -154,6 +156,7 @@ export class PermissionRegistry {
       requestId: this.newRequestId(),
       sessionId: input.sessionId,
       toolName: input.toolName,
+      summary: input.summary,
       toolInput: tooLarge ? null : input.toolInput,
       tooLarge,
       inputBytes,

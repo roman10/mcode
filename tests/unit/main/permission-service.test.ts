@@ -96,6 +96,8 @@ describe('PermissionService', () => {
     expect(service.tryHold('s1', permissionEvent('Bash', big), r)).toBe(true);
     const [pending] = service.list();
     expect(pending).toMatchObject({ sessionId: 's1', toolName: 'Bash', cwd: '/repo', tooLarge: true });
+    expect(pending.summary).toMatch(/^Run x+…$/);
+    expect(pending.summary.length).toBeLessThanOrEqual(170);
     expect(published.at(-1)).toHaveLength(1);
   });
 

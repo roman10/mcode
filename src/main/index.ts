@@ -1,5 +1,6 @@
 import { app, BrowserWindow, powerMonitor, session, dialog, shell } from 'electron';
 import { join } from 'node:path';
+import { homedir } from 'node:os';
 import { is } from '@electron-toolkit/utils';
 import { BrokerClient } from './pty/broker-client';
 import { ensureBroker, BROKER_SOCKET_PATH } from './pty/broker-launcher';
@@ -363,6 +364,7 @@ app.whenReady().then(async () => {
     }),
     {
       getSession: (sessionId) => sessionManager.get(sessionId),
+      homeDir: homedir(),
       onHookEvent: (listener) => sessionManager.onHookEvent(listener),
       onSessionUpdated: (listener) => sessionManager.onSessionUpdated(listener),
       publish: (requests) => {
