@@ -17,7 +17,6 @@ import ContextUsagePill from './ContextUsagePill';
 import TileOverflowMenu from './TileOverflowMenu';
 import { getTileAttention, tileHeaderSurface } from './tile-attention';
 import { canSessionQueueTasks } from '@shared/session-capabilities';
-import type { SessionStatus } from '@shared/types';
 import { ACTION_ATTENTION_GLOW } from '../../utils/status-colors';
 import { useSlashCommandWarningStore } from '../../stores/slash-command-warning-store';
 
@@ -30,15 +29,6 @@ interface TerminalToolbarProps {
   onToggleMaximize(): void;
   onRefit(): void;
 }
-
-const statusLabels: Record<SessionStatus, string> = {
-  starting: 'Starting',
-  active: 'Active',
-  idle: 'Idle',
-  waiting: 'Waiting',
-  detached: 'Detached',
-  ended: 'Ended',
-};
 
 const ICON_BUTTON =
   'inline-flex items-center justify-center w-6 h-6 rounded text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors';
@@ -176,7 +166,6 @@ function TerminalToolbar({
           size="sm"
         />
       </span>
-      <span className="sr-only">{statusLabels[status]}</span>
       {labelIcon && <AgentIcon icon={labelIcon} className="shrink-0 text-xs text-text-secondary" />}
       {isEditing ? (
         <input

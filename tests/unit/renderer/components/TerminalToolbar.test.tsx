@@ -120,12 +120,16 @@ describe('header hierarchy', () => {
     expect(screen.getByTestId('tile-header').className).toContain('@container');
   });
 
-  it('keeps a text equivalent of the status next to the badge', () => {
+  it('exposes the status once, as the badge accessible name', () => {
     renderToolbar({ status: 'idle' });
     const header = screen.getByTestId('tile-header');
     expect(header.dataset.status).toBe('idle');
-    const text = within(header).getByText('Idle');
-    expect(text.className).toContain('sr-only');
+    // StatusBadge names its glyph; a second hidden status word would be read twice.
+    const glyphs = header.querySelectorAll('[data-status-glyph]');
+    expect(glyphs).toHaveLength(1);
+    expect(glyphs[0].getAttribute('role')).toBe('img');
+    expect(glyphs[0].getAttribute('aria-label')).toBeTruthy();
+    expect(header.querySelector('.sr-only')).toBeNull();
   });
 
   it('keeps the task badge and slash warning', async () => {
