@@ -287,22 +287,36 @@ it('shows the project name instead of the absolute cwd, with the full path on ho
   expect(screen.queryByText('/Users/me/code/storefront/packages/web')).toBeNull();
 });
 
-it('truncates a long last tool so it cannot squeeze out the project name', () => {
-  const tool = 'mcp__mcode-devtools__session_wait_for_attention_with_a_very_long_name';
-  renderSession({ cwd: '/work/storefront', lastTool: tool });
+it('shows the activity line in the meta row, truncating so it cannot squeeze out the project name', () => {
+  const target = 'pnpm --filter @storefront/partner-api test -- --run sync.test.ts';
+  renderSession({
+    cwd: '/work/storefront',
+    lastTool: 'Bash',
+    lastActivity: { verb: 'Run', target, state: 'running' },
+  });
   const location = screen.getByText('storefront');
-  const toolChip = screen.getByText(tool);
+  const activity = screen.getByTestId('session-activity');
+  expect(location.parentElement!.contains(activity)).toBe(true);
   expect(location.className).toContain('shrink-0');
   expect(location.className).toMatch(/max-w-/);
   expect(location.className).toContain('truncate');
-  expect(toolChip.className).toContain('truncate');
-  expect(toolChip.className).toContain('min-w-0');
-  expect(toolChip.className).not.toContain('shrink-0');
+  expect(activity.className).toContain('min-w-0');
+  expect(activity.getAttribute('title')).toBe(`Run ${target}`);
+  const chip = screen.getByText(target);
+  expect(chip.className).toContain('truncate');
+  expect(chip.className).not.toContain('shrink-0');
+  // The bare tool name is no longer shown once there is an activity.
+  expect(screen.queryByText('Bash')).toBeNull();
 });
 
-it('hides the last tool for ended sessions', () => {
-  renderSession({ status: 'ended', lastTool: 'Bash' });
-  expect(screen.queryByText('Bash')).toBeNull();
+it('falls back to the bare last tool when no activity was recorded', () => {
+  renderSession({ lastTool: 'Bash' });
+  expect(screen.getByTestId('session-activity').textContent).toBe('Bash');
+});
+
+it('hides the activity line for ended sessions', () => {
+  renderSession({ status: 'ended', lastTool: 'Bash', lastActivity: { verb: 'Run', target: 'ls', state: 'done' } });
+  expect(screen.queryByTestId('session-activity')).toBeNull();
 });
 
 it('keeps the auto chip in the meta row', () => {

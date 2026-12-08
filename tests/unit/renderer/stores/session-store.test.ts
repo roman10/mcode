@@ -53,6 +53,18 @@ describe('session-store', () => {
     expect(useSessionStore.getState().sessions).toBe(before);
   });
 
+  it('upsertSession compares lastActivity by value: equal copies keep identity, changes land', () => {
+    const s1 = makeSession({ sessionId: 's1', lastActivity: { verb: 'Run', target: 'ls', state: 'running' } });
+    useSessionStore.getState().addSession(s1);
+
+    const before = useSessionStore.getState().sessions;
+    useSessionStore.getState().upsertSession({ ...s1, lastActivity: { verb: 'Run', target: 'ls', state: 'running' } });
+    expect(useSessionStore.getState().sessions).toBe(before);
+
+    useSessionStore.getState().upsertSession({ ...s1, lastActivity: { verb: 'Run', target: 'ls', state: 'done' } });
+    expect(useSessionStore.getState().sessions['s1'].lastActivity!.state).toBe('done');
+  });
+
   it('removeSession removes session and its exit code', () => {
     const s1 = makeSession({ sessionId: 's1', label: 'Session s1' });
     useSessionStore.getState().addSession(s1);

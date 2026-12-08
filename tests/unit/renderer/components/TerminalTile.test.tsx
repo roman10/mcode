@@ -100,13 +100,22 @@ describe('readTileHeaderState (devtools)', () => {
       status: 'waiting',
       label: 'Partner API gap analysis',
       project: 'storefront',
-      lastTool: null,
+      activity: null,
+      activityState: null,
       bannerText: 'Needs you — Waiting for your response',
       planResponseAction: true,
       autoCloseChip: true,
       directActions: ['Maximize tile', 'More actions', 'Close tile'],
       overflowMenuOpen: false,
       overflowMenuItems: [],
+    });
+  });
+
+  it('reports the activity line text and state', () => {
+    renderTile({ lastTool: 'Bash', lastActivity: { verb: 'Run', target: 'pnpm test', state: 'failed' } });
+    expect(readTileHeaderState('test-session-1')).toMatchObject({
+      activity: 'Run pnpm test · failed',
+      activityState: 'failed',
     });
   });
 

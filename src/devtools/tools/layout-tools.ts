@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { McpServerContext } from '../types';
 import { queryRenderer } from '../ipc';
-import type { SessionAttentionLevel, SessionInfo, SessionStatus } from '../../shared/types';
+import type { SessionAttentionLevel, SessionInfo, SessionStatus, ToolActivity } from '../../shared/types';
 
 const attentionOrder: Record<SessionAttentionLevel, number> = {
   action: 0,
@@ -269,7 +269,8 @@ export function registerLayoutTools(
     description:
       'Read what a session tile shows, from the rendered DOM: whether it is focused (accent ring), whether it ' +
       'needs the user (attention-tinted header/border + "Needs you — <reason>" banner) and the banner text, ' +
-      'label, project, last tool, auto-close chip, direct header buttons, and the overflow ("More actions") ' +
+      'label, project, activity line (text as in its title, e.g. "Run pnpm test · done", and its state), ' +
+      'auto-close chip, direct header buttons, and the overflow ("More actions") ' +
       'menu state/items. Returns {rendered:false} when the session has no mounted tile.',
     inputSchema: {
       sessionId: z.string().describe('The session ID whose tile to inspect'),
@@ -947,14 +948,20 @@ export function registerLayoutTools(
   });
 
   server.registerTool('kanban_get_columns', {
-    description: 'Get the kanban board state: expandedSessionId, completedCollapsed (Completed column shown as a rail) and columns (needs-attention, working, ready, completed) with their sessions. Completed sessions are listed even while the rail is collapsed.',
+    description: 'Get the kanban board state: expandedSessionId, completedCollapsed (Completed column shown as a rail) and columns (needs-attention, working, ready, completed) with their sessions. Each session carries the activity line its card shows ({ verb, target, state } or null). Completed sessions are listed even while the rail is collapsed.',
     annotations: { readOnlyHint: true },
   }, async () => {
     try {
       const result = await queryRenderer<{
         expandedSessionId: string | null;
         completedCollapsed: boolean;
-        columns: Record<string, Array<{ sessionId: string; label: string; status: string; attentionLevel: string }>>;
+        columns: Record<string, Array<{
+          sessionId: string;
+          label: string;
+          status: string;
+          attentionLevel: string;
+          activity: ToolActivity | null;
+        }>>;
       }>(
         ctx.mainWindow,
         'kanban-get-columns',

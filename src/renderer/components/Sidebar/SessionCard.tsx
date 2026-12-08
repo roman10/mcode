@@ -9,6 +9,7 @@ import { formatAbsoluteTime } from '../../hooks/useRelativeTime';
 import { ATTENTION_BORDER_CLASSES } from '../../utils/status-colors';
 import { Plus, Trash2, X } from 'lucide-react';
 import Tooltip from '../shared/Tooltip';
+import ActivityLine from '../shared/ActivityLine';
 import AgentIcon from '../shared/AgentIcon';
 import StatusBadge from './StatusBadge';
 import ContextMenu from '../shared/ContextMenu';
@@ -215,13 +216,7 @@ const SessionCard = forwardRef<SessionCardHandle, SessionCardProps>(
                 auto
               </span>
             )}
-            {session.lastTool && session.status !== 'ended' && (
-              <Tooltip content={`Last tool: ${session.lastTool}`} side="right">
-                <span className="min-w-0 truncate bg-bg-primary px-1 rounded font-mono">
-                  {session.lastTool}
-                </span>
-              </Tooltip>
-            )}
+            <ActivityLine session={session} />
           </div>
         </div>
 

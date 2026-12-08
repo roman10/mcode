@@ -33,6 +33,10 @@ function sameTerminalConfig(a: SessionInfo['terminalConfig'], b: SessionInfo['te
   return a?.scrollbackLines === b?.scrollbackLines;
 }
 
+function sameActivity(a: SessionInfo['lastActivity'], b: SessionInfo['lastActivity']): boolean {
+  return a === b || (!!a && !!b && a.verb === b.verb && a.target === b.target && a.state === b.state);
+}
+
 function sameSessionInfo(a: SessionInfo, b: SessionInfo): boolean {
   return (
     a.sessionId === b.sessionId &&
@@ -53,6 +57,7 @@ function sameSessionInfo(a: SessionInfo, b: SessionInfo): boolean {
     a.geminiSessionId === b.geminiSessionId &&
     a.copilotSessionId === b.copilotSessionId &&
     a.lastTool === b.lastTool &&
+    sameActivity(a.lastActivity, b.lastActivity) &&
     a.lastEventAt === b.lastEventAt &&
     a.attentionLevel === b.attentionLevel &&
     a.attentionReason === b.attentionReason &&
