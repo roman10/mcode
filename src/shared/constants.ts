@@ -43,8 +43,12 @@ export const MIN_SIDEBAR_WIDTH = 200;
 export const MAX_SIDEBAR_WIDTH = 500;
 export const LAYOUT_PERSIST_DEBOUNCE_MS = 500;
 
-// Valid Claude Code --permission-mode values (excluding 'default' which means "no flag")
+// Valid Claude Code --permission-mode values. Unset (no flag) means "use the user's
+// configured defaultMode"; 'default' is the explicit ask-every-time mode, which the CLI's
+// UI calls "manual". Newer CLIs accept `manual` as an alias for `default`, but `default`
+// works on every CLI version, so it is the only spelling mcode passes.
 export const CLAUDE_PERMISSION_MODES = [
+  'default',
   'plan',
   'acceptEdits',
   'auto',
@@ -88,6 +92,7 @@ export const DEFAULT_AGENT_PERMISSION_MODE: Partial<Record<string, PermissionMod
 
 /** Human-readable labels for all permission modes. */
 export const PERMISSION_MODE_LABELS: Record<PermissionMode, string> = {
+  default: 'Manual',
   plan: 'Plan',
   acceptEdits: 'Accept Edits',
   auto: 'Auto',

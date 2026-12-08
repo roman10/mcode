@@ -465,7 +465,7 @@ Uses a fake UUID `00000000-0000-0000-0000-000000000000` for all calls.
 
 | # | Test | What it checks |
 |---|------|----------------|
-| 1 | PERMISSION_MODES matches Claude CLI allowed choices | Parses "Allowed choices are ..." from CLI error; verifies our constant has no missing or extra modes |
+| 1 | PERMISSION_MODES matches Claude CLI allowed choices | Parses "Allowed choices are ..." from CLI error; verifies our constant has no missing or extra modes; the CLI's `manual` alias is normalised to mcode's `default` |
 
 ### 20. Hook Config
 
