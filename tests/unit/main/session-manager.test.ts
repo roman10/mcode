@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { SessionManager } from '../../../src/main/session/session-manager';
@@ -180,6 +180,29 @@ describe('SessionManager broadcast coalescing', () => {
     await tick();
 
     expect(sent.filter((m) => m.channel === 'session:updated')).toHaveLength(0);
+  });
+
+  it('persists detection for legacy sessions and lets an override be reset independently', async () => {
+    const folder = await mkdtemp(join(tmpdir(), 'mcode-project-session-'));
+    try {
+      const projectPath = await realpath(folder);
+      insertSession('legacy', { cwd: folder });
+      expect(manager.get('legacy')?.projectPath).toBeUndefined();
+
+      await manager.setProject('legacy', '');
+      await manager.detectSessionProjects(manager.list());
+      await tick();
+      expect(manager.get('legacy')).toMatchObject({ projectPath, projectOverride: '' });
+
+      await rm(folder, { recursive: true });
+      await manager.setProject('legacy', null);
+      await manager.detectSessionProjects(manager.list());
+      await tick();
+      expect(manager.get('legacy')?.projectPath).toBe(projectPath);
+      expect(manager.get('legacy')?.projectOverride).toBeUndefined();
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
   });
 });
 

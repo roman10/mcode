@@ -16,6 +16,10 @@ export interface SessionInfo {
   sessionId: string;
   label: string;
   cwd: string;
+  /** Undefined until detected. An empty string represents Unassigned. */
+  projectPath?: string;
+  /** Undefined uses automatic detection. An empty string represents Unassigned. */
+  projectOverride?: string;
   status: SessionStatus;
   permissionMode?: PermissionMode;
   effort?: EffortLevel;

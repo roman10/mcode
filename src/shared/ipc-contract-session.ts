@@ -23,6 +23,7 @@ export interface SessionInvokeContract {
   'session:set-label':                  { params: [sessionId: string, label: string]; result: void };
   'session:set-auto-label':             { params: [sessionId: string, label: string]; result: void };
   'session:set-auto-close':             { params: [sessionId: string, value: boolean]; result: void };
+  'session:set-project':                { params: [sessionId: string, projectPath: string | null]; result: void };
   'session:set-terminal-config':        { params: [sessionId: string, config: Record<string, unknown>]; result: void };
   'session:clear-attention':            { params: [sessionId: string]; result: void };
   'session:clear-all-attention':        { params: []; result: void };

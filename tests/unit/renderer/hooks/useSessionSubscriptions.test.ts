@@ -21,7 +21,7 @@ const layoutState: { kanbanExpandedSessionId: string | null } = { kanbanExpanded
 
 // Track sessions in a mutable object so the onUpdated callback
 // can read prevStatus via useSessionStore.getState().sessions
-const sessionsState: Record<string, { status: string }> = {};
+const sessionsState: Record<string, { status: string; attentionLevel?: string }> = {};
 
 // --- Mock stores ---
 
@@ -118,8 +118,10 @@ vi.stubGlobal('window', {
   },
 });
 
-vi.stubGlobal('document', { hasFocus: vi.fn(() => true) });
-vi.stubGlobal('Notification', { permission: 'default' });
+const mockHasFocus = vi.fn(() => true);
+const mockNotification = Object.assign(vi.fn(function () {}), { permission: 'default' });
+vi.stubGlobal('document', { hasFocus: mockHasFocus });
+vi.stubGlobal('Notification', mockNotification);
 
 // Mock React — run useEffect callbacks synchronously to capture IPC subscriptions
 vi.mock('react', () => ({
@@ -141,6 +143,8 @@ describe('useSessionSubscriptions', () => {
     // Clear sessions state
     for (const key of Object.keys(sessionsState)) delete sessionsState[key];
     layoutState.kanbanExpandedSessionId = null;
+    mockHasFocus.mockReturnValue(true);
+    mockNotification.permission = 'default';
 
     // Re-run the hook to register fresh callbacks
     useSessionSubscriptions();
@@ -162,6 +166,19 @@ describe('useSessionSubscriptions', () => {
     expect(mockRemoveTile).toHaveBeenCalledWith('s1');
     expect(mockRemoveTerminal).toHaveBeenCalledWith('s1');
     expect(mockPersist).toHaveBeenCalled();
+  });
+
+  it('keeps a project update from replaying an existing attention notification', () => {
+    mockHasFocus.mockReturnValue(false);
+    mockNotification.permission = 'granted';
+    sessionsState['s1'] = { status: 'waiting', attentionLevel: 'action' };
+
+    onUpdatedCb!({ sessionId: 's1', status: 'waiting', attentionLevel: 'action', projectPath: '/work/mcode' });
+    expect(mockNotification).not.toHaveBeenCalled();
+
+    onUpdatedCb!({ sessionId: 's1', status: 'idle', attentionLevel: 'none' });
+    onUpdatedCb!({ sessionId: 's1', status: 'waiting', attentionLevel: 'action' });
+    expect(mockNotification).toHaveBeenCalledOnce();
   });
 
   it('collapses the kanban expansion when the expanded session transitions to ended', () => {

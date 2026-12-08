@@ -8,7 +8,9 @@ export function registerSessionIpc(sessionManager: SessionManager): void {
   });
 
   typedHandle('session:list', () => {
-    return sessionManager.list();
+    const sessions = sessionManager.list();
+    void sessionManager.detectSessionProjects(sessions);
+    return sessions;
   });
 
   typedHandle('session:get', (sessionId) => {
@@ -45,6 +47,10 @@ export function registerSessionIpc(sessionManager: SessionManager): void {
 
   typedHandle('session:set-auto-close', (sessionId, value) => {
     sessionManager.setAutoClose(sessionId, value);
+  });
+
+  typedHandle('session:set-project', (sessionId, projectPath) => {
+    return sessionManager.setProject(sessionId, projectPath);
   });
 
   typedHandle('session:set-terminal-config', (sessionId, config) => {

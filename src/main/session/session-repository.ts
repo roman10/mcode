@@ -17,6 +17,8 @@ export interface SessionRecord {
   label: string;
   label_source: string;
   cwd: string;
+  project_path: string | null;
+  project_override: string | null;
   permission_mode: string | null;
   status: string;
   started_at: string;
@@ -53,6 +55,8 @@ export function toSessionInfo(row: SessionRecord): SessionInfo {
     sessionId: row.session_id,
     label: row.label,
     cwd: row.cwd,
+    projectPath: row.project_path ?? undefined,
+    projectOverride: row.project_override ?? undefined,
     status: row.status as SessionStatus,
     permissionMode: (row.permission_mode as PermissionMode) ?? undefined,
     effort: (row.effort as EffortLevel) ?? undefined,
@@ -84,6 +88,8 @@ export function toSessionInfo(row: SessionRecord): SessionInfo {
 // ---------------------------------------------------------------------------
 
 export interface SessionUpdate {
+  projectPath?: string;
+  projectOverride?: string | null;
   status?: string;
   endedAt?: string | null;
   label?: string;
@@ -110,6 +116,8 @@ export interface SessionUpdate {
 }
 
 const FIELD_TO_COLUMN: Record<string, string> = {
+  projectPath: 'project_path',
+  projectOverride: 'project_override',
   status: 'status',
   endedAt: 'ended_at',
   label: 'label',

@@ -27,11 +27,12 @@ export function useSessionSubscriptions(): void {
   // Also fires system notifications for newly raised high attention.
   useEffect(() => {
     const unsub = window.mcode.sessions.onUpdated((session) => {
-      const previousAttention = prevAttentionBySession.current[session.sessionId];
+      const previousSession = useSessionStore.getState().sessions[session.sessionId];
+      const previousAttention = prevAttentionBySession.current[session.sessionId] ?? previousSession?.attentionLevel;
       prevAttentionBySession.current[session.sessionId] = session.attentionLevel;
 
       // Check if session just transitioned to ended (before upsert updates the store)
-      const prevStatus = useSessionStore.getState().sessions[session.sessionId]?.status;
+      const prevStatus = previousSession?.status;
       const justEnded = session.status === 'ended' && prevStatus !== 'ended';
 
       upsertSession(session);

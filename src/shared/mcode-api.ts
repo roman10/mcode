@@ -75,6 +75,7 @@ export interface MCodeAPI {
     setLabel(sessionId: string, label: string): Promise<void>;
     setAutoLabel(sessionId: string, label: string): Promise<void>;
     setAutoClose(sessionId: string, value: boolean): Promise<void>;
+    setProject(sessionId: string, projectPath: string | null): Promise<void>;
     setTerminalConfig(sessionId: string, config: Partial<TerminalConfig>): Promise<void>;
     clearAttention(sessionId: string): Promise<void>;
     clearAllAttention(): Promise<void>;

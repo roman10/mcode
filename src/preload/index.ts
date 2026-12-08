@@ -156,6 +156,9 @@ contextBridge.exposeInMainWorld('mcode', {
     setAutoClose: (sessionId: string, value: boolean): Promise<void> =>
       typedInvoke('session:set-auto-close', sessionId, value),
 
+    setProject: (sessionId: string, projectPath: string | null): Promise<void> =>
+      typedInvoke('session:set-project', sessionId, projectPath),
+
     setTerminalConfig: (sessionId: string, config: Record<string, unknown>): Promise<void> =>
       typedInvoke('session:set-terminal-config', sessionId, config),
 

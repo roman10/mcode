@@ -14,6 +14,7 @@ interface KanbanCardProps {
   onExpand(sessionId: string): void;
   onKill(sessionId: string): void;
   onDelete(sessionId: string): void;
+  onChangeProject?(sessionId: string): void;
 }
 
 const attentionBorderColors: Record<string, string> = {
@@ -31,6 +32,7 @@ function KanbanCard({
   onExpand,
   onKill,
   onDelete,
+  onChangeProject,
 }: KanbanCardProps): React.JSX.Element | null {
   const session = useSession(sessionId);
   if (!session) return null;
@@ -129,6 +131,20 @@ function KanbanCard({
               Open
             </button>
           </Tooltip>
+          {onChangeProject && (
+            <button
+              type="button"
+              className="text-xs text-text-secondary hover:text-text-primary px-1"
+              aria-label={`Change project for ${session.label}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onChangeProject(session.sessionId);
+              }}
+              onDoubleClick={(event) => event.stopPropagation()}
+            >
+              Project…
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -61,6 +61,7 @@ interface LayoutState {
   activeSidebarTab: SidebarTab;
   showActivityTab: boolean;
   viewMode: ViewMode;
+  kanbanProject: string | null; // null shows All Sessions
   kanbanExpandedSessionId: string | null; // transient, not persisted
   kanbanOpenFiles: string[]; // transient, not persisted
   kanbanActiveFile: string | null; // transient, not persisted
@@ -92,6 +93,7 @@ interface LayoutState {
   setActiveSidebarTab(tab: SidebarTab): void;
   setShowActivityTab(show: boolean): void;
   setViewMode(mode: ViewMode): void;
+  setKanbanProject(projectPath: string | null): void;
   expandKanbanSession(sessionId: string): void;
   clearKanbanExpand(): void;
   openKanbanFile(absolutePath: string): void;
@@ -283,6 +285,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   activeSidebarTab: 'sessions' as SidebarTab,
   showActivityTab: false,
   viewMode: 'tiles' as ViewMode,
+  kanbanProject: null,
   kanbanExpandedSessionId: null,
   kanbanOpenFiles: [],
   kanbanActiveFile: null,
@@ -452,6 +455,8 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   },
 
   expandKanbanSession: (sessionId) => set({ kanbanExpandedSessionId: sessionId }),
+
+  setKanbanProject: (kanbanProject) => set({ kanbanProject }),
 
   clearKanbanExpand: () => set({ kanbanExpandedSessionId: null }),
 

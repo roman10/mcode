@@ -10,7 +10,8 @@ interface KanbanColumnProps {
   onExpandSession(sessionId: string): void;
   onKillSession(sessionId: string): void;
   onDeleteSession(sessionId: string): void;
-  onClearAll?(): void;
+  onChangeProject(sessionId: string): void;
+  clearCompleted?: { label: string; onClick(): void };
 }
 
 function KanbanColumn({
@@ -22,7 +23,8 @@ function KanbanColumn({
   onExpandSession,
   onKillSession,
   onDeleteSession,
-  onClearAll,
+  onChangeProject,
+  clearCompleted,
 }: KanbanColumnProps): React.JSX.Element {
   return (
     <div className="flex flex-col min-w-[200px] flex-1">
@@ -30,18 +32,21 @@ function KanbanColumn({
       <div
         data-kanban-header={column.id}
         className={`flex items-center gap-2 px-3 py-2 border-t-2 ${column.accentColor} bg-bg-secondary rounded-t-md`}
+        tabIndex={column.id === 'needs-attention' ? -1 : undefined}
       >
         <span className="text-sm font-medium text-text-primary">{column.label}</span>
         <span className="text-xs text-text-muted bg-bg-primary px-1.5 py-0.5 rounded-full">
           {sessionIds.length}
         </span>
         <div className="flex-1" />
-        {onClearAll && sessionIds.length > 0 && (
+        {clearCompleted && sessionIds.length > 0 && (
           <button
-            className="text-xs text-text-muted hover:text-text-secondary transition-colors"
-            onClick={onClearAll}
+            type="button"
+            className="min-w-0 truncate text-xs text-text-muted hover:text-text-secondary transition-colors"
+            title={clearCompleted.label}
+            onClick={clearCompleted.onClick}
           >
-            Clear all
+            {clearCompleted.label}
           </button>
         )}
       </div>
@@ -63,6 +68,7 @@ function KanbanColumn({
               onExpand={onExpandSession}
               onKill={onKillSession}
               onDelete={onDeleteSession}
+              onChangeProject={onChangeProject}
             />
           ))
         )}

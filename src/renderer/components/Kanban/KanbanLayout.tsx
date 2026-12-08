@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { SessionInfo } from '@shared/types';
 import { useShallow } from 'zustand/react/shallow';
 import { useSessionStore } from '../../stores/session-store';
 import { useLayoutStore } from '../../stores/layout-store';
@@ -6,23 +7,45 @@ import { ErrorBoundary, ErrorFallback } from '../shared/ErrorBoundary';
 import KanbanBoard from './KanbanBoard';
 import KanbanColumn from './KanbanColumn';
 import KanbanExpandedContent from './KanbanExpandedContent';
-import { KANBAN_COLUMNS, groupSessionsByColumn } from './kanban-utils';
+import KanbanProjectDialog from './KanbanProjectDialog';
+import { KANBAN_COLUMNS, getKanbanColumn, groupSessionsByColumn } from './kanban-utils';
 import type { KanbanColumnId } from './kanban-utils';
 import { formatShortTimeAt, useRelativeTimeTick } from '../../hooks/useRelativeTime';
+import { getProjectOptions, getSessionProject } from '../../utils/session-project';
 
 const isMac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac');
+const ALL_SESSIONS = 'all';
 
 function KanbanLayout(): React.JSX.Element {
   const boardRef = useRef<HTMLDivElement>(null);
   const sessions = useSessionStore(useShallow((s) => Object.values(s.sessions)));
   const selectedSessionId = useSessionStore((s) => s.selectedSessionId);
+  const project = useLayoutStore((s) => s.kanbanProject);
+  const setProject = useLayoutStore((s) => s.setKanbanProject);
   const kanbanExpandedSessionId = useLayoutStore((s) => s.kanbanExpandedSessionId);
   const kanbanOpenFiles = useLayoutStore((s) => s.kanbanOpenFiles);
   const expandKanbanSession = useLayoutStore((s) => s.expandKanbanSession);
   const clearKanbanExpand = useLayoutStore((s) => s.clearKanbanExpand);
   const relativeTimeTick = useRelativeTimeTick();
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const editingSession = useSessionStore((s) => editingSessionId ? s.sessions[editingSessionId] : undefined);
 
-  const grouped = useMemo(() => groupSessionsByColumn(sessions), [sessions]);
+  const { visibleSessions, projectPaths, attentionCount } = useMemo(() => {
+    const paths = new Set<string>();
+    const visible: SessionInfo[] = [];
+    let attention = 0;
+    for (const session of sessions) {
+      const path = getSessionProject(session);
+      if (path !== undefined) paths.add(path);
+      if (project === null || path === project) visible.push(session);
+      if (getKanbanColumn(session) === 'needs-attention') attention++;
+    }
+    if (project !== null) paths.add(project);
+    return { visibleSessions: visible, projectPaths: [...paths], attentionCount: attention };
+  }, [project, sessions]);
+  const projectOptions = useMemo(() => getProjectOptions(projectPaths), [projectPaths]);
+  const projectLabel = projectOptions.find(({ path }) => path === project)?.label;
+  const grouped = useMemo(() => groupSessionsByColumn(visibleSessions), [visibleSessions]);
   const groupedSessionIds = useMemo(
     () => Object.fromEntries(
       Object.entries(grouped).map(([columnId, columnSessions]) => [
@@ -36,11 +59,11 @@ function KanbanLayout(): React.JSX.Element {
     void relativeTimeTick;
     const nowMs = Date.now();
     const result: Record<string, string> = {};
-    for (const session of sessions) {
+    for (const session of visibleSessions) {
       result[session.sessionId] = formatShortTimeAt(session.startedAt, nowMs);
     }
     return result;
-  }, [sessions, relativeTimeTick]);
+  }, [visibleSessions, relativeTimeTick]);
   const expandedSession = useMemo(
     () => sessions.find((session) => session.sessionId === kanbanExpandedSessionId) ?? null,
     [kanbanExpandedSessionId, sessions],
@@ -87,14 +110,19 @@ function KanbanLayout(): React.JSX.Element {
   }, []);
 
   const handleClearCompleted = useCallback(async () => {
-    const confirmed = window.confirm('Delete all ended sessions? This cannot be undone.');
+    const completedIds = grouped.completed.filter((session) => session.status === 'ended').map((session) => session.sessionId);
+    if (project !== null && completedIds.length === 0) return;
+    const confirmed = window.confirm(project === null
+      ? 'Delete all ended sessions? This cannot be undone.'
+      : `Delete ${completedIds.length} completed ${completedIds.length === 1 ? 'session' : 'sessions'} in "${projectLabel}"? This cannot be undone.`);
     if (!confirmed) return;
     try {
-      await window.mcode.sessions.deleteAllEnded();
+      if (project === null) await window.mcode.sessions.deleteAllEnded();
+      else await window.mcode.sessions.deleteBatch(completedIds);
     } catch (err) {
       console.error('Failed to delete ended sessions:', err);
     }
-  }, []);
+  }, [grouped.completed, project, projectLabel]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     const mod = isMac ? e.metaKey : e.ctrlKey;
@@ -102,11 +130,11 @@ function KanbanLayout(): React.JSX.Element {
 
     const focusedCard = e.target instanceof Element ? e.target.closest('[data-kanban-session]') : null;
     const sessionId = focusedCard?.getAttribute('data-kanban-session') ?? selectedSessionId;
-    if (!sessionId) return;
+    if (!sessionId || !visibleSessions.some((session) => session.sessionId === sessionId)) return;
 
     e.preventDefault();
     handleExpandSession(sessionId);
-  }, [selectedSessionId, kanbanExpandedSessionId, handleExpandSession]);
+  }, [selectedSessionId, kanbanExpandedSessionId, handleExpandSession, visibleSessions]);
 
   // If a session is expanded or files are open, show the expanded content area
   const hasExpandedSession = kanbanExpandedSessionId && expandedSession;
@@ -121,38 +149,78 @@ function KanbanLayout(): React.JSX.Element {
     );
   }
 
-  // Kanban board view
-  const isEmpty = sessions.length === 0;
-
-  if (isEmpty) {
-    return (
-      <div className="flex items-center justify-center h-full text-text-muted text-sm">
-        No sessions open. Click + in the sidebar to create one.
-      </div>
-    );
-  }
-
   return (
-    <KanbanBoard
-      boardRef={boardRef}
-      sessionIdsByColumn={groupedSessionIds}
-      onKeyDown={handleKeyDown}
-    >
-      {KANBAN_COLUMNS.map((column) => (
-        <KanbanColumn
-          key={column.id}
-          column={column}
-          sessionIds={groupedSessionIds[column.id]}
-          shortTimesBySessionId={shortTimesBySessionId}
-          selectedSessionId={selectedSessionId}
-          onSelectSession={handleSelectSession}
-          onExpandSession={handleExpandSession}
-          onKillSession={handleKillSession}
-          onDeleteSession={handleDeleteSession}
-          onClearAll={column.id === 'completed' ? handleClearCompleted : undefined}
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border-subtle bg-bg-secondary px-3 py-2 text-xs">
+        <label className="flex min-w-0 items-center gap-2 text-text-secondary">
+          Project
+          <select
+            className="min-w-0 max-w-64 rounded border border-border-default bg-bg-primary px-2 py-1 text-sm text-text-primary"
+            value={project ?? ALL_SESSIONS}
+            title={project || undefined}
+            onChange={(event) => setProject(event.target.value === ALL_SESSIONS ? null : event.target.value)}
+          >
+            <option value={ALL_SESSIONS}>All Sessions</option>
+            {projectOptions.map(({ path, label }) => (
+              <option key={path} value={path} title={path || undefined}>{label}</option>
+            ))}
+          </select>
+        </label>
+        <span className="text-text-secondary">
+          {project === null ? `${sessions.length} sessions` : `${visibleSessions.length} of ${sessions.length} sessions`}
+        </span>
+        {attentionCount > 0 && (
+          <button
+            type="button"
+            className="ml-auto rounded border border-red-400/25 bg-red-400/10 px-2 py-1 text-red-300 hover:border-red-400/60"
+            onClick={() => {
+              setProject(null);
+              requestAnimationFrame(() => {
+                boardRef.current?.querySelector<HTMLElement>('[data-kanban-header="needs-attention"]')?.focus();
+              });
+            }}
+          >
+            {attentionCount} need attention across all projects
+          </button>
+        )}
+      </div>
+      <div className="min-h-0 flex-1">
+        {visibleSessions.length === 0 ? (
+          <div className="flex h-full items-center justify-center px-3 text-center text-sm text-text-secondary">
+            {project === null ? 'No sessions open. Click + in the sidebar to create one.' : 'No sessions in this project.'}
+          </div>
+        ) : (
+          <KanbanBoard boardRef={boardRef} sessionIdsByColumn={groupedSessionIds} onKeyDown={handleKeyDown}>
+            {KANBAN_COLUMNS.map((column) => (
+              <KanbanColumn
+                key={column.id}
+                column={column}
+                sessionIds={groupedSessionIds[column.id]}
+                shortTimesBySessionId={shortTimesBySessionId}
+                selectedSessionId={selectedSessionId}
+                onSelectSession={handleSelectSession}
+                onExpandSession={handleExpandSession}
+                onKillSession={handleKillSession}
+                onDeleteSession={handleDeleteSession}
+                onChangeProject={setEditingSessionId}
+                clearCompleted={column.id === 'completed' ? {
+                  label: projectLabel ? `Clear in ${projectLabel}` : 'Clear all',
+                  onClick: handleClearCompleted,
+                } : undefined}
+              />
+            ))}
+          </KanbanBoard>
+        )}
+      </div>
+      {editingSession && (
+        <KanbanProjectDialog
+          key={editingSession.sessionId}
+          session={editingSession}
+          projectPaths={projectPaths}
+          onClose={() => setEditingSessionId(null)}
         />
-      ))}
-    </KanbanBoard>
+      )}
+    </div>
   );
 }
 

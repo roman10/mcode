@@ -38,6 +38,8 @@ function sameSessionInfo(a: SessionInfo, b: SessionInfo): boolean {
     a.sessionId === b.sessionId &&
     a.label === b.label &&
     a.cwd === b.cwd &&
+    a.projectPath === b.projectPath &&
+    a.projectOverride === b.projectOverride &&
     a.status === b.status &&
     a.permissionMode === b.permissionMode &&
     a.effort === b.effort &&

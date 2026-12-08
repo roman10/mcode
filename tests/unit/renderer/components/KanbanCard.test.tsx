@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { Provider as TooltipProvider } from '@radix-ui/react-tooltip';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import KanbanCard from '../../../../src/renderer/components/Kanban/KanbanCard';
 import KanbanLayout from '../../../../src/renderer/components/Kanban/KanbanLayout';
@@ -39,7 +39,7 @@ afterEach(() => {
   useAccountsStore.setState({ accounts: [] });
   useSessionStore.getState().setSessions([]);
   useSessionStore.setState({ selectedSessionId: null, lastFocusedPtySessionId: null });
-  useLayoutStore.setState({ kanbanExpandedSessionId: null, selectedTileId: null });
+  useLayoutStore.setState({ kanbanExpandedSessionId: null, kanbanProject: null, selectedTileId: null });
   vi.unstubAllGlobals();
 });
 
@@ -96,4 +96,60 @@ it('opens the focused badge’s card when another card is selected', () => {
   fireEvent.keyDown(badge, { key: 'Enter', metaKey: true, ctrlKey: true });
 
   expect(useLayoutStore.getState().kanbanExpandedSessionId).toBe('focused');
+});
+
+it('filters the board and scopes completed deletion to visible ended sessions', () => {
+  const deleteBatch = vi.fn().mockResolvedValue([]);
+  const deleteAllEnded = vi.fn().mockResolvedValue([]);
+  vi.stubGlobal('mcode', { sessions: { deleteBatch, deleteAllEnded } });
+  vi.stubGlobal('confirm', vi.fn().mockReturnValue(true));
+  useSessionStore.getState().setSessions([
+    makeSession({ sessionId: 'ended-here', label: 'Ended here', projectPath: '/work/mcode', status: 'ended' }),
+    makeSession({ sessionId: 'active-here', label: 'Active here', projectPath: '/work/mcode', status: 'active' }),
+    makeSession({ sessionId: 'ended-elsewhere', label: 'Ended elsewhere', projectPath: '/work/geo', status: 'ended' }),
+    makeSession({ sessionId: 'waiting-elsewhere', label: 'Waiting elsewhere', projectPath: '/work/geo', status: 'waiting' }),
+  ]);
+  render(<TooltipProvider><KanbanLayout /></TooltipProvider>);
+
+  const project = screen.getByRole('combobox', { name: 'Project' });
+  expect(screen.getByText('Ended elsewhere')).toBeTruthy();
+  fireEvent.change(project, { target: { value: '/work/mcode' } });
+  expect(screen.getByText('Active here')).toBeTruthy();
+  expect(screen.queryByText('Ended elsewhere')).toBeNull();
+  expect(screen.getByRole('button', { name: /1 need attention/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear in mcode' }));
+  expect(deleteBatch).toHaveBeenCalledWith(['ended-here']);
+  expect(deleteAllEnded).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: /1 need attention/ }));
+  expect(screen.getByText('Waiting elsewhere')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+  expect(deleteAllEnded).toHaveBeenCalledOnce();
+});
+
+it('moves a session to another project and skips a selected card hidden by the filter', async () => {
+  const session = makeSession({ sessionId: 'moved', label: 'Move me', projectPath: '/work/mcode' });
+  const setProject = vi.fn(async (_id: string, projectOverride: string) => {
+    useSessionStore.getState().upsertSession({ ...session, projectOverride });
+  });
+  vi.stubGlobal('mcode', { sessions: { setProject } });
+  useSessionStore.getState().setSessions([
+    session,
+    makeSession({ sessionId: 'destination', label: 'Geo card', projectPath: '/work/geo' }),
+  ]);
+  useSessionStore.setState({ selectedSessionId: session.sessionId });
+  useLayoutStore.setState({ kanbanProject: '/work/geo' });
+  const { container } = render(<TooltipProvider><KanbanLayout /></TooltipProvider>);
+
+  fireEvent.keyDown(container.querySelector('[tabindex="-1"].overflow-x-auto')!, {
+    key: 'Enter', metaKey: true, ctrlKey: true,
+  });
+  expect(useLayoutStore.getState().kanbanExpandedSessionId).toBeNull();
+
+  fireEvent.change(screen.getByRole('combobox', { name: 'Project' }), { target: { value: '/work/mcode' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Change project for Move me' }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Session project' }), { target: { value: '/work/geo' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.getByText('No sessions in this project.')).toBeTruthy());
+  expect(setProject).toHaveBeenCalledWith(session.sessionId, '/work/geo');
 });

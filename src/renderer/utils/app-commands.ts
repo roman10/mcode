@@ -6,11 +6,12 @@ import { sessionIdFromTileId } from './tile-id';
 import { useSessionStore } from '../stores/session-store';
 import { useTerminalPanelStore } from '../stores/terminal-panel-store';
 import { getOrderedOpenSessions } from './session-ordering';
+import { getSessionProject } from './session-project';
 import { createTerminalSession, splitAndCreateTerminal } from './session-actions';
 
 /** Sessions navigable by focus commands — in tile mode, only those with visible tiles. */
 function getNavigableSessions(): SessionInfo[] {
-  const { viewMode, mosaicTree } = useLayoutStore.getState();
+  const { viewMode, mosaicTree, kanbanProject } = useLayoutStore.getState();
   const ordered = getOrderedOpenSessions(useSessionStore.getState().sessions);
   if (viewMode === 'tiles') {
     if (!mosaicTree) return [];
@@ -19,7 +20,7 @@ function getNavigableSessions(): SessionInfo[] {
     );
     return ordered.filter((s) => visibleIds.has(s.sessionId));
   }
-  return ordered;
+  return kanbanProject === null ? ordered : ordered.filter((session) => getSessionProject(session) === kanbanProject);
 }
 
 /**

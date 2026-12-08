@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { basename, join } from 'node:path';
+import { basename, isAbsolute, join, normalize } from 'node:path';
 import { homedir } from 'node:os';
-import { readdir, open as fsOpen } from 'node:fs/promises';
+import { readdir, realpath, open as fsOpen } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import type { WebContents } from 'electron';
 import type { IObservablePtyManager } from '../../shared/pty-manager-interface';
@@ -89,6 +89,7 @@ import { LayoutRepository } from './layout-repository';
 import { SessionTimerRegistry } from './session-timer-registry';
 import { ClaudeTranscriptRefresher } from './claude-transcript-refresher';
 import { SessionBroadcaster, type SessionUpdateListener } from './session-broadcaster';
+import { resolveSessionProject } from './session-project';
 
 export type { SessionUpdateListener };
 import type {
@@ -164,6 +165,7 @@ export class SessionManager {
   private promptLabelledSessions = new Set<string>();
   /** Coalesces outbound IPC + manages in-process status/change listeners. */
   private broadcaster: SessionBroadcaster;
+  private readonly detectingProjects = new Set<string>();
   /** Per-session timers (quiescence, pending detection, startup, auto-delete). */
   private timers: SessionTimerRegistry;
   /** Coalesces transcript-driven Claude model refreshes during hook bursts. */
@@ -244,6 +246,48 @@ export class SessionManager {
 
   broadcastSessionUpdate(sessionId: string): void {
     this.broadcaster.broadcastSessionUpdate(sessionId);
+  }
+
+  async detectSessionProjects(sessions: SessionInfo[]): Promise<void> {
+    const sessionsByFolder = new Map<string, SessionInfo[]>();
+    for (const session of sessions) {
+      if (session.projectPath || this.detectingProjects.has(session.sessionId)) continue;
+      this.detectingProjects.add(session.sessionId);
+      const folderSessions = sessionsByFolder.get(session.cwd) ?? [];
+      folderSessions.push(session);
+      sessionsByFolder.set(session.cwd, folderSessions);
+    }
+
+    const folders = sessionsByFolder.entries();
+    const detect = async () => {
+      for (const [cwd, folderSessions] of folders) {
+        try {
+          const projectPath = await resolveSessionProject(cwd);
+          for (const session of folderSessions) {
+            if (session.projectPath !== projectPath && updateSession(session.sessionId, { projectPath })) {
+              this.broadcastSessionUpdate(session.sessionId);
+            }
+          }
+        } catch (error) {
+          logger.warn('session', 'Could not detect session project', { cwd, error: String(error) });
+        } finally {
+          for (const session of folderSessions) this.detectingProjects.delete(session.sessionId);
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, sessionsByFolder.size) }, detect));
+  }
+
+  async setProject(sessionId: string, projectPath: string | null): Promise<void> {
+    let projectOverride = projectPath;
+    if (projectPath !== null && projectPath !== '') {
+      if (typeof projectPath !== 'string' || !isAbsolute(projectPath)) {
+        throw new Error('Project folder must be an absolute path');
+      }
+      projectOverride = await realpath(projectPath).catch(() => normalize(projectPath));
+    }
+    if (!updateSession(sessionId, { projectOverride })) throw new Error('Session no longer exists');
+    this.broadcastSessionUpdate(sessionId);
   }
 
   private nextDisambiguatedLabel(cwd: string): string {
@@ -394,6 +438,7 @@ export class SessionManager {
 
     const session = this.get(sessionId)!;
     this.broadcaster.sendDirect('session:created', session);
+    void this.detectSessionProjects([session]);
     return session;
   }
 
@@ -679,6 +724,7 @@ export class SessionManager {
     const session = this.get(sessionId)!;
     // Broadcast as a new session creation
     this.broadcaster.sendDirect('session:created', session);
+    void this.detectSessionProjects([session]);
     return session;
   }
 
