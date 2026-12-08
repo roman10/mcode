@@ -2,8 +2,23 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { McpServerContext } from '../types';
 import { PERMISSION_MODES } from '../../shared/constants';
+import { devtoolsInputRefusal } from '../input-guard';
 
 const TASK_STATUSES = ['pending', 'dispatched', 'completed', 'failed'] as const;
+
+/** Approving plan-menu responses (auto-accept / manual-approve) answer a human decision; revise does not. */
+function planApprovalRefusal(ctx: McpServerContext, targetSessionId: string | null | undefined, action?: string): string | null {
+  if (!targetSessionId || !action || action === 'revise') return null;
+  return devtoolsInputRefusal({
+    session: ctx.sessionManager.get(targetSessionId),
+    hasPendingPermission: false,
+    input: { kind: 'plan-approval' },
+  });
+}
+
+function errorResult(text: string) {
+  return { content: [{ type: 'text' as const, text }], isError: true };
+}
 
 export function registerTaskTools(
   server: McpServer,
@@ -35,6 +50,8 @@ export function registerTaskTools(
     },
     annotations: { readOnlyHint: false },
   }, async ({ prompt, cwd, targetSessionId, priority, scheduledAt, maxRetries, planModeAction, permissionMode }) => {
+    const refusal = planApprovalRefusal(ctx, targetSessionId, planModeAction?.action);
+    if (refusal) return errorResult(refusal);
     try {
       const task = ctx.taskQueue.create({
         prompt,
@@ -112,6 +129,9 @@ export function registerTaskTools(
     },
     annotations: { readOnlyHint: false },
   }, async ({ taskId, prompt, priority, scheduledAt, planModeAction }) => {
+    const target = planModeAction ? ctx.taskQueue.getById(taskId)?.targetSessionId : null;
+    const refusal = planApprovalRefusal(ctx, target, planModeAction?.action);
+    if (refusal) return errorResult(refusal);
     try {
       const task = ctx.taskQueue.update(taskId, { prompt, priority, scheduledAt, planModeAction });
       return {

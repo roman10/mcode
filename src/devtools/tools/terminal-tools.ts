@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { McpServerContext } from '../types';
 import { queryRenderer } from '../ipc';
 import { shellEscapePath } from '../../shared/shell-utils';
+import { decodeKeyEscapes, devtoolsInputRefusal, type DevtoolsInput } from '../input-guard';
 
 const WAIT_BUFFER_LINES = 2000;
 
@@ -36,6 +37,16 @@ async function readTerminalContent(
 
   const chunks = normalized.split('\n');
   return chunks.slice(-lines).join('\n');
+}
+
+/** Explicit MCP error when devtools must not deliver `input` to this session; null when allowed. */
+function inputRefusalResult(ctx: McpServerContext, sessionId: string, input: DevtoolsInput) {
+  const message = devtoolsInputRefusal({
+    session: ctx.sessionManager.get(sessionId),
+    hasPendingPermission: ctx.permissions.list().some((p) => p.sessionId === sessionId),
+    input,
+  });
+  return message ? { content: [{ type: 'text' as const, text: message }], isError: true } : null;
 }
 
 export function registerTerminalTools(
@@ -83,7 +94,7 @@ export function registerTerminalTools(
   });
 
   server.registerTool('terminal_send_keys', {
-    description: 'Send keystrokes or text to the terminal. Use \\r for Enter, \\x03 for Ctrl+C, etc.',
+    description: 'Send keystrokes or text to the terminal. Use \\r for Enter, \\x03 for Ctrl+C, etc. Refused for non-test sessions while they wait at a permission / plan / question prompt (only Esc and Ctrl+C get through): the user answers those.',
     inputSchema: {
       sessionId: z.string().describe('The PTY session ID'),
       keys: z
@@ -101,17 +112,9 @@ export function registerTerminalTools(
       };
     }
 
-    // Process escape sequences in the string
-    const processed = keys
-      .replace(/\\r/g, '\r')
-      .replace(/\\n/g, '\n')
-      .replace(/\\t/g, '\t')
-      .replace(/\\x([0-9a-fA-F]{2})/g, (_, hex) =>
-        String.fromCharCode(parseInt(hex, 16)),
-      )
-      .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) =>
-        String.fromCharCode(parseInt(hex, 16)),
-      );
+    const processed = decodeKeyEscapes(keys);
+    const refusal = inputRefusalResult(ctx, sessionId, { kind: 'keys', data: processed });
+    if (refusal) return refusal;
 
     ctx.ptyManager.write(sessionId, processed);
     return {
@@ -409,6 +412,8 @@ export function registerTerminalTools(
     }
 
     const escaped = filePaths.map(shellEscapePath).join(' ');
+    const refusal = inputRefusalResult(ctx, sessionId, { kind: 'keys', data: escaped });
+    if (refusal) return refusal;
     ctx.ptyManager.write(sessionId, escaped);
     return {
       content: [
