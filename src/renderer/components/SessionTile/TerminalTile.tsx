@@ -4,6 +4,8 @@ import { getLeaves } from 'react-mosaic-component';
 import { useShallow } from 'zustand/react/shallow';
 import TerminalToolbar from './TerminalToolbar';
 import TileTaskPanel from './TileTaskPanel';
+import TileAttentionBanner from './TileAttentionBanner';
+import { getTileAttention, tileFrameClasses } from './tile-attention';
 import TerminalInstance from './TerminalInstance';
 import SessionEndedPrompt from './SessionEndedPrompt';
 import { useLayoutStore } from '../../stores/layout-store';
@@ -42,7 +44,7 @@ function TerminalTile({ sessionId }: TerminalTileProps): React.JSX.Element {
   const host = hostRef.current;
   const removeTile = useLayoutStore((s) => s.removeTile);
   const persist = useLayoutStore((s) => s.persist);
-  const { status, sessionType, hookMode, scrollbackLines } = useSessionStore(
+  const { status, sessionType, hookMode, scrollbackLines, attentionLevel } = useSessionStore(
     useShallow((s) => {
       const sess = s.sessions[sessionId];
       return {
@@ -50,6 +52,7 @@ function TerminalTile({ sessionId }: TerminalTileProps): React.JSX.Element {
         sessionType: sess?.sessionType,
         hookMode: sess?.hookMode,
         scrollbackLines: sess?.terminalConfig?.scrollbackLines,
+        attentionLevel: sess?.attentionLevel,
       };
     }),
   );
@@ -234,9 +237,11 @@ function TerminalTile({ sessionId }: TerminalTileProps): React.JSX.Element {
         sessionId={sessionId}
         onClose={handleClose}
         isMaximized={isMaximized}
+        isFocused={isFocused}
         onToggleMaximize={handleToggleMaximize}
         onRefit={() => forceRefit(sessionId)}
       />
+      <TileAttentionBanner sessionId={sessionId} />
       <TileTaskPanel sessionId={sessionId} />
       <div className="flex-1 min-h-0 min-w-0 pl-1">
         {status === 'ended' ? (
@@ -258,7 +263,13 @@ function TerminalTile({ sessionId }: TerminalTileProps): React.JSX.Element {
   // maximize/restore cycle. Synthetic events bubble through the React tree,
   // so the outer wrapper's pointer/keyboard/drag handlers still fire on
   // portaled content; no need to duplicate them on the inner div.
-  const wrapperClassName = `relative flex flex-col h-full w-full bg-bg-terminal outline-none border-t-2 transition-colors ${isFocused ? 'border-t-accent' : 'border-t-transparent'}`;
+  // Focus / attention frame: an inset ::after ring (see tileFrameClasses), so
+  // no state ever changes the terminal's size. data-* hooks feed the
+  // layout_get_tile_header_state devtools tool and tests.
+  const tileAttention = getTileAttention(
+    status ? { status, attentionLevel: attentionLevel ?? 'none', attentionReason: null } : undefined,
+  );
+  const wrapperClassName = tileFrameClasses(isFocused, tileAttention.tone);
   const inOverlay = isMaximized && overlaySlot !== null;
   // Hide the portaled content only while it's parked in the background slot
   // behind an overlay for another tile (xterm skips paint, no dispose). Never
@@ -310,6 +321,11 @@ function TerminalTile({ sessionId }: TerminalTileProps): React.JSX.Element {
           <div
             className={wrapperClassName}
             style={hidePortaled ? { display: 'none' } : undefined}
+            data-testid="session-tile"
+            data-session-id={sessionId}
+            data-focused={isFocused ? 'true' : 'false'}
+            data-needs-you={tileAttention.needsYou ? 'true' : 'false'}
+            data-attention={tileAttention.tone}
           >
             {tileBody}
           </div>,

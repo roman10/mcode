@@ -265,6 +265,35 @@ export function registerLayoutTools(
     }
   });
 
+  server.registerTool('layout_get_tile_header_state', {
+    description:
+      'Read what a session tile shows, from the rendered DOM: whether it is focused (accent ring), whether it ' +
+      'needs the user (attention-tinted header/border + "Needs you — <reason>" banner) and the banner text, ' +
+      'label, project, last tool, auto-close chip, direct header buttons, and the overflow ("More actions") ' +
+      'menu state/items. Returns {rendered:false} when the session has no mounted tile.',
+    inputSchema: {
+      sessionId: z.string().describe('The session ID whose tile to inspect'),
+    },
+    annotations: { readOnlyHint: true },
+  }, async ({ sessionId }) => {
+    try {
+      const state = await queryRenderer<unknown>(ctx.mainWindow, 'layout-tile-header-state', { sessionId });
+      return {
+        content: [{ type: 'text', text: JSON.stringify(state, null, 2) }],
+      };
+    } catch (err) {
+      return {
+        content: [
+          {
+            type: 'text',
+            text: `Failed to get tile header state: ${err instanceof Error ? err.message : String(err)}`,
+          },
+        ],
+        isError: true,
+      };
+    }
+  });
+
   server.registerTool('layout_get_tile_count', {
     description: 'Get the number of visible tiles in the mosaic layout',
     annotations: { readOnlyHint: true },

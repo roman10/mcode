@@ -1,7 +1,6 @@
 import { useState, useMemo } from 'react';
-import { ChevronUp, ChevronDown, Pencil, TimerOff, X } from 'lucide-react';
+import { ChevronUp, ChevronDown, Pencil, X } from 'lucide-react';
 import { useTaskStore } from '../../stores/task-store';
-import { useSessionStore } from '../../stores/session-store';
 import { useDialogStore } from '../../stores/dialog-store';
 import type { Task, TaskStatus } from '@shared/types';
 import Tooltip from '../shared/Tooltip';
@@ -123,8 +122,6 @@ function TileTaskPanel({
   sessionId,
 }: TileTaskPanelProps): React.JSX.Element | null {
   const tasks = useTaskStore((s) => s.tasks);
-  const session = useSessionStore((s) => s.sessions[sessionId]);
-  const openCreateTaskDialog = useDialogStore((s) => s.openCreateTaskDialog);
   const [expanded, setExpanded] = useState(true);
 
   const sessionTasks = useMemo(
@@ -154,77 +151,43 @@ function TileTaskPanel({
     [sessionTasks],
   );
 
-  // Show the plan mode banner when the session is waiting for a user-choice menu
-  // (attentionReason "Waiting for your response") and no plan mode task is queued yet
-  const isInPlanMode =
-    session?.status === 'waiting' &&
-    session?.attentionReason === 'Waiting for your response';
-
-  const hasPlanModeTask = sessionTasks.some((t) => t.planModeAction !== null);
-
-  const showPlanModeBanner = isInPlanMode && !hasPlanModeTask;
-
-  if (sessionTasks.length === 0 && !showPlanModeBanner) return null;
+  // The plan-mode "Needs response" prompt lives in TileAttentionBanner (the
+  // tile's single needs-you banner), so this panel is only the task list.
+  if (sessionTasks.length === 0) return null;
 
   return (
-    <>
-      <div className="border-b border-border-default bg-bg-secondary shrink-0">
-        {/* Plan mode banner */}
-        {showPlanModeBanner && (
-          <div className="flex items-center justify-between px-3 py-1.5 border-b border-border-default/50 bg-status-attention/10">
-            <span className="text-xs text-status-attention">Needs response</span>
-            <button
-              className="text-xs text-status-attention hover:text-text-primary transition-colors"
-              onClick={() => openCreateTaskDialog({ taskType: 'planResponse', targetSessionId: sessionId, cwd: session?.cwd })}
-            >
-              Queue response ›
-            </button>
-          </div>
-        )}
-
-        {/* Task list */}
-        {sessionTasks.length > 0 && (
-          <>
-            <div
-              className="flex items-center h-6 px-3 cursor-pointer hover:bg-bg-elevated/50 transition-colors"
-              onClick={() => setExpanded(!expanded)}
-            >
-              <span className="text-xs text-text-muted mr-1.5">
-                {expanded ? '\u25BC' : '\u25B6'}
-              </span>
-              <span className="text-xs text-text-secondary font-medium mr-1.5">
-                Tasks
-              </span>
-              <span className="text-xs bg-bg-elevated text-text-muted px-1 rounded">
-                {sessionTasks.length} queued
-              </span>
-              {session?.autoClose && (
-                <span className="ml-1.5 flex items-center gap-0.5 text-xs text-accent">
-                  <TimerOff size={10} strokeWidth={1.5} />
-                  <span>auto-close</span>
-                </span>
-              )}
-            </div>
-            {expanded && (
-              <div className="max-h-32 overflow-y-auto">
-                {sessionTasks.map((task) => {
-                  const pendingIndex = pendingTasks.indexOf(task);
-                  return (
-                    <TileTaskItem
-                      key={task.id}
-                      task={task}
-                      isFirst={pendingIndex <= 0}
-                      isLast={pendingIndex === -1 || pendingIndex === pendingTasks.length - 1}
-                    />
-                  );
-                })}
-              </div>
-            )}
-          </>
-        )}
+    <div className="border-b border-border-default bg-bg-secondary shrink-0">
+      <div
+        className="flex items-center h-6 px-3 cursor-pointer hover:bg-bg-elevated/50 transition-colors"
+        onClick={() => setExpanded(!expanded)}
+      >
+        <span className="text-xs text-text-muted mr-1.5">
+          {expanded ? '\u25BC' : '\u25B6'}
+        </span>
+        <span className="text-xs text-text-secondary font-medium mr-1.5">
+          Tasks
+        </span>
+        <span className="text-xs bg-bg-elevated text-text-muted px-1 rounded">
+          {sessionTasks.length} queued
+        </span>
+        {/* Auto-close state is shown once, as a chip in the tile header. */}
       </div>
-
-    </>
+      {expanded && (
+        <div className="max-h-32 overflow-y-auto">
+          {sessionTasks.map((task) => {
+            const pendingIndex = pendingTasks.indexOf(task);
+            return (
+              <TileTaskItem
+                key={task.id}
+                task={task}
+                isFirst={pendingIndex <= 0}
+                isLast={pendingIndex === -1 || pendingIndex === pendingTasks.length - 1}
+              />
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 

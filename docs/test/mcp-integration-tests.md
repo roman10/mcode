@@ -171,7 +171,7 @@ Common failure modes:
 | **Session** (10) | `session_create`, `session_list`, `session_get_status`, `session_kill`, `session_delete`, `session_delete_all_ended`, `session_delete_batch`, `session_info`, `session_wait_for_status`, `session_set_label` |
 | **Account** (1) | `account_list` |
 | **Terminal** (9) | `terminal_read_buffer`, `terminal_send_keys`, `terminal_get_dimensions`, `terminal_resize`, `terminal_execute_action`, `terminal_drop_files`, `terminal_wait_for_content`, `terminal_panel_set_height`, `terminal_panel_get_dimensions` |
-| **Layout** (15) | `layout_get_tree`, `layout_add_tile`, `layout_remove_tile`, `layout_remove_all_tiles`, `layout_get_tile_count`, `layout_get_sidebar_width`, `layout_set_sidebar_width`, `layout_get_sidebar_collapsed`, `layout_set_sidebar_collapsed`, `layout_toggle_keyboard_shortcuts`, `layout_toggle_command_palette`, `layout_wait_for_tile_count`, `layout_wait_for_view_mode`, `layout_get_view_mode`, `layout_set_view_mode` |
+| **Layout** (16) | `layout_get_tree`, `layout_get_tile_header_state`, `layout_add_tile`, `layout_remove_tile`, `layout_remove_all_tiles`, `layout_get_tile_count`, `layout_get_sidebar_width`, `layout_set_sidebar_width`, `layout_get_sidebar_collapsed`, `layout_set_sidebar_collapsed`, `layout_toggle_keyboard_shortcuts`, `layout_toggle_command_palette`, `layout_wait_for_tile_count`, `layout_wait_for_view_mode`, `layout_get_view_mode`, `layout_set_view_mode` |
 | **Sidebar** (7) | `sidebar_get_sessions`, `sidebar_select_session`, `sidebar_get_selected`, `sidebar_switch_tab`, `sidebar_get_active_tab`, `sidebar_set_session_filter`, `sidebar_get_session_filter` |
 | **Kanban** (5) | `kanban_get_columns`, `kanban_expand_session`, `kanban_collapse`, `kanban_get_completed_collapsed`, `kanban_set_completed_collapsed` |
 | **Window** (4) | `window_screenshot`, `window_get_bounds`, `window_resize`, `window_execute_js` |
@@ -800,6 +800,22 @@ Uses a fake UUID `00000000-0000-0000-0000-000000000000` for all calls.
 | # | Test | MCP tools | What it checks |
 |---|------|-----------|----------------|
 | 1 | xterm container resizes when panel height changes | `terminal_panel_set_height`, `terminal_panel_get_dimensions` | `xtermHeight` grows with panel; growth delta ≤20px of panel growth (row-rounding tolerance) |
+
+### 42. Tile Header State
+
+**File**: `tests/suites/tile-header-state.test.ts`
+**What it verifies**: The tile header / frame states as rendered in the DOM, read through `layout_get_tile_header_state` — focus ring, needs-you banner, overflow menu.
+
+**Setup**: Creates 2 live Claude test sessions (2 tiles).
+
+| # | Test | MCP tools | What it checks |
+|---|------|-----------|----------------|
+| 1 | returns rendered:false for a session without a tile | `layout_get_tile_header_state` | `{ sessionId, rendered: false }` for an unknown session |
+| 2 | reports label, project and the direct header actions | `layout_get_tile_header_state` | Label, project basename, direct buttons are Maximize / More actions / Close |
+| 3 | marks exactly the selected tile as focused | `sidebar_select_session`, `layout_get_tile_header_state` | `focused` follows the selection; the other tile is not focused |
+| 4 | shows the needs-you banner with the attention reason | `hook_inject_event`, `layout_get_tile_header_state` | After PreToolUse(ExitPlanMode)+Stop: `needsYou`, `bannerText` = "Needs you — Waiting for your response", plan-mode Queue response action present; other tile unaffected |
+| 5 | clears the banner once the user responds | `hook_inject_event`, `layout_get_tile_header_state` | After UserPromptSubmit: no banner |
+| 6 | lists the overflow menu items while the menu is open | `window_execute_js`, `layout_get_tile_header_state` | Menu items Add task / Enable auto-close / Refit terminal / Kill session; Escape closes it |
 
 ---
 
