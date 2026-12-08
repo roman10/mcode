@@ -189,6 +189,8 @@ Common failure modes:
 | **Snippet** (1) | `snippet_list` |
 | **Permission** (2) | `permission_list_pending` (all builds; tool input only for test sessions), `permission_respond` (dev builds only; refuses non-test sessions) |
 
+`terminal_send_keys`, `terminal_drop_files`, `task_create` and `task_update` refuse input to a non-test session that is `waiting` (permission / plan / question prompt); see suite 46.
+
 ---
 
 ## Test Suites
@@ -876,11 +878,25 @@ Uses a fake UUID `00000000-0000-0000-0000-000000000000` for all calls.
 | 3 | does not offer the box at a plan menu | `hook_inject_event` (ExitPlanMode, Stop), `kanban_get_columns` | `quickReply` false |
 | 4 | typing a reply and pressing Enter queues a prompt task | `window_execute_js`, `task_list` | A task with the reply text targets the session, with no plan-mode action |
 
+### 46. Devtools Input Guard
+
+**File**: `tests/suites/devtools-input-guard.test.ts`
+**What it verifies**: Devtools cannot answer a real (non-test) session's human decision. While a non-test session is `waiting`, `terminal_send_keys` / `terminal_drop_files` and approving plan-menu tasks (`task_create` with `planModeAction` auto-accept / manual-approve) return an explicit error; Esc and Ctrl-C still go through; test sessions are never restricted. The decision lives in the pure `devtoolsInputRefusal` (`tests/unit/main/devtools-input-guard.test.ts`).
+
+**Setup/teardown**: One fake-Claude session with `isTest=false` and one test session, each put into `waiting` with an injected `PermissionRequest`; both are removed afterwards. Written but not yet run against a dev instance.
+
+| # | Test | MCP tools | What it checks |
+|---|------|-----------|----------------|
+| 1 | accepts input while the real session is not waiting | `terminal_send_keys` | No error |
+| 2 | refuses typed input, file drops and approving plan tasks once it is waiting | `hook_inject_event`, `terminal_send_keys`, `terminal_drop_files`, `task_create` | `isError`; message says a human decision is needed / names the plan menu and points to mcode or the terminal |
+| 3 | still accepts Esc and Ctrl-C while waiting | `terminal_send_keys` | No error |
+| 4 | never restricts test sessions | `hook_inject_event`, `terminal_send_keys` | Test session `waiting`, `1\r` accepted |
+
 ---
 
 ## Coverage Summary
 
-Current inventory: **65 suites** and **339 `it(...)` / `it.skipIf(...)` test cases** under `tests/suites` (not every suite has a numbered section above).
+Current inventory: **66 suites** and **343 `it(...)` / `it.skipIf(...)` test cases** under `tests/suites` (not every suite has a numbered section above).
 
 | Feature Area | Representative suites | Key behaviors verified |
 |-------------|-----------------------|------------------------|
