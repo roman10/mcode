@@ -4,6 +4,8 @@ import { useAccountsStore } from '../../stores/accounts-store';
 import { useSession } from '../../stores/session-store';
 import { splitLabelIcon } from '../../utils/label-utils';
 import { canResumeSession } from '../../utils/session-resume';
+import { ATTENTION_BORDER_CLASSES } from '../../utils/status-colors';
+import { Plus, Trash2, X } from 'lucide-react';
 import Tooltip from '../shared/Tooltip';
 import AgentIcon from '../shared/AgentIcon';
 import StatusBadge from './StatusBadge';
@@ -31,12 +33,6 @@ interface SessionCardProps {
 export interface SessionCardHandle {
   startEditing(): void;
 }
-
-const attentionBorderColors: Record<string, string> = {
-  action: 'border-l-2 border-l-red-400',
-  info:   'border-l-2 border-l-amber-400',
-  none:   '',
-};
 
 const SessionCard = forwardRef<SessionCardHandle, SessionCardProps>(
   function SessionCard({
@@ -94,7 +90,7 @@ const SessionCard = forwardRef<SessionCardHandle, SessionCardProps>(
       setIsEditing(false);
     };
 
-    const attentionBorder = attentionBorderColors[session.attentionLevel] ?? '';
+    const attentionBorder = ATTENTION_BORDER_CLASSES[session.attentionLevel] ?? '';
 
     const resumable = canResumeSession(session);
     const canOpenTile = !hasTile && (session.status !== 'ended' || resumable);
@@ -212,42 +208,45 @@ const SessionCard = forwardRef<SessionCardHandle, SessionCardProps>(
         </div>
 
         {/* Actions */}
-        <div className="shrink-0 flex items-center gap-1 opacity-40 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+        <div className="shrink-0 flex items-center gap-1 opacity-60 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
           {canOpenTile && (
             <Tooltip content={isEnded ? 'View / Resume session' : 'Open tile'} side="top">
               <button
-                className="text-text-secondary hover:text-text-primary text-xs p-0.5"
+                aria-label={isEnded ? 'View / Resume session' : 'Open tile'}
+                className="text-text-secondary hover:text-text-primary p-0.5"
                 onClick={(e) => {
                   e.stopPropagation();
                   onDoubleClick(session.sessionId);
                 }}
               >
-                +
+                <Plus size={14} strokeWidth={1.5} />
               </button>
             </Tooltip>
           )}
           {session.status !== 'ended' ? (
             <Tooltip content="Kill session" side="top">
               <button
-                className="text-text-secondary hover:text-red-400 text-xs p-0.5"
+                aria-label="Kill session"
+                className="text-text-secondary hover:text-red-400 p-0.5"
                 onClick={(e) => {
                   e.stopPropagation();
                   onKill(session.sessionId);
                 }}
               >
-                x
+                <X size={14} strokeWidth={1.5} />
               </button>
             </Tooltip>
           ) : (
             <Tooltip content="Delete session" side="top">
               <button
-                className="text-text-secondary hover:text-red-400 text-xs p-0.5"
+                aria-label="Delete session"
+                className="text-text-secondary hover:text-red-400 p-0.5"
                 onClick={(e) => {
                   e.stopPropagation();
                   onDelete(session.sessionId);
                 }}
               >
-                x
+                <Trash2 size={14} strokeWidth={1.5} />
               </button>
             </Tooltip>
           )}
