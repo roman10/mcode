@@ -2,7 +2,7 @@
 
 ## Quick Open (`Cmd+P`)
 
-Fuzzy-search files across all open sessions. Also opened by clicking the project name in the title bar.
+Fuzzy-search files across all open sessions. Also opened by clicking the search field in the title bar.
 
 - Results update as you type, powered by fuzzy matching
 - Each result shows a file icon colored by language/extension

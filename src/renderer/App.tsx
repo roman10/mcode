@@ -211,7 +211,7 @@ function App(): React.JSX.Element {
   if (error) {
     return (
       <div className="flex flex-col h-screen w-screen bg-bg-primary">
-        <TitleBar />
+        <TitleBar minimal />
         <div className="flex flex-1 min-h-0 items-center justify-center">
           <span className="text-danger">Failed to initialize: {error}</span>
         </div>
@@ -222,7 +222,7 @@ function App(): React.JSX.Element {
   if (loading) {
     return (
       <div className="flex flex-col h-screen w-screen bg-bg-primary">
-        <TitleBar />
+        <TitleBar minimal />
         <div className="flex flex-1 min-h-0 items-center justify-center">
           <span className="text-text-secondary">Loading...</span>
         </div>

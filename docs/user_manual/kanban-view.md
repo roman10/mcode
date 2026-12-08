@@ -2,7 +2,7 @@
 
 An alternative to the default tiling layout that groups sessions into columns by status.
 
-**Toggle:** Press `Cmd+Shift+L`, or use the Command Palette ("Toggle Layout Mode"). Your view mode preference is persisted across restarts.
+**Toggle:** Click **Board** or **Tiles** in the title bar's view switch, press `Cmd+Shift+L`, or use the Command Palette ("Toggle Layout Mode"). Your view mode preference is persisted across restarts.
 
 ## Projects
 
