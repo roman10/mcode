@@ -5,6 +5,7 @@ import { useTaskStore } from '../stores/task-store';
 import { useSearchStore } from '../stores/search-store';
 import { usePermissionStore } from '../stores/permission-store';
 import { useTerminalPanelStore } from '../stores/terminal-panel-store';
+import { useSettingsStore } from '../stores/settings-store';
 import { basename } from '../utils/path-utils';
 
 /**
@@ -60,6 +61,7 @@ export function useSessionSubscriptions(): void {
         session.attentionLevel === 'action' &&
         previousAttention !== 'action' &&
         !document.hasFocus() &&
+        useSettingsStore.getState().settings.notifyOnAttention &&
         Notification.permission === 'granted'
       ) {
         new Notification('mcode — Attention needed', {

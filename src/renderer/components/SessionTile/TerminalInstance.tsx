@@ -7,12 +7,11 @@ import { attachWebgl, onWebglRecreateRequested } from '../../utils/webgl-lifecyc
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { darkTheme } from '../../styles/theme';
 import {
-  TERMINAL_FONT_SIZE,
   atlasIsolatedFontFamily,
-  DEFAULT_SCROLLBACK_LINES,
   MAX_SCROLLBACK_LINES,
   SCROLLBACK_PRESETS,
 } from '@shared/constants';
+import { TERMINAL_FONT_SIZE_MAX, TERMINAL_FONT_SIZE_MIN } from '@shared/app-settings';
 import { getAgentDefinition, shouldHideTerminalCursor } from '@shared/session-agents';
 import {
   terminalRegistry,
@@ -26,6 +25,7 @@ import { useTerminalPanelStore } from '../../stores/terminal-panel-store';
 import { useSessionStore } from '../../stores/session-store';
 import { useLayoutStore } from '../../stores/layout-store';
 import { useTerminalStore } from '../../stores/terminal-store';
+import { useSettingsStore } from '../../stores/settings-store';
 import { useSlashCommandWarningStore } from '../../stores/slash-command-warning-store';
 import ContextMenu, { type MenuItem } from '../shared/ContextMenu';
 import SearchBar from './SearchBar';
@@ -57,8 +57,12 @@ interface TerminalInstanceProps {
   isVisible?: boolean;
 }
 
+/** Scrollback and font size for terminals without a per-session override come from Settings. */
+const defaultScrollback = (): number => useSettingsStore.getState().settings.defaultScrollbackLines;
+const defaultFontSize = (): number => useSettingsStore.getState().settings.terminalFontSize;
+
 function resolveScrollback(value: number | undefined): number {
-  const lines = value ?? DEFAULT_SCROLLBACK_LINES;
+  const lines = value ?? defaultScrollback();
   // Migration: legacy persisted value 0 ("unlimited") is coerced to MAX_SCROLLBACK_LINES.
   // Any out-of-range value is also clamped so the buffer stays bounded.
   if (lines <= 0) return MAX_SCROLLBACK_LINES;
@@ -96,6 +100,8 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
   const dropLiveWritesRef = useRef<boolean>(true);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [currentScrollback, setCurrentScrollback] = useState(scrollbackLines);
+  const currentScrollbackRef = useRef(currentScrollback);
+  currentScrollbackRef.current = currentScrollback;
   const shouldMount = useTerminalDispose(isVisible, sessionId);
   const search = useTerminalSearch();
   const cwd = useSessionStore((s) => s.sessions[sessionId]?.cwd ?? '');
@@ -151,6 +157,28 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
     });
     return () => { unsubPanel(); unsubLayout(); };
   }, [scheduleVerification, shouldMount]);
+
+  // Settings → Terminal: a new default font size applies to every live
+  // terminal (resetting per-terminal Cmd+/- zoom); a new default scrollback
+  // applies to terminals without their own per-session value.
+  useEffect(() => {
+    if (!shouldMount) return;
+    return useSettingsStore.subscribe((s, prev) => {
+      const term = termInstanceRef.current;
+      if (!term) return;
+      const next = s.settings;
+      if (next.terminalFontSize !== prev.settings.terminalFontSize) {
+        term.options.fontSize = next.terminalFontSize;
+        scheduleRefit();
+      }
+      if (
+        next.defaultScrollbackLines !== prev.settings.defaultScrollbackLines &&
+        currentScrollbackRef.current === undefined
+      ) {
+        term.options.scrollback = next.defaultScrollbackLines;
+      }
+    });
+  }, [scheduleRefit, shouldMount]);
 
   // Backstop for tile resize/maximize: ResizeObserver normally fires on mosaic
   // layout transitions, but Electron's render loop can drop those callbacks
@@ -291,7 +319,7 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
       cursorBlink: !isAgent,
       cursorStyle: isAgent ? 'bar' : undefined,
       cursorInactiveStyle: isAgent ? 'none' : undefined,
-      fontSize: TERMINAL_FONT_SIZE,
+      fontSize: defaultFontSize(),
       // Per-terminal family => private WebGL texture atlas (see
       // atlasIsolatedFontFamily). Renders identically to TERMINAL_FONT_FAMILY.
       fontFamily: atlasIsolatedFontFamily(sessionId),
@@ -397,15 +425,15 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
         // --- Zoom ---
         case '=':
         case '+':
-          term.options.fontSize = Math.min(32, (term.options.fontSize ?? TERMINAL_FONT_SIZE) + 1);
+          term.options.fontSize = Math.min(TERMINAL_FONT_SIZE_MAX, (term.options.fontSize ?? defaultFontSize()) + 1);
           fitAddon.fit();
           return false;
         case '-':
-          term.options.fontSize = Math.max(8, (term.options.fontSize ?? TERMINAL_FONT_SIZE) - 1);
+          term.options.fontSize = Math.max(TERMINAL_FONT_SIZE_MIN, (term.options.fontSize ?? defaultFontSize()) - 1);
           fitAddon.fit();
           return false;
         case '0':
-          term.options.fontSize = TERMINAL_FONT_SIZE;
+          term.options.fontSize = defaultFontSize();
           fitAddon.fit();
           return false;
 
@@ -702,7 +730,8 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
     termInstanceRef.current?.focus();
   }, []);
 
-  const effectiveScrollback = currentScrollback ?? DEFAULT_SCROLLBACK_LINES;
+  const settingsScrollback = useSettingsStore((s) => s.settings.defaultScrollbackLines);
+  const effectiveScrollback = currentScrollback ?? settingsScrollback;
   const contextMenuItems: MenuItem[] = contextMenu
     ? [
       { label: 'Copy', action: 'copy', enabled: !!termInstanceRef.current?.hasSelection() },

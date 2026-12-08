@@ -34,7 +34,7 @@ import type { SlashCommandEntry, SnippetEntry } from './types-snippets';
 import type { FileListResult, FileReadResult, FileSaveResult } from './types-files';
 import type { FileSearchRequest, SearchEvent } from './types-search';
 import type { ShellHistoryEntry } from './types-shell';
-import type { MemorySnapshot } from './types-devtools';
+import type { McpServerStatus, MemorySnapshot } from './types-devtools';
 
 /**
  * Runtime API surface exposed to the renderer via the preload bridge.
@@ -151,6 +151,8 @@ export interface MCodeAPI {
     downloadUpdate(): Promise<void>;
     installUpdate(): Promise<void>;
     getMemorySnapshot(): Promise<MemorySnapshot>;
+    getMcpServerStatus(): Promise<McpServerStatus>;
+    relaunch(): Promise<void>;
   };
 
   preferences: {

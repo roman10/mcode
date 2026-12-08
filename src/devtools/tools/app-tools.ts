@@ -5,6 +5,8 @@ import type { McpServerContext } from '../types';
 import type { ConsoleEntry, HmrEvent } from '../types';
 import { queryRenderer } from '../ipc';
 import { captureMemorySnapshot } from '../../main/diagnostics';
+import { APP_SETTING_NAMES, type AppSettingName, type AppSettings } from '../../shared/app-settings';
+import { SCROLLBACK_PRESETS } from '../../shared/constants';
 
 export function registerAppTools(
   server: McpServer,
@@ -56,6 +58,44 @@ export function registerAppTools(
         },
       ],
     };
+  });
+
+  server.registerTool('app_get_settings', {
+    description:
+      'Read the typed Settings-dialog values: notifyOnAttention, dockBadge, confirmCloseWithSessions, terminalFontSize, defaultScrollbackLines.',
+    annotations: { readOnlyHint: true },
+  }, async () => {
+    const settings = await queryRenderer<AppSettings>(ctx.mainWindow, 'app-get-settings', {});
+    return { content: [{ type: 'text', text: JSON.stringify(settings, null, 2) }] };
+  });
+
+  server.registerTool('app_set_setting', {
+    description:
+      'Change one Settings-dialog value through the same store the dialog uses, so open terminals, the dock badge and notifications react immediately. ' +
+      'Booleans: notifyOnAttention, dockBadge, confirmCloseWithSessions. terminalFontSize: 8–32 (clamped). ' +
+      `defaultScrollbackLines: one of ${SCROLLBACK_PRESETS.join(', ')}. Returns all settings after the change.`,
+    inputSchema: {
+      name: z.enum(APP_SETTING_NAMES as [AppSettingName, ...AppSettingName[]]),
+      value: z.union([z.boolean(), z.number()]),
+    },
+    annotations: { readOnlyHint: false },
+  }, async ({ name, value }) => {
+    const result = await queryRenderer<AppSettings | { error: string }>(
+      ctx.mainWindow,
+      'app-set-setting',
+      { name, value },
+    );
+    if ('error' in result) {
+      return { content: [{ type: 'text', text: result.error }], isError: true };
+    }
+    return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+  });
+
+  server.registerTool('app_get_dock_badge', {
+    description: 'Read the macOS Dock badge text ("" when hidden). Counts sessions needing action unless Settings → Notifications → Dock badge is off.',
+    annotations: { readOnlyHint: true },
+  }, async () => {
+    return { content: [{ type: 'text', text: JSON.stringify({ badge: app.dock?.getBadge() ?? '' }) }] };
   });
 
   server.registerTool('app_get_version', {

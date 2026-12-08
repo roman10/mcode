@@ -56,7 +56,8 @@ function createServer(ctx: McpServerContext): McpServer {
   return server;
 }
 
-export async function startMcpServer(ctx: McpServerContext): Promise<void> {
+/** Starts the server; resolves with the bound port once listening, rejects if listen fails. */
+export async function startMcpServer(ctx: McpServerContext): Promise<number> {
   // Each MCP session gets its own McpServer + transport pair
   const transports = new Map<string, StreamableHTTPServerTransport>();
 
@@ -169,19 +170,23 @@ export async function startMcpServer(ctx: McpServerContext): Promise<void> {
     10,
   );
 
-  httpServer.listen(port, '127.0.0.1', () => {
-    console.log(
-      `[mcode-devtools] MCP server listening on http://127.0.0.1:${port}/mcp`,
-    );
-  });
-
-  httpServer.on('error', (err: NodeJS.ErrnoException) => {
-    if (err.code === 'EADDRINUSE') {
-      console.error(
-        `[mcode-devtools] Port ${port} in use. Set MCODE_MCP_PORT env var to use a different port.`,
+  return new Promise<number>((resolve, reject) => {
+    httpServer.listen(port, '127.0.0.1', () => {
+      console.log(
+        `[mcode-devtools] MCP server listening on http://127.0.0.1:${port}/mcp`,
       );
-    } else {
-      console.error('[mcode-devtools] Server error:', err);
-    }
+      resolve(port);
+    });
+
+    httpServer.on('error', (err: NodeJS.ErrnoException) => {
+      if (err.code === 'EADDRINUSE') {
+        console.error(
+          `[mcode-devtools] Port ${port} in use. Set MCODE_MCP_PORT env var to use a different port.`,
+        );
+      } else {
+        console.error('[mcode-devtools] Server error:', err);
+      }
+      reject(err);
+    });
   });
 }

@@ -3,14 +3,16 @@ import { typedHandle } from '../ipc-helpers';
 import { captureMemorySnapshot } from '../diagnostics';
 import type { AutoUpdater } from '../auto-updater';
 import type { BrokerClient } from '../pty/broker-client';
+import type { McpServerStatus } from '../../shared/types';
 
 export function registerAppIpc(deps: {
   appUpdater: AutoUpdater;
   brokerClient: BrokerClient;
   getMainWindow: () => BrowserWindow | null;
   markQuitting: () => void;
+  getMcpServerStatus: () => McpServerStatus;
 }): void {
-  const { appUpdater, brokerClient, getMainWindow, markQuitting } = deps;
+  const { appUpdater, brokerClient, getMainWindow, markQuitting, getMcpServerStatus } = deps;
 
   typedHandle('app:get-version', () => {
     return app.getVersion();
@@ -35,4 +37,14 @@ export function registerAppIpc(deps: {
   });
 
   typedHandle('app:get-memory-snapshot', () => captureMemorySnapshot(brokerClient));
+
+  typedHandle('app:get-mcp-server-status', () => getMcpServerStatus());
+
+  // Restart mcode (e.g. to apply the MCP server setting). Normal quit path:
+  // agent sessions detach and the relaunched app reconnects to them.
+  typedHandle('app:relaunch', () => {
+    markQuitting(); // skip the close-confirmation dialog
+    app.relaunch();
+    app.quit();
+  });
 }

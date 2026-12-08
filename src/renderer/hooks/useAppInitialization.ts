@@ -4,6 +4,7 @@ import { useSessionStore } from '../stores/session-store';
 import { useLayoutStore } from '../stores/layout-store';
 import { useTaskStore } from '../stores/task-store';
 import { useEditorStore } from '../stores/editor-store';
+import { useSettingsStore } from '../stores/settings-store';
 import { useTerminalStore } from '../stores/terminal-store';
 import { useAccountsStore } from '../stores/accounts-store';
 import { useTerminalPanelStore } from '../stores/terminal-panel-store';
@@ -27,6 +28,11 @@ export async function loadInitialData(signal: { cancelled: boolean }): Promise<v
   const runtime = await window.mcode.hooks.getRuntime();
   if (signal.cancelled) return;
   useSessionStore.getState().setHookRuntime(runtime);
+
+  // Load typed app settings before the layout restore mounts terminals, so
+  // they start at the configured font size and scrollback.
+  await useSettingsStore.getState().load();
+  if (signal.cancelled) return;
 
   // Restore layout from SQLite
   await useLayoutStore.getState().restore();

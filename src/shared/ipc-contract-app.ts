@@ -6,6 +6,7 @@ import type {
   CreateTaskInput,
   HookEvent,
   HookRuntimeInfo,
+  McpServerStatus,
   MemorySnapshot,
   Task,
   TaskChangeEvent,
@@ -26,6 +27,8 @@ export interface AppInvokeContract {
   'app:download-update':                { params: []; result: void };
   'app:install-update':                 { params: []; result: void };
   'app:get-memory-snapshot':            { params: []; result: MemorySnapshot };
+  'app:get-mcp-server-status':         { params: []; result: McpServerStatus };
+  'app:relaunch':                       { params: []; result: void };
 
   // --- Tasks ---
   'task:create':                        { params: [input: CreateTaskInput]; result: Task };

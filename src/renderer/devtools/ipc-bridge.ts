@@ -1,3 +1,4 @@
+import type { AppSettingName } from '@shared/app-settings';
 import {
   terminalRegistry,
   forceDisposeHiddenTile,
@@ -465,6 +466,20 @@ export function initDevtoolsBridge(): void {
       case 'terminal-force-dispose-hidden': {
         const { sessionId } = params as { sessionId: string };
         result = { ok: forceDisposeHiddenTile(sessionId) };
+        break;
+      }
+      case 'app-get-settings': {
+        const { useSettingsStore } = await import('../stores/settings-store');
+        result = useSettingsStore.getState().settings;
+        break;
+      }
+      case 'app-set-setting': {
+        const { name, value } = params as { name: AppSettingName; value: unknown };
+        const { useSettingsStore } = await import('../stores/settings-store');
+        const stored = useSettingsStore.getState().set(name, value);
+        result = stored === null
+          ? { error: `Invalid value for ${name}: ${JSON.stringify(value)}` }
+          : useSettingsStore.getState().settings;
         break;
       }
       case 'terminal-get-preserve-scrollback': {
