@@ -1,6 +1,6 @@
-import { useAccountsStore } from '../../stores/accounts-store';
 import { useSession } from '../../stores/session-store';
 import { splitLabelIcon } from '../../utils/label-utils';
+import AccountPill from '../shared/AccountPill';
 import AgentIcon from '../shared/AgentIcon';
 import StatusBadge from '../Sidebar/StatusBadge';
 import Tooltip from '../shared/Tooltip';
@@ -33,11 +33,6 @@ function KanbanCard({
   onDelete,
 }: KanbanCardProps): React.JSX.Element | null {
   const session = useSession(sessionId);
-  const accountName = useAccountsStore((s) => {
-    if (!session?.accountId) return null;
-    const account = s.accounts.find((a) => a.accountId === session.accountId);
-    return account && !account.isDefault ? account.name : null;
-  });
   if (!session) return null;
   const [labelIcon, labelText] = splitLabelIcon(session.label);
   const attentionBorder = attentionBorderColors[session.attentionLevel] ?? '';
@@ -54,26 +49,24 @@ function KanbanCard({
       onDoubleClick={() => onExpand(session.sessionId)}
     >
       <div className="px-3 py-2.5">
-        {/* Row 1: status dot + label + time */}
+        {/* Row 1: status dot + label + badges + time */}
         <div className="flex items-center gap-2">
           <StatusBadge
             status={session.status}
             attentionLevel={session.attentionLevel}
             attentionReason={session.attentionReason}
           />
-          <span className="flex-1 text-sm text-text-primary truncate" title={session.label}>
+          <span className="min-w-0 flex-1 text-sm text-text-primary truncate" title={session.label}>
             {session.sessionType === 'terminal' && (
               <span className="text-text-muted font-mono text-xs mr-1">&gt;_</span>
             )}
             {labelIcon && <AgentIcon icon={labelIcon} className="mr-1" />}
             {labelText}
-            {accountName && (
-              <span className="text-xs text-text-muted ml-1.5">{accountName}</span>
-            )}
           </span>
           {session.autoClose && (
             <span className="text-xs bg-accent/15 text-accent px-1 rounded shrink-0">auto</span>
           )}
+          {session.accountId && <AccountPill accountId={session.accountId} sessionType={session.sessionType} />}
           {shortTime && (
             <span className="text-xs text-text-muted shrink-0">{shortTime}</span>
           )}

@@ -21,7 +21,7 @@ Each card shows:
 
 - Status badge (colored dot)
 - Session label
-- Account name (if not the default account)
+- Account initials badge for non-default profiles. Hover over it or focus it with Tab to see the profile name and provider identity when available.
 - AI model (if specified, e.g., `sonnet-3.7`, `gpt-4o`, `gemini-2.0-pro`)
 - Relative time since session started
 - Working directory
