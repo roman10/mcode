@@ -106,7 +106,12 @@ class KanbanBoard extends Component<Props, Record<string, never>, CardMove[] | n
       const overlay = this.overlayRef.current;
       const card = this.findCard(sessionId);
       const list = card?.parentElement;
-      if (!board || !overlay || !card || !list) continue;
+      if (!board || !overlay) continue;
+      if (!card || !list) {
+        // No card to show: the destination is collapsed (Completed rail). Cue its header instead.
+        this.markHeader(sessionId, destination);
+        continue;
+      }
 
       const to = card.getBoundingClientRect();
       if (from && !this.motionPreference.matches && visibility(to, board, list) === 'full'
@@ -198,7 +203,18 @@ class KanbanBoard extends Component<Props, Record<string, never>, CardMove[] | n
       ? card
       : board.querySelector<HTMLElement>(`[data-kanban-header="${destination}"]`);
     if (!target || visibility(target.getBoundingClientRect(), board) === 'hidden') return;
+    this.setCue(sessionId, card, target, destination);
+  }
 
+  private markHeader(sessionId: string, destination: KanbanColumnId): void {
+    const board = this.props.boardRef.current;
+    const header = board?.querySelector<HTMLElement>(`[data-kanban-header="${destination}"]`);
+    if (!board || !header || visibility(header.getBoundingClientRect(), board) === 'hidden') return;
+    // The header doubles as the cue's anchor: if it unmounts (rail expanded), the cue is dropped.
+    this.setCue(sessionId, header, header, destination);
+  }
+
+  private setCue(sessionId: string, card: HTMLElement, target: HTMLElement, destination: KanbanColumnId): void {
     this.clearCue(sessionId);
     target.dataset.kanbanArrival = destination;
     const timer = window.setTimeout(() => this.clearCue(sessionId), CUE_MS);

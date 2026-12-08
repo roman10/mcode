@@ -48,3 +48,61 @@ it('labels the ended-session actions', () => {
   fireEvent.click(del);
   expect(onDelete).toHaveBeenCalledWith(session.sessionId);
 });
+
+function renderSession(overrides: Parameters<typeof makeSession>[0], shortTime = '') {
+  const session = makeSession(overrides);
+  useSessionStore.getState().setSessions([session]);
+  render(
+    <TooltipProvider>
+      <SessionCard
+        sessionId={session.sessionId} shortTime={shortTime} isSelected={false} hasTile={false}
+        onSelect={vi.fn()} onRename={vi.fn()} onHandoff={vi.fn()}
+        onDoubleClick={vi.fn()} onKill={vi.fn()} onDelete={vi.fn()}
+      />
+    </TooltipProvider>,
+  );
+  return session;
+}
+
+it('shows the attention reason as visible text for sessions that need you', () => {
+  const reason = 'Permission: Bash — rm -rf node_modules && npm install';
+  renderSession({ status: 'waiting', attentionLevel: 'action', attentionReason: reason });
+  const text = screen.getByText(reason);
+  expect(text.getAttribute('title')).toBe(reason);
+  expect(text.className).toContain('text-status-attention');
+  expect(text.className).toContain('truncate');
+});
+
+it('does not show a stale reason once attention is cleared', () => {
+  renderSession({ attentionLevel: 'none', attentionReason: 'old ask' });
+  expect(screen.queryByText('old ask')).toBeNull();
+});
+
+it('shows the project name instead of the full cwd, keeping the path on hover', () => {
+  renderSession({ cwd: '/Users/me/code/storefront/web', projectPath: '/Users/me/code/storefront' });
+  const location = screen.getByText('storefront');
+  expect(location.getAttribute('title')).toBe('/Users/me/code/storefront/web');
+  expect(screen.queryByText('/Users/me/code/storefront/web')).toBeNull();
+});
+
+it('shows the compact time with the absolute start time on hover', () => {
+  const startedAt = new Date(2026, 11, 8, 9, 5).toISOString();
+  renderSession({ startedAt }, '2d');
+  const time = screen.getByText('2d');
+  expect(time.tagName).toBe('TIME');
+  expect(time.getAttribute('title')).toBe(`Started ${new Date(startedAt).toLocaleString()}`);
+});
+
+it('truncates a long last tool instead of squeezing the project name', () => {
+  const tool = 'mcp__mcode-devtools__terminal_wait_for_content_extremely_long';
+  renderSession({ cwd: '/work/storefront', lastTool: tool });
+  expect(screen.getByText('storefront').className).toContain('shrink-0');
+  const chip = screen.getByText(tool);
+  expect(chip.className).toContain('truncate');
+  expect(chip.className).not.toContain('shrink-0');
+});
+
+it('draws the status as a glyph with an accessible name', () => {
+  renderSession({ status: 'idle' });
+  expect(screen.getByRole('img', { name: 'Ready' }).querySelector('svg')).not.toBeNull();
+});

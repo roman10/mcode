@@ -69,6 +69,7 @@ interface LayoutState {
   viewMode: ViewMode;
   kanbanProjectSwitcher: KanbanProjectSwitcher;
   kanbanProject: string | null; // null shows All Sessions
+  kanbanCompletedCollapsed: boolean; // Completed column shown as a narrow rail; persisted preference, default true
   kanbanExpandedSessionId: string | null; // transient, not persisted
   kanbanOpenFiles: string[]; // transient, not persisted
   kanbanActiveFile: string | null; // transient, not persisted
@@ -102,6 +103,7 @@ interface LayoutState {
   setViewMode(mode: ViewMode): void;
   setKanbanProjectSwitcher(switcher: KanbanProjectSwitcher): void;
   setKanbanProject(projectPath: string | null): void;
+  setKanbanCompletedCollapsed(collapsed: boolean): void;
   expandKanbanSession(sessionId: string): void;
   clearKanbanExpand(): void;
   openKanbanFile(absolutePath: string): void;
@@ -295,6 +297,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   viewMode: 'tiles' as ViewMode,
   kanbanProjectSwitcher: 'dropdown',
   kanbanProject: null,
+  kanbanCompletedCollapsed: true,
   kanbanExpandedSessionId: null,
   kanbanOpenFiles: [],
   kanbanActiveFile: null,
@@ -476,6 +479,11 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   },
 
   setKanbanProject: (kanbanProject) => set({ kanbanProject }),
+
+  setKanbanCompletedCollapsed: (kanbanCompletedCollapsed) => {
+    set({ kanbanCompletedCollapsed });
+    window.mcode.preferences.set('kanbanCompletedCollapsed', String(kanbanCompletedCollapsed)).catch(console.error);
+  },
 
   expandKanbanSession: (sessionId) => set({ kanbanExpandedSessionId: sessionId }),
 
@@ -709,15 +717,17 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   },
 
   restore: async () => {
-    const [snapshot, viewModePref, showActivityTabPref, projectSwitcherPref] = await Promise.all([
+    const [snapshot, viewModePref, showActivityTabPref, projectSwitcherPref, completedCollapsedPref] = await Promise.all([
       window.mcode.layout.load(),
       window.mcode.preferences.get('viewMode'),
       window.mcode.preferences.get('showActivityTab'),
       window.mcode.preferences.get('kanbanProjectSwitcher'),
+      window.mcode.preferences.get('kanbanCompletedCollapsed'),
     ]);
     const viewMode: ViewMode = viewModePref === 'kanban' ? 'kanban' : 'tiles';
     const showActivityTab = showActivityTabPref === 'true';
     const kanbanProjectSwitcher: KanbanProjectSwitcher = projectSwitcherPref === 'tabs' ? 'tabs' : 'dropdown';
+    const kanbanCompletedCollapsed = completedCollapsedPref !== 'false';
     if (snapshot) {
       // Migrate: the stats dashboard used to live as a mosaic tile; strip any leftover leaf.
       const migratedTree = snapshot.mosaicTree
@@ -731,6 +741,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
         showActivityTab,
         viewMode,
         kanbanProjectSwitcher,
+        kanbanCompletedCollapsed,
       });
 
       // Restore terminal panel state
@@ -753,7 +764,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
         });
       }
     } else {
-      set({ viewMode, showActivityTab, kanbanProjectSwitcher });
+      set({ viewMode, showActivityTab, kanbanProjectSwitcher, kanbanCompletedCollapsed });
     }
   },
 

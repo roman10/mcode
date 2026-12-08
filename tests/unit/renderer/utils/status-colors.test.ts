@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   ATTENTION_BORDER_CLASSES,
-  ATTENTION_RING_CLASSES,
+  ATTENTION_CARD_CLASSES,
   ACTION_ATTENTION_GLOW,
   STATUS_COLORS,
+  STATUS_GLYPH_COLORS,
+  getStatusGlyph,
 } from '../../../../src/renderer/utils/status-colors';
 import { KANBAN_COLUMNS } from '../../../../src/renderer/components/Kanban/kanban-utils';
 
@@ -49,10 +51,48 @@ describe('status-colors', () => {
   it('keeps info-level attention distinguishable from action-level', () => {
     expect(ATTENTION_BORDER_CLASSES.info).toContain('border-l-status-attention/');
     expect(ATTENTION_BORDER_CLASSES.info).not.toBe(ATTENTION_BORDER_CLASSES.action);
-    expect(ATTENTION_RING_CLASSES.action).toContain('ring-status-attention');
-    expect(ATTENTION_RING_CLASSES.action).toContain('animate-pulse');
-    expect(ATTENTION_RING_CLASSES.info).toContain('ring-status-attention/');
-    expect(ATTENTION_RING_CLASSES.info).not.toContain('animate-pulse');
+  });
+
+  it('tints whole Kanban cards by attention level', () => {
+    expect(Object.keys(ATTENTION_CARD_CLASSES).sort()).toEqual(['action', 'info', 'none']);
+    expect(ATTENTION_CARD_CLASSES.action).toMatch(/border-status-attention\/\d+/);
+    expect(ATTENTION_CARD_CLASSES.action).toMatch(/bg-\[color-mix\(.*var\(--color-status-attention\)/);
+    expect(ATTENTION_CARD_CLASSES.info).toMatch(/border-status-attention\/\d+/);
+    expect(ATTENTION_CARD_CLASSES.info).not.toBe(ATTENTION_CARD_CLASSES.action);
+    expect(ATTENTION_CARD_CLASSES.none).toBe('');
+  });
+
+  it('never pulses status indicators forever', () => {
+    const all = [
+      ...Object.values(ATTENTION_BORDER_CLASSES),
+      ...Object.values(ATTENTION_CARD_CLASSES),
+      ...Object.values(STATUS_GLYPH_COLORS),
+    ].join(' ');
+    expect(all).not.toContain('animate-pulse');
+  });
+
+  it.each([
+    ['waiting', 'none', 'attention'],
+    ['active', 'action', 'attention'],
+    ['idle', 'action', 'attention'],
+    ['active', 'none', 'working'],
+    ['active', 'info', 'working'],
+    ['starting', 'none', 'starting'],
+    ['idle', 'none', 'ready'],
+    ['idle', 'info', 'ready'],
+    ['detached', 'none', 'detached'],
+    ['ended', 'none', 'ended'],
+  ] as const)('maps %s + %s attention to the %s glyph', (status, attention, glyph) => {
+    expect(getStatusGlyph(status, attention)).toBe(glyph);
+  });
+
+  it('colours each glyph with its status token', () => {
+    expect(STATUS_GLYPH_COLORS.attention).toBe('text-status-attention');
+    expect(STATUS_GLYPH_COLORS.working).toBe('text-status-working');
+    expect(STATUS_GLYPH_COLORS.starting).toBe('text-status-starting');
+    expect(STATUS_GLYPH_COLORS.ready).toBe('text-status-ready');
+    expect(STATUS_GLYPH_COLORS.detached).toBe('text-status-detached');
+    expect(STATUS_GLYPH_COLORS.ended).toBe('text-status-ended');
   });
 
   it('draws the action-attention toolbar glow in the attention colour', () => {

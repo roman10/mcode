@@ -918,12 +918,13 @@ export function registerLayoutTools(
   });
 
   server.registerTool('kanban_get_columns', {
-    description: 'Get the kanban board state: expandedSessionId and columns (needs-attention, working, ready, completed) with their sessions',
+    description: 'Get the kanban board state: expandedSessionId, completedCollapsed (Completed column shown as a rail) and columns (needs-attention, working, ready, completed) with their sessions. Completed sessions are listed even while the rail is collapsed.',
     annotations: { readOnlyHint: true },
   }, async () => {
     try {
       const result = await queryRenderer<{
         expandedSessionId: string | null;
+        completedCollapsed: boolean;
         columns: Record<string, Array<{ sessionId: string; label: string; status: string; attentionLevel: string }>>;
       }>(
         ctx.mainWindow,
@@ -952,6 +953,51 @@ export function registerLayoutTools(
       await queryRenderer(ctx.mainWindow, 'kanban-expand-session', { sessionId });
       return {
         content: [{ type: 'text', text: `Expanded session ${sessionId} in kanban view` }],
+      };
+    } catch (err) {
+      return {
+        content: [{ type: 'text', text: `Failed: ${err instanceof Error ? err.message : String(err)}` }],
+        isError: true,
+      };
+    }
+  });
+
+  server.registerTool('kanban_get_completed_collapsed', {
+    description: 'Get whether the kanban Completed column is collapsed to a narrow rail. Returns JSON { collapsed, railRendered, columnRendered }; the *Rendered flags report what is in the DOM (both false unless the board is visible).',
+    annotations: { readOnlyHint: true },
+  }, async () => {
+    try {
+      const result = await queryRenderer<{ collapsed: boolean; railRendered: boolean; columnRendered: boolean }>(
+        ctx.mainWindow,
+        'kanban-get-completed-collapsed',
+        {},
+      );
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result) }],
+      };
+    } catch (err) {
+      return {
+        content: [{ type: 'text', text: `Failed: ${err instanceof Error ? err.message : String(err)}` }],
+        isError: true,
+      };
+    }
+  });
+
+  server.registerTool('kanban_set_completed_collapsed', {
+    description: 'Collapse the kanban Completed column to a narrow rail (true) or expand it to a normal column (false). Persisted as a preference.',
+    annotations: { readOnlyHint: false },
+    inputSchema: {
+      collapsed: z.boolean().describe('true = narrow rail, false = full column'),
+    },
+  }, async ({ collapsed }) => {
+    try {
+      const result = await queryRenderer<{ collapsed: boolean }>(
+        ctx.mainWindow,
+        'kanban-set-completed-collapsed',
+        { collapsed },
+      );
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result) }],
       };
     } catch (err) {
       return {

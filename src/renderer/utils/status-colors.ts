@@ -31,11 +31,49 @@ export const ATTENTION_BORDER_CLASSES: Record<SessionAttentionLevel, string> = {
   none: '',
 };
 
-/** Ring drawn around the status dot (StatusBadge). Action-level also pulses. */
-export const ATTENTION_RING_CLASSES: Record<SessionAttentionLevel, string> = {
-  action: 'ring-2 ring-status-attention/80 animate-pulse',
-  info: 'ring-2 ring-status-attention/40',
+/**
+ * Whole-card tint for a Kanban card that needs attention: action-level gets an
+ * amber border and a faint amber wash so the column reads at a glance;
+ * info-level only a faint amber border.
+ */
+export const ATTENTION_CARD_CLASSES: Record<SessionAttentionLevel, string> = {
+  // Elevated card surface with a 6% amber wash (a plain /5 tint would sit on
+  // the darker board ground instead of the card surface).
+  action: 'border-status-attention/45 bg-[color-mix(in_oklab,var(--color-status-attention)_6%,var(--color-bg-elevated))]',
+  info: 'border-status-attention/25',
   none: '',
+};
+
+/**
+ * Shape of the status indicator, so state reads without colour:
+ *   attention        ring with a filled centre (waiting / action attention)
+ *   working/starting spinning arc (starting is the dashed variant)
+ *   ready            check
+ *   detached / ended hollow circle
+ */
+export type StatusGlyphKind = 'attention' | 'working' | 'starting' | 'ready' | 'detached' | 'ended';
+
+/** Same precedence as the Kanban columns: action attention or waiting → attention. */
+export function getStatusGlyph(status: SessionStatus, attentionLevel: SessionAttentionLevel): StatusGlyphKind {
+  if (attentionLevel === 'action') return 'attention';
+  switch (status) {
+    case 'waiting': return 'attention';
+    case 'starting': return 'starting';
+    case 'active': return 'working';
+    case 'idle': return 'ready';
+    case 'detached': return 'detached';
+    case 'ended': return 'ended';
+  }
+}
+
+/** Glyph colour (SVGs draw with currentColor). */
+export const STATUS_GLYPH_COLORS: Record<StatusGlyphKind, string> = {
+  attention: STATUS_COLORS.waiting.text,
+  working: STATUS_COLORS.active.text,
+  starting: STATUS_COLORS.starting.text,
+  ready: STATUS_COLORS.idle.text,
+  detached: STATUS_COLORS.detached.text,
+  ended: STATUS_COLORS.ended.text,
 };
 
 /** Bottom inset glow on a tile toolbar whose session has action-level attention. */

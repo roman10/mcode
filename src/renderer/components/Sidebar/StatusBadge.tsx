@@ -1,5 +1,7 @@
+import { useEffect, useRef } from 'react';
 import type { SessionStatus, SessionAttentionLevel } from '@shared/types';
-import { ATTENTION_RING_CLASSES, STATUS_COLORS } from '../../utils/status-colors';
+import { getStatusGlyph } from '../../utils/status-colors';
+import StatusGlyph from './StatusGlyph';
 import Tooltip from '../shared/Tooltip';
 
 interface StatusBadgeProps {
@@ -9,14 +11,33 @@ interface StatusBadgeProps {
   size?: 'sm' | 'md';
 }
 
-function buildTooltipContent(
+const STATUS_LABELS: Record<SessionStatus, string> = {
+  starting: 'Starting',
+  active: 'Working',
+  idle: 'Ready',
+  waiting: 'Waiting for you',
+  detached: 'Detached',
+  ended: 'Ended',
+};
+
+const GLYPH_SIZE = { sm: 12, md: 14 } as const;
+
+/** One-shot emphasis when action-level attention arrives (replaces the old infinite pulse). */
+const ARRIVAL_KEYFRAMES: Keyframe[] = [
+  { transform: 'scale(1)' },
+  { transform: 'scale(1.6)' },
+  { transform: 'scale(1)' },
+];
+const ARRIVAL_MS = 600;
+
+function buildStatusLabel(
   status: SessionStatus,
   attentionLevel: SessionAttentionLevel,
   attentionReason?: string | null,
 ): string {
-  const label = status.charAt(0).toUpperCase() + status.slice(1);
-  if (attentionReason) return `${label} — ${attentionReason}`;
-  if (attentionLevel !== 'none') return `${label} (${attentionLevel} attention)`;
+  const label = attentionLevel === 'action' && status !== 'waiting' ? 'Needs you' : STATUS_LABELS[status];
+  if (attentionReason && attentionLevel !== 'none') return `${label} — ${attentionReason}`;
+  if (attentionLevel === 'info') return `${label} (info attention)`;
   return label;
 }
 
@@ -26,14 +47,29 @@ function StatusBadge({
   attentionReason,
   size = 'sm',
 }: StatusBadgeProps): React.JSX.Element {
-  const dotSize = size === 'sm' ? 'w-2 h-2' : 'w-2.5 h-2.5';
-  const ringClass = ATTENTION_RING_CLASSES[attentionLevel] ?? '';
+  const ref = useRef<HTMLSpanElement>(null);
+  const glyph = getStatusGlyph(status, attentionLevel);
+  const label = buildStatusLabel(status, attentionLevel, attentionReason);
+  const isAction = attentionLevel === 'action';
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!isAction || !el || typeof el.animate !== 'function') return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    el.animate(ARRIVAL_KEYFRAMES, { duration: ARRIVAL_MS, easing: 'ease-out', iterations: 1 });
+  }, [isAction]);
 
   return (
-    <Tooltip content={buildTooltipContent(status, attentionLevel, attentionReason)} side="right">
+    <Tooltip content={label} side="right">
       <span
-        className={`shrink-0 rounded-full ${dotSize} ${STATUS_COLORS[status].dot} ${ringClass}`}
-      />
+        ref={ref}
+        role="img"
+        aria-label={label}
+        data-status-glyph={glyph}
+        className="inline-flex shrink-0 items-center justify-center"
+      >
+        <StatusGlyph kind={glyph} size={GLYPH_SIZE[size]} />
+      </span>
     </Tooltip>
   );
 }

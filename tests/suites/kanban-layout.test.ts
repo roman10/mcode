@@ -16,6 +16,8 @@ import {
   waitForAttention,
   waitForKanbanColumn,
   waitForKanbanCollapse,
+  getKanbanCompletedCollapsed,
+  setKanbanCompletedCollapsed,
   type SessionInfo,
   resetTestState,
   sleep,
@@ -211,6 +213,58 @@ describe('kanban layout', () => {
 
     const tree = await client.callToolText('layout_get_tree');
     expect(tree).toContain(`session:${session.sessionId}`);
+  });
+
+  it('collapses Completed to a rail and still reports completed sessions', async () => {
+    await setViewMode(client, 'kanban');
+    await waitForViewMode(client, 'kanban');
+    await collapseKanban(client);
+    const original = await getKanbanCompletedCollapsed(client);
+
+    try {
+      const session = await createLiveClaudeTestSession(client);
+      sessionIds.push(session.sessionId);
+      // Keep the ended session around (resumable sessions are not auto-deleted).
+      await injectHookEvent(client, session.sessionId, 'SessionStart', {
+        claudeSessionId: `kanban-rail-test-${Date.now()}`,
+      });
+
+      await setKanbanCompletedCollapsed(client, true);
+      await pollUntil(
+        async () => (await getKanbanCompletedCollapsed(client)).railRendered,
+        5000,
+        'Timeout waiting for the Completed rail to render',
+      );
+      const collapsed = await getKanbanCompletedCollapsed(client);
+      expect(collapsed).toEqual({ collapsed: true, railRendered: true, columnRendered: false });
+
+      // Ending a session while collapsed: it is still reported in the completed column.
+      await killAndWaitEnded(client, session.sessionId);
+      await waitForKanbanColumn(client, session.sessionId, 'completed');
+      const state = await getKanbanState(client);
+      expect(state.completedCollapsed).toBe(true);
+      expect(state.columns['completed']?.map((s) => s.sessionId)).toContain(session.sessionId);
+
+      await setKanbanCompletedCollapsed(client, false);
+      await pollUntil(
+        async () => (await getKanbanCompletedCollapsed(client)).columnRendered,
+        5000,
+        'Timeout waiting for the Completed column to render',
+      );
+      expect(await getKanbanCompletedCollapsed(client)).toEqual({
+        collapsed: false, railRendered: false, columnRendered: true,
+      });
+      expect((await getKanbanState(client)).completedCollapsed).toBe(false);
+
+      // The preference survives a tiles round trip.
+      await setViewMode(client, 'tiles');
+      await waitForViewMode(client, 'tiles');
+      await setViewMode(client, 'kanban');
+      await waitForViewMode(client, 'kanban');
+      expect((await getKanbanCompletedCollapsed(client)).collapsed).toBe(false);
+    } finally {
+      await setKanbanCompletedCollapsed(client, original.collapsed);
+    }
   });
 
   it('removes tile from mosaic when session is killed in kanban mode', async () => {

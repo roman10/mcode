@@ -10,6 +10,17 @@ export function getProjectName(path: string): string {
   return basename(path.replaceAll('\\', '/')) || path;
 }
 
+/**
+ * Short "where is this session" label for cards: the project (repo) name,
+ * or the cwd's folder name when the session has no project. Callers keep the
+ * full cwd in a `title` for hover.
+ */
+export function getSessionLocationLabel(session: SessionInfo): string {
+  const project = getSessionProject(session);
+  if (project) return getProjectName(project);
+  return basename(session.cwd.replaceAll('\\', '/')) || session.cwd;
+}
+
 export function getProjectOptions(paths: string[]): { path: string; label: string }[] {
   const names = paths.map(getProjectName);
   const counts = new Map<string, number>();
