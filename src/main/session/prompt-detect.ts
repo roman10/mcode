@@ -84,7 +84,8 @@ export function isAtUserChoice(rawBufferTail: string): boolean {
   const lastPrompt = clean.lastIndexOf('❯');
   if (lastPrompt === -1) return false;
   const afterPrompt = clean.slice(lastPrompt, lastPrompt + 50);
-  return /❯\s+\d+\./.test(afterPrompt);
+  // \s* not \s+: after stripping ANSI, a cursor-forward escape can leave "❯1." with no space.
+  return /❯\s*\d+\./.test(afterPrompt);
 }
 
 /**

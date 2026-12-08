@@ -31,7 +31,7 @@ function ActivityLine({ session, testId = 'session-activity', className = '' }: 
     >
       {activity.verb && <span className="shrink-0 text-text-muted">{activity.verb}</span>}
       {activity.target && (
-        <span className="min-w-0 truncate rounded bg-bg-primary px-1 font-mono">{activity.target}</span>
+        <span className="min-w-0 truncate rounded bg-bg-primary px-1 font-mono text-text-secondary">{activity.target}</span>
       )}
       {activity.state === 'failed' && <span className="shrink-0 text-danger">failed</span>}
     </span>

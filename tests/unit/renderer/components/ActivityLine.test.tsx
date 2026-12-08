@@ -35,6 +35,8 @@ describe('ActivityLine', () => {
     const chip = screen.getByText('pnpm test partner');
     expect(chip.className).toContain('font-mono');
     expect(chip.className).toContain('bg-bg-primary');
+    // Sets its own colour: hosts such as the tile header set none, so it would inherit a dark default.
+    expect(chip.className).toContain('text-text-secondary');
     expect(chip.className).toContain('truncate');
     expect(chip.className).toContain('min-w-0');
     expect(chip.className).not.toContain('shrink-0');

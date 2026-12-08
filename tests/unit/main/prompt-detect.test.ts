@@ -69,6 +69,13 @@ describe('isAtUserChoice', () => {
     expect(isAtUserChoice(menu)).toBe(true);
   });
 
+  it('detects a menu whose cursor is not followed by a space in the raw stream (Write/Edit dialog)', () => {
+    // Claude positions the option text with cursor-forward escapes, so once ANSI is stripped
+    // the stream reads "❯1. Yes". Seen live in the "Do you want to create note.txt?" dialog.
+    const menu = 'Do you want to create note.txt?❯1. Yes   2. Yes, and switch to accept edits   3. NoTab to amend';
+    expect(isAtUserChoice(menu)).toBe(true);
+  });
+
   it('rejects a normal prompt without choices', () => {
     expect(isAtUserChoice('❯ ')).toBe(false);
   });
