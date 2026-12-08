@@ -355,3 +355,30 @@ describe('PermissionRegistry PreToolUse correlation', () => {
     expect(holdBash(registry).pending.toolUseId).toBeNull();
   });
 });
+
+describe('lifecycle log', () => {
+  it('carries ids, tool name and outcome only: never the input or its command summary', () => {
+    const lines: Array<Record<string, unknown>> = [];
+    const registry = makeRegistry({ log: (_message, data) => lines.push(data) });
+    const view = registry.hold({
+      sessionId: 's1',
+      toolName: 'Bash',
+      summary: 'Run deploy --token hunter2',
+      toolInput: { command: 'deploy --token hunter2' },
+      promptId: null,
+      cwd: '/repo',
+      responder: fakeResponder(),
+    });
+    registry.respond('s1', view.requestId, 'deny');
+
+    expect(lines.length).toBeGreaterThanOrEqual(2);
+    for (const line of lines) {
+      expect(line).not.toHaveProperty('toolInput');
+      expect(line).not.toHaveProperty('summary');
+      expect(JSON.stringify(line)).not.toContain('hunter2');
+      expect(line.requestId).toBe(view.requestId);
+      expect(line.toolName).toBe('Bash');
+    }
+    expect(lines.at(-1)!.decision).toBe('deny');
+  });
+});

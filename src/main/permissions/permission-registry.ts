@@ -328,9 +328,14 @@ export class PermissionRegistry {
 
   private log(message: string, details: PendingPermission & { reason?: string; decision?: string }): void {
     if (!this.opts.log) return;
-    // Never the input itself.
-    const { toolInput: _input, ...rest } = details;
-    void _input;
-    this.opts.log(message, rest);
+    // Ids, tool name and outcome only: never the input, nor the one-line
+    // summary derived from it (a command line can still carry a secret the
+    // redaction patterns do not know).
+    const { requestId, sessionId, toolName, toolUseId, tooLarge, inputBytes, createdAt, reason, decision } = details;
+    this.opts.log(message, {
+      requestId, sessionId, toolName, toolUseId, tooLarge, inputBytes, createdAt,
+      ...(reason ? { reason } : {}),
+      ...(decision ? { decision } : {}),
+    });
   }
 }
