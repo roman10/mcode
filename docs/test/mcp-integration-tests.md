@@ -64,6 +64,7 @@ tests/
 │   ├── hook-config        # Hook config merge/remove logic (unit)
 │   ├── hook-integration   # Hook event lifecycle, HTTP errors
 │   ├── session-activity   # Activity line: tool summary in session state, sidebar, kanban, tile header
+│   ├── permission-requests # Allow / Deny for held Claude permission prompts (real HTTP hook round-trips)
 │   ├── attention-system   # Attention levels, priority, clearing
 │   ├── task-queue         # Task CRUD, update, dispatch, scheduling
 │   ├── commit-tracking    # Commit stats, heatmap, streaks, cadence
@@ -165,7 +166,7 @@ Common failure modes:
 
 ## MCP Tools Used
 
-101 tools across 16 categories. Each test case lists the tools it exercises.
+103 tools across 17 categories. Each test case lists the tools it exercises.
 
 | Category | Tools |
 |----------|-------|
@@ -185,6 +186,7 @@ Common failure modes:
 | **Token** (6) | `tokens_get_session_usage`, `tokens_get_daily_usage`, `tokens_get_model_breakdown`, `tokens_get_weekly_trend`, `tokens_get_heatmap`, `tokens_refresh` |
 | **Git** (10) | `git_get_status`, `git_get_all_statuses`, `git_get_diff_content`, `git_stage_file`, `git_unstage_file`, `git_discard_file`, `git_stage_all`, `git_unstage_all`, `git_discard_all`, `git_open_diff_viewer` |
 | **Snippet** (1) | `snippet_list` |
+| **Permission** (2) | `permission_list_pending` (all builds; tool input only for test sessions), `permission_respond` (dev builds only; refuses non-test sessions) |
 
 ---
 
@@ -835,18 +837,42 @@ Uses a fake UUID `00000000-0000-0000-0000-000000000000` for all calls.
 | 6 | redacts secrets and never stores the raw input | `hook_inject_event` | `GITHUB_TOKEN=*** gh pr list`; the token appears nowhere in the session JSON |
 | 7 | clears on the next user prompt | `hook_inject_event`, `layout_get_tile_header_state` | UserPromptSubmit clears `lastActivity` and `lastTool`; tile activity becomes null |
 
+### 44. Permission Requests (Allow / Deny)
+
+**File**: `tests/suites/permission-requests.test.ts`
+**What it verifies**: Claude permission prompts held open by the hook server and answered from mcode. The suite acts as Claude: it POSTs a real `PermissionRequest` to the hook server (port from `app_get_hook_runtime`, header `X-Mcode-Session-Id`), keeps the request open, answers through `permission_respond` (or the tile banner's button) and asserts the HTTP response body Claude would receive.
+
+**Setup**: A fresh live Claude test session per test (`createLiveClaudeTestSession`).
+
+**Injected events**: `hook_inject_event` has no HTTP request to answer, so an injected `PermissionRequest` updates status / attention as before but is never held (existing suites keep their expectations); test 9 pins this.
+
+| # | Test | MCP tools | What it checks |
+|---|------|-----------|----------------|
+| 1 | holds a PermissionRequest open and Allow answers it | direct HTTP, `permission_list_pending`, `session_get_status`, `kanban_get_columns`, `permission_respond` | Request stays pending; listed with summary, full input (test session) and the `tool_use_id` of the preceding PreToolUse; session `waiting` / `action`; Kanban card reports `allowOffered` and title "Run command"; Allow → body is the `allow` decision; list empty afterwards |
+| 2 | Deny answers with a deny decision and the fixed message | direct HTTP, `permission_respond` | Body is the `deny` decision with "The user denied this tool call in mcode." |
+| 3 | rejects a second answer and an unknown id | direct HTTP, `permission_respond` | Unknown id and second answer → `not-pending`; exactly one response delivered |
+| 4 | releases with {} when the tool finished | direct HTTP | PostToolUse with the correlated `tool_use_id` → held response `{}` |
+| 5 | releases every held request with {} on Stop | direct HTTP, `permission_list_pending` | Two queued requests both answered `{}` |
+| 6 | releases with {} when the session is killed | direct HTTP, `session_kill` | Held response `{}` |
+| 7 | answers ExitPlanMode / AskUserQuestion immediately with {} | direct HTTP, `permission_list_pending` | Never held; plan-response flow unchanged |
+| 8 | answers a request correlated only by Claude session id immediately | `hook_inject_event`, `session_get_status`, direct HTTP | No `X-Mcode-Session-Id` header → `{}` at once, not held |
+| 9 | never holds an injected PermissionRequest | `hook_inject_event`, `permission_list_pending` | Status `waiting`, attention `action`, nothing pending |
+| 10 | answers a Codex session's PermissionRequest immediately | `session_create`, direct HTTP | `{}` at once; only Claude sessions are held |
+| 11 | the tile banner's Allow button answers the held request | `layout_get_tile_header_state`, `window_execute_js` | Banner reports an armed Allow for the request; clicking it → body is the `allow` decision |
+| 12 | permission_respond refuses a session that is not a test session | `session_create` (isTest=false), `permission_respond`, `session_kill`, `session_delete` | `isError`, "not a test session" |
+
 ---
 
 ## Coverage Summary
 
-Current inventory: **63 suites** and **323 `it(...)` / `it.skipIf(...)` test cases** under `tests/suites` (not every suite has a numbered section above).
+Current inventory: **64 suites** and **335 `it(...)` / `it.skipIf(...)` test cases** under `tests/suites` (not every suite has a numbered section above).
 
 | Feature Area | Representative suites | Key behaviors verified |
 |-------------|-----------------------|------------------------|
 | Session lifecycle and metadata | 1, 2, 17, 18, 29, 30, 31 | Create, status transitions, list, label, PTY info, kill/delete flows, error handling, account assignment, label source rules, model persistence |
 | Layout and navigation | 3, 4, 5, 6, 7, 8, 9, 36, 37, 41, 42, 43 | Tile lifecycle, kanban grouping, sidebar state, tab/filter behavior, page scroll regression coverage, terminal panel resize |
 | Terminal and window tools | 10, 11, 12, 13 | Terminal I/O, resize, signals, clipboard actions, file drop, screenshots, window bounds and resize |
-| App and hook runtime | 14, 15, 16, 19, 20, 21, 22 | App metadata, sleep prevention, startup bridge, permission mode checks, hook config, hook lifecycle integration, attention behavior |
+| App and hook runtime | 14, 15, 16, 19, 20, 21, 22, 44 | App metadata, sleep prevention, startup bridge, permission mode checks, hook config, hook lifecycle integration, attention behavior, answering held permission prompts |
 | Tasking and analytics | 23, 24, 26, 33 | Task CRUD/reordering/dispatch, commit tracking, token usage, concurrent task dispatch |
 | File, git, and snippets | 25, 27, 28, 34 | File list/read/write, git status and diff access, snippet parsing, file search |
 | Session persistence and agent-specific flows | 35, 38, 39, 40 | Detach/reconcile cycle, auto mode persistence, Codex session creation, Codex resume semantics |
