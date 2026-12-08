@@ -42,10 +42,10 @@ it('never shrinks the action buttons', () => {
   expect(actions.className).toContain('shrink-0');
 });
 
-it('colours status text by the shared palette (active green, idle blue)', () => {
+it('colours status text by the shared palette (active working, idle ready)', () => {
   renderToolbar('active');
-  expect(screen.getByText('Active').className).toContain('text-green-400');
+  expect(screen.getByText('Active').className).toContain('text-status-working');
   cleanup();
   renderToolbar('idle');
-  expect(screen.getByText('Idle').className).toContain('text-blue-400');
+  expect(screen.getByText('Idle').className).toContain('text-status-ready');
 });

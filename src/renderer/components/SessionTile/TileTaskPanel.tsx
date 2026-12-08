@@ -7,10 +7,10 @@ import type { Task, TaskStatus } from '@shared/types';
 import Tooltip from '../shared/Tooltip';
 
 const statusColors: Record<TaskStatus, string> = {
-  pending: 'bg-amber-400',
-  dispatched: 'bg-green-400',
-  completed: 'bg-blue-400',
-  failed: 'bg-red-400',
+  pending: 'bg-text-muted',
+  dispatched: 'bg-status-working',
+  completed: 'bg-success',
+  failed: 'bg-danger',
 };
 
 interface TileTaskItemProps {
@@ -42,9 +42,9 @@ function TileTaskItem({ task, isFirst, isLast }: TileTaskItemProps): React.JSX.E
         </Tooltip>
         {task.planModeAction != null && (
           <span className={`text-xs shrink-0 ${
-            task.planModeAction.action === 'auto-accept' ? 'text-green-400' :
-            task.planModeAction.action === 'manual-approve' ? 'text-blue-400' :
-            'text-amber-400'
+            task.planModeAction.action === 'auto-accept' ? 'text-success' :
+            task.planModeAction.action === 'manual-approve' ? 'text-info' :
+            'text-warning'
           }`}>
             {task.planModeAction.action === 'auto-accept' ? 'Auto-accept:' :
              task.planModeAction.action === 'manual-approve' ? 'Manual:' :
@@ -85,7 +85,7 @@ function TileTaskItem({ task, isFirst, isLast }: TileTaskItemProps): React.JSX.E
               <Pencil size={12} strokeWidth={1.5} />
             </button>
             <button
-              className="text-text-muted hover:text-red-400 p-0.5 transition-colors"
+              className="text-text-muted hover:text-danger p-0.5 transition-colors"
               onClick={() => cancelTask(task.id).catch(() => {})}
               title="Delete task"
             >
@@ -94,7 +94,7 @@ function TileTaskItem({ task, isFirst, isLast }: TileTaskItemProps): React.JSX.E
           </div>
         )}
         {!isPending && (
-          <span className="text-xs text-green-400 shrink-0">
+          <span className="text-xs text-success shrink-0">
             Running
           </span>
         )}
@@ -171,10 +171,10 @@ function TileTaskPanel({
       <div className="border-b border-border-default bg-bg-secondary shrink-0">
         {/* Plan mode banner */}
         {showPlanModeBanner && (
-          <div className="flex items-center justify-between px-3 py-1.5 border-b border-border-default/50 bg-red-950/20">
-            <span className="text-xs text-red-400">Needs response</span>
+          <div className="flex items-center justify-between px-3 py-1.5 border-b border-border-default/50 bg-status-attention/10">
+            <span className="text-xs text-status-attention">Needs response</span>
             <button
-              className="text-xs text-red-400 hover:text-red-300 transition-colors"
+              className="text-xs text-status-attention hover:text-text-primary transition-colors"
               onClick={() => openCreateTaskDialog({ taskType: 'planResponse', targetSessionId: sessionId, cwd: session?.cwd })}
             >
               Queue response ›

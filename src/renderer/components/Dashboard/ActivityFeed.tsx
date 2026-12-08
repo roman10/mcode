@@ -2,31 +2,25 @@ import { useEffect, useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { useNonTerminalSessionEntries } from '../../stores/session-store';
 import type { HookEvent } from '@shared/types';
+import { STATUS_COLORS } from '../../utils/status-colors';
 import { KNOWN_HOOK_EVENTS } from '@shared/constants';
 import SearchableSelect from '../shared/SearchableSelect';
 import Tooltip from '../shared/Tooltip';
 
 const MAX_EVENTS = 200;
 
+/** Hook event chips: semantic where the event has a meaning, categorical otherwise. */
 const EVENT_COLORS: Record<string, string> = {
-  SessionStart: 'bg-green-800 text-green-200',
-  SessionEnd: 'bg-gray-700 text-gray-300',
-  PreToolUse: 'bg-blue-800 text-blue-200',
-  PostToolUse: 'bg-blue-900 text-blue-300',
-  PostToolUseFailure: 'bg-red-800 text-red-200',
-  Stop: 'bg-amber-800 text-amber-200',
-  PermissionRequest: 'bg-orange-800 text-orange-200',
-  Notification: 'bg-purple-800 text-purple-200',
+  SessionStart: 'bg-success/15 text-success',
+  SessionEnd: 'bg-series-grey/15 text-series-grey',
+  PreToolUse: 'bg-series-blue/15 text-series-blue',
+  PostToolUse: 'bg-series-sky/15 text-series-sky',
+  PostToolUseFailure: 'bg-danger/15 text-danger',
+  Stop: 'bg-series-teal/15 text-series-teal',
+  PermissionRequest: 'bg-status-attention/15 text-status-attention',
+  Notification: 'bg-series-purple/15 text-series-purple',
 };
-
-const STATUS_COLORS: Record<string, string> = {
-  starting: 'text-amber-400',
-  active: 'text-green-400',
-  idle: 'text-blue-400',
-  waiting: 'text-red-400',
-  detached: 'text-neutral-400',
-  ended: 'text-neutral-500',
-};
+const FALLBACK_EVENT_COLOR = 'bg-series-grey/15 text-series-grey';
 
 function formatRelativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -139,7 +133,7 @@ function ActivityFeed(): React.JSX.Element {
             <Tooltip content="Clear all activities" side="bottom">
               <button
                 type="button"
-                className="w-5 h-5 flex items-center justify-center rounded text-text-muted hover:text-red-400 hover:bg-bg-elevated transition-colors"
+                className="w-5 h-5 flex items-center justify-center rounded text-text-muted hover:text-danger hover:bg-bg-elevated transition-colors"
                 onClick={handleClearAll}
               >
                 <Trash2 size={12} />
@@ -157,7 +151,7 @@ function ActivityFeed(): React.JSX.Element {
           </div>
         ) : (
           filtered.map((event, i) => {
-            const colorClass = EVENT_COLORS[event.hookEventName] ?? 'bg-gray-800 text-gray-300';
+            const colorClass = EVENT_COLORS[event.hookEventName] ?? FALLBACK_EVENT_COLOR;
 
             return (
               <div
@@ -181,7 +175,7 @@ function ActivityFeed(): React.JSX.Element {
 
                 {/* Session status after event */}
                 {event.sessionStatus && (
-                  <span className={`text-xs shrink-0 pt-0.5 ${STATUS_COLORS[event.sessionStatus] ?? 'text-text-muted'}`}>
+                  <span className={`text-xs shrink-0 pt-0.5 ${STATUS_COLORS[event.sessionStatus]?.text ?? 'text-text-muted'}`}>
                     {event.sessionStatus}
                   </span>
                 )}

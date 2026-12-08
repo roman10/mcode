@@ -59,14 +59,14 @@ On the **Sessions tab**, action buttons appear in the sidebar header: Close all 
 
 The session list shows all sessions grouped by last-activity date (Today, Yesterday, then by date), most-recent first within each group:
 
-- **Green dot** — Active session (the agent is actively working)
-- **Blue dot** — Idle (session is waiting for input)
-- **Red dot** — Waiting (e.g., awaiting permission approval)
-- **Amber dot** — Starting (session is initializing)
-- **Neutral dot** — Detached (PTY connection lost, e.g., after an unclean shutdown; the process may still be running)
+- **Amber dot** — Waiting: needs you (e.g., awaiting permission approval)
+- **Blue dot** — Active session (the agent is working)
+- **Light blue dot** — Starting (session is initializing)
+- **Green dot** — Idle: ready (session is waiting for a prompt)
+- **Light gray dot** — Detached (PTY connection lost, e.g., after an unclean shutdown; the process may still be running)
 - **Gray dot** — Ended (session has terminated)
 
-Sessions with raised attention show a colored left border (red for action, amber for info) to draw your eye. See [Attention & Tasks](attention-and-tasks.md) for details.
+Amber always means "needs you"; red is reserved for errors and destructive actions. Sessions with raised attention show an amber left border (solid for action, faded for info) to draw your eye. See [Attention & Tasks](attention-and-tasks.md) for details.
 
 You can resize the sidebar by dragging its right edge (200px–500px range).
 

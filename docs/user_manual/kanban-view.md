@@ -18,7 +18,7 @@ Sessions are grouped using their starting folder. Git subdirectories and linked 
 
 | Column | Color | Sessions shown |
 |---|---|---|
-| Needs Attention | Red | High/medium attention, or waiting for input |
+| Needs Attention | Amber | Action-level attention, or waiting for input |
 | Working | Blue | Starting or actively running |
 | Ready | Green | Idle (waiting for a prompt) |
 | Completed | Gray | Ended |
@@ -36,7 +36,7 @@ Each card shows:
 - Relative time since session started
 - Working directory
 - Last tool used (for running sessions) — the most recent tool call (e.g., `Read`, `Edit`, `Bash`), updated live
-- Attention border (red/amber/blue left border matching the [attention system](attention-and-tasks.md))
+- Attention border (amber left border — solid for action, faded for info — matching the [attention system](attention-and-tasks.md))
 
 ### Actions
 

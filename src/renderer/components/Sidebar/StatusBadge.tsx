@@ -1,5 +1,5 @@
 import type { SessionStatus, SessionAttentionLevel } from '@shared/types';
-import { STATUS_COLORS } from '../../utils/status-colors';
+import { ATTENTION_RING_CLASSES, STATUS_COLORS } from '../../utils/status-colors';
 import Tooltip from '../shared/Tooltip';
 
 interface StatusBadgeProps {
@@ -8,11 +8,6 @@ interface StatusBadgeProps {
   attentionReason?: string | null;
   size?: 'sm' | 'md';
 }
-
-const attentionRingColors: Record<string, string> = {
-  action: 'ring-red-400/80 animate-pulse',
-  info:   'ring-amber-400/80',
-};
 
 function buildTooltipContent(
   status: SessionStatus,
@@ -32,10 +27,7 @@ function StatusBadge({
   size = 'sm',
 }: StatusBadgeProps): React.JSX.Element {
   const dotSize = size === 'sm' ? 'w-2 h-2' : 'w-2.5 h-2.5';
-  const ringClass =
-    attentionLevel !== 'none'
-      ? `ring-2 ${attentionRingColors[attentionLevel]}`
-      : '';
+  const ringClass = ATTENTION_RING_CLASSES[attentionLevel] ?? '';
 
   return (
     <Tooltip content={buildTooltipContent(status, attentionLevel, attentionReason)} side="right">

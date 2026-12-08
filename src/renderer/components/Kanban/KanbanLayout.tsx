@@ -196,7 +196,7 @@ function KanbanLayout(): React.JSX.Element {
         {attentionCount > 0 && (
           <button
             type="button"
-            className="ml-auto rounded border border-red-400/25 bg-red-400/10 px-2 py-1 text-red-300 hover:border-red-400/60"
+            className="ml-auto rounded border border-status-attention/25 bg-status-attention/10 px-2 py-1 text-status-attention hover:border-status-attention/60"
             onClick={() => {
               setProject(null);
               requestAnimationFrame(() => {
