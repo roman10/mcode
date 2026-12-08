@@ -11,13 +11,14 @@ import {
   sleep,
 } from '../helpers';
 
-// Verifies that the terminal refits when TileTaskPanel's plan-mode banner
-// toggles on a maximized tile.
+// Verifies that the terminal refits when the tile's needs-you banner
+// (TileAttentionBanner; it absorbed TileTaskPanel's old plan-mode "Needs
+// response" banner) toggles on a maximized tile.
 //
 // Bug: when Claude Code presents a plan for review (ExitPlanMode tool ->
 // session-state-machine transitions to status='waiting' +
-// attentionReason='Waiting for your response'), TileTaskPanel inserts the
-// "Needs response" banner above the terminal. The sibling flex-1 div hosting
+// attentionReason='Waiting for your response'), the tile inserts the
+// "Needs you" banner above the terminal. The sibling flex-1 div hosting
 // TerminalInstance shrinks, but the only path that picked up that reflow was
 // the ResizeObserver, single-pass via setTimeout(safeFit, 0) - the same
 // transient-dimension failure mode b1773fd documented for the maximize fit.
@@ -81,7 +82,7 @@ describe('tile maximize plan-mode banner refit', () => {
     // Drive the session into plan-mode-review state. PreToolUse(ExitPlanMode)
     // sets lastTool; Stop with lastTool in USER_CHOICE_TOOLS transitions to
     // status='waiting' + attentionReason='Waiting for your response', which
-    // TileTaskPanel reads to render the "Needs response" banner above the
+    // TileAttentionBanner reads to render the "Needs you" banner above the
     // terminal.
     await injectHookEvent(client, sessionId, 'PreToolUse', {
       toolName: 'ExitPlanMode',
@@ -97,6 +98,12 @@ describe('tile maximize plan-mode banner refit', () => {
       'terminal_get_dimensions',
       { sessionId },
     );
+
+    const header = await client.callToolJson<{ bannerText: string | null }>(
+      'layout_get_tile_header_state',
+      { sessionId },
+    );
+    expect(header.bannerText).toBe('Needs you — Waiting for your response');
 
     // Banner inserts a flex child above the terminal -> flex-1 shrinks -> term
     // loses at least one row. Without the fix, term.rows would stay at
@@ -118,8 +125,7 @@ describe('tile maximize plan-mode banner refit', () => {
     expect(settled.cols).toBe(afterBanner.cols);
 
     // UserPromptSubmit on a waiting session transitions back to 'active' and
-    // clears the action-level attentionReason. TileTaskPanel hides the
-    // banner; the panel wrapper itself goes away (no tasks queued); flex-1
+    // clears the action-level attentionReason. The banner goes away; flex-1
     // grows back; term.rows must follow.
     await injectHookEvent(client, sessionId, 'UserPromptSubmit');
     await sleep(400);

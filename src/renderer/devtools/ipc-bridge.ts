@@ -124,6 +124,12 @@ export function initDevtoolsBridge(): void {
         result = tree ? getLeaves(tree) : [];
         break;
       }
+      case 'layout-tile-header-state': {
+        const { sessionId } = params as { sessionId: string };
+        const { readTileHeaderState } = await import('./tile-header-state');
+        result = readTileHeaderState(sessionId);
+        break;
+      }
       case 'layout-restore-from-maximize': {
         const { useLayoutStore } = await import('../stores/layout-store');
         useLayoutStore.getState().restoreFromMaximize();
