@@ -20,6 +20,7 @@ import { registerPromptHistoryTools } from './tools/prompt-history-tools';
 import { registerShellHistoryTools } from './tools/shell-history-tools';
 import { registerTodoTools } from './tools/todo-tools';
 import { registerTestTools } from './tools/test-tools';
+import { registerPermissionTools } from './tools/permission-tools';
 import type { McpServerContext } from './types';
 
 const DEFAULT_PORT = 7532;
@@ -36,6 +37,7 @@ function createServer(ctx: McpServerContext): McpServer {
   registerAppTools(server, ctx);
   registerLayoutTools(server, ctx);
   registerHookTools(server, ctx);
+  registerPermissionTools(server, ctx);
   registerTaskTools(server, ctx);
   registerCommitTools(server, ctx);
   registerGitTools(server, ctx);

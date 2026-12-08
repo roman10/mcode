@@ -20,6 +20,7 @@ export { registerGitChangesIpc } from './git-ipc';
 export { registerHookIpc } from './hooks-ipc';
 export { registerInputIpc } from './input-ipc';
 export { registerLayoutIpc } from './layout-ipc';
+export { registerPermissionIpc } from './permission-ipc';
 export { registerPreferencesIpc } from './preferences-ipc';
 export { registerPtyIpc } from './pty-ipc';
 export { registerQuotaIpc } from './quota-ipc';

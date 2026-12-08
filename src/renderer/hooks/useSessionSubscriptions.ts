@@ -3,6 +3,7 @@ import { useSessionStore } from '../stores/session-store';
 import { useLayoutStore } from '../stores/layout-store';
 import { useTaskStore } from '../stores/task-store';
 import { useSearchStore } from '../stores/search-store';
+import { usePermissionStore } from '../stores/permission-store';
 import { useTerminalPanelStore } from '../stores/terminal-panel-store';
 import { basename } from '../utils/path-utils';
 
@@ -144,5 +145,20 @@ export function useSessionSubscriptions(): void {
       useSearchStore.getState().handleEvent(event);
     });
     return unsub;
+  }, []);
+
+  // Claude permission prompts held open by main: subscribe first, then load
+  // the current list (IPC ordering makes whichever arrives last the newest).
+  useEffect(() => {
+    const { setRequests } = usePermissionStore.getState();
+    const unsub = window.mcode.permissions.onChanged(setRequests);
+    let cancelled = false;
+    window.mcode.permissions.list()
+      .then((requests) => { if (!cancelled) setRequests(requests); })
+      .catch(() => { /* main not ready: the next push fills the store */ });
+    return () => {
+      cancelled = true;
+      unsub();
+    };
   }, []);
 }

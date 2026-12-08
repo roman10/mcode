@@ -32,11 +32,14 @@ export type SessionUpdateListener = (
  *   - **broadcastHookEvent**: not coalesced — fires hook:event straight
  *     to the renderer. Hook events arrive in bursts during tool use; the
  *     only consumer (ActivityFeed) does not read session state when
- *     handling them, so coalescing them would not help.
+ *     handling them, so coalescing them would not help. It also notifies
+ *     in-process **onHookEvent** listeners (e.g. the permission registry),
+ *     so they see HTTP and injected events alike, after the state update.
  */
 export class SessionBroadcaster {
   private readonly sessionListeners = new Set<SessionUpdateListener>();
   private readonly changeListeners = new Set<() => void>();
+  private readonly hookListeners = new Set<(event: HookEvent) => void>();
   private readonly pendingBroadcasts = new Set<string>();
   private flushTimer: NodeJS.Immediate | null = null;
 
@@ -55,6 +58,12 @@ export class SessionBroadcaster {
   onSessionsChanged(listener: () => void): () => void {
     this.changeListeners.add(listener);
     return () => this.changeListeners.delete(listener);
+  }
+
+  /** Subscribe to every processed hook event (fires after the session state was updated). */
+  onHookEvent(listener: (event: HookEvent) => void): () => void {
+    this.hookListeners.add(listener);
+    return () => this.hookListeners.delete(listener);
   }
 
   /** Fire status-transition listeners. Errors in listeners are swallowed so a
@@ -78,9 +87,16 @@ export class SessionBroadcaster {
     }
   }
 
-  /** Direct fire-and-forget send for hook events (not coalesced). */
+  /** Direct fire-and-forget send for hook events (not coalesced), then in-process listeners. */
   broadcastHookEvent(event: HookEvent): void {
     this.sendDirect('hook:event', event);
+    for (const listener of this.hookListeners) {
+      try {
+        listener(event);
+      } catch {
+        // Listener errors must not break hook processing
+      }
+    }
   }
 
   /** Direct fire-and-forget IPC push (not coalesced). Skips when the renderer

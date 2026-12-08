@@ -34,10 +34,32 @@ Sidebar rows and Kanban cards show how long ago a session started in one compact
 
 ### Other visual cues
 
-- **Tile** — when a session needs you (action-level attention, or its status is Waiting), its tile header is tinted amber, the tile gets an amber outline, and a slim **Needs you — <reason>** banner appears under the header (e.g. "Needs you — Permission needed: Bash"; hover it for the full text). The banner shows a generic "Waiting for your input" when no reason was reported. When the reason is a plan review ("Waiting for your response"), the banner also offers **Queue response ›** — see [Plan Mode Response](#plan-mode-response). Info-level attention only gets a faint amber outline. The focused tile keeps its blue outline even while it needs you; the amber header and banner still show.
+- **Tile** — when a session needs you (action-level attention, or its status is Waiting), its tile header is tinted amber, the tile gets an amber outline, and a slim **Needs you — <reason>** banner appears under the header (e.g. "Needs you — Permission needed: Bash"; hover it for the full text). The banner shows a generic "Waiting for your input" when no reason was reported. When Claude is asking for tool permission, the banner also offers **Allow** and **Deny** — see [Answering permission prompts](#answering-permission-prompts). When the reason is a plan review ("Waiting for your response"), the banner also offers **Queue response ›** — see [Plan Mode Response](#plan-mode-response). Info-level attention only gets a faint amber outline. The focused tile keeps its blue outline even while it needs you; the amber header and banner still show.
 - **Activity bar** — the Sessions icon shows an amber badge with the number of action-level attention sessions
 - **Dock badge** — the app icon shows a badge count of action-level attention sessions
 - **System notification** — a macOS notification is sent for action-level attention when the app is not focused
+
+### Answering permission prompts
+
+When a Claude Code session asks for permission to use a tool (for example to run a shell command), you can answer it without opening the terminal:
+
+- **Tile banner** — the **Needs you — Permission needed: <tool>** banner shows **Allow** and **Deny**. Claude's own dialog is right below in the terminal, so you can read the full request there first.
+- **Kanban card** — the card shows the request itself: the complete shell command and its description, the URL for a fetch, the path or pattern for a read or search, the server, tool and arguments for an MCP tool, and any other settings of the call. Long requests scroll inside the card; nothing is cut off. Characters that could hide part of a command (control characters, zero-width or right-to-left marks) are shown as `⟨U+…⟩`.
+  - **Allow** is offered on a card only when the card shows everything you would be approving.
+  - For file changes (`Edit`, `Write`, `MultiEdit`, `NotebookEdit`) the card shows only the file path, and for requests too large to show (over 64 KB) it says so. These cards offer **Deny** and **Open to review**, which opens the session so you can read the change in Claude's dialog.
+- Sidebar rows show the reason only; they have no buttons.
+
+If several prompts are queued, the banner and card answer the oldest one and show how many more are waiting.
+
+**What Allow does:** it approves this one tool call, exactly like choosing "Yes" in Claude's dialog. It never chooses "always allow", never changes your permission settings, and never edits the request. **Deny** blocks this one call and tells Claude "The user denied this tool call in mcode."; there is no free-text reply here, so use the terminal if you want to tell Claude what to do instead. mcode never types into the terminal: your answer is sent back to Claude as the reply to the request Claude made, so nothing else can answer on your behalf through these buttons.
+
+**Limits:**
+
+- Only Claude Code sessions started by mcode get the buttons. Codex, Copilot and other agents, sessions started outside mcode, and plan reviews or questions (`ExitPlanMode`, `AskUserQuestion`) work as before: answer them in the terminal (or with **Queue response ›** for plan reviews).
+- You can still answer in the terminal at any time; whichever answer comes first wins. If you answer **Yes** in the terminal, the buttons disappear when the tool finishes. If you answer **No** or press Esc, Claude sends mcode no signal, so the buttons stay until the terminal is back at Claude's prompt (about five seconds) or you send your next message. A click in that window has no effect on the call you already answered.
+- The buttons ignore clicks for half a second after they appear, so a layout shift can't turn a click meant for something else into an answer. After you click, both buttons are disabled until the answer is delivered. If the prompt was already answered elsewhere, mcode says **Answered in terminal**.
+- The buttons are dropped (and Claude's dialog stays in the terminal, still answerable) when the session ends or is killed, when you quit mcode, or after mcode has held the prompt for almost an hour.
+- The request's details are kept only in memory while it waits; they are not saved or logged.
 
 ### Clearing attention
 

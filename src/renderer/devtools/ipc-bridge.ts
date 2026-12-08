@@ -294,6 +294,25 @@ export function initDevtoolsBridge(): void {
         const { useLayoutStore } = await import('../stores/layout-store');
         const { groupSessionsByColumn } = await import('../components/Kanban/kanban-utils');
         const { sessionActivity } = await import('@shared/tool-activity');
+        const { usePermissionStore } = await import('../stores/permission-store');
+        const { reviewPermissionRequest } = await import('../utils/permission-review');
+        const permissions = usePermissionStore.getState();
+        // What the card's request panel shows, without the (possibly
+        // secret-bearing) input itself: this tool also runs in production.
+        const cardPermission = (sessionId: string, status: string) => {
+          const pending = permissions.bySession[sessionId];
+          if (!pending?.length || status === 'ended') return null;
+          const review = reviewPermissionRequest(pending[0]);
+          return {
+            requestId: pending[0].requestId,
+            toolName: pending[0].toolName,
+            title: review.title,
+            allowOffered: review.fullyShown,
+            limit: review.limit,
+            pendingCount: pending.length,
+            sending: permissions.sending[pending[0].requestId] ?? null,
+          };
+        };
         const sessions = useSessionStore.getState().sessions;
         const grouped = groupSessionsByColumn(sessions);
         const layoutState = useLayoutStore.getState();
@@ -314,6 +333,8 @@ export function initDevtoolsBridge(): void {
                 attentionLevel: s.attentionLevel,
                 // The activity line as the card shows it (null when hidden).
                 activity: sessionActivity(s),
+                // The held permission request the card shows (null when none).
+                permission: cardPermission(s.sessionId, s.status),
               })),
             ]),
           ),

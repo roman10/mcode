@@ -136,6 +136,24 @@ export const HOOK_EVENT_RETENTION_DAYS = 7;
 export const HOOK_TOOL_INPUT_MAX_BYTES = 4096;
 export const HOOK_PRUNE_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
 
+// Answering Claude permission prompts from mcode (Allow / Deny). The hook
+// server holds a PermissionRequest's HTTP response open until the user decides.
+/** Claude's per-handler `timeout` for mcode's PermissionRequest hook, in seconds
+ *  (Claude closes the connection after it; the terminal dialog stays usable). */
+export const PERMISSION_HOOK_TIMEOUT_SEC = 3600;
+/** mcode answers "no opinion" and drops its buttons this long after the request
+ *  arrived: a minute before Claude's timeout, so mcode never answers into a
+ *  connection Claude has already given up on. */
+export const PERMISSION_HOLD_MAX_MS = (PERMISSION_HOOK_TIMEOUT_SEC - 60) * 1000;
+/** Largest tool input (JSON bytes) kept for review. Larger requests are shown as
+ *  "too large to review here" and can't be allowed from a Kanban card. */
+export const PERMISSION_INPUT_MAX_BYTES = 64 * 1024;
+/** Allow / Deny ignore clicks this long after they appear, so a layout shift
+ *  can't put a button under a click that was already on its way. */
+export const PERMISSION_BUTTON_ARM_MS = 500;
+/** The reason Claude is given when the user clicks Deny. */
+export const PERMISSION_DENY_MESSAGE = 'The user denied this tool call in mcode.';
+
 // Events recognised by Claude Code's settings.json hook system.
 export const CLAUDE_HOOK_EVENTS = [
   'PreToolUse',

@@ -45,6 +45,11 @@ export function setupMcodeMock(overrides: Record<string, any> = {}) {
     hooks: {
       getRuntime: vi.fn().mockResolvedValue({ state: 'initializing', port: null, warning: null }),
     },
+    permissions: {
+      list: vi.fn().mockResolvedValue([]),
+      respond: vi.fn().mockResolvedValue('answered'),
+      onChanged: vi.fn(() => vi.fn()),
+    },
     tasks: {
       list: vi.fn().mockResolvedValue([]),
       onChanged: vi.fn(() => vi.fn()),

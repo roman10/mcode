@@ -1,5 +1,6 @@
 import { app, BrowserWindow, powerMonitor, session, dialog, shell } from 'electron';
 import { join } from 'node:path';
+import { homedir } from 'node:os';
 import { is } from '@electron-toolkit/utils';
 import { BrokerClient } from './pty/broker-client';
 import { ensureBroker, BROKER_SOCKET_PATH } from './pty/broker-launcher';
@@ -49,8 +50,15 @@ import {
   registerAppIpc,
   registerPreferencesIpc,
   registerHookIpc,
+  registerPermissionIpc,
 } from './ipc';
-import { HOOK_PRUNE_INTERVAL_MS } from '../shared/constants';
+import { PermissionRegistry } from './permissions/permission-registry';
+import { PermissionService } from './permissions/permission-service';
+import {
+  HOOK_PRUNE_INTERVAL_MS,
+  PERMISSION_HOLD_MAX_MS,
+  PERMISSION_INPUT_MAX_BYTES,
+} from '../shared/constants';
 import type { HookRuntimeInfo, AppCommand } from '../shared/types';
 
 // Isolate dev data from production: separate userData/logs directory
@@ -67,6 +75,7 @@ if (app.isPackaged) {
 let mainWindow: BrowserWindow | null = null;
 let brokerClient: BrokerClient;
 let sessionManager: SessionManager;
+let permissionService: PermissionService;
 let accountManager: AccountService;
 let taskQueue: TaskQueue;
 let commitTracker: CommitTracker;
@@ -162,8 +171,8 @@ function getWebContents(): import('electron').WebContents | null {
 
 async function initializeHookSystem(): Promise<void> {
   try {
-    const result = await startHookServer(
-      (sessionId, event) => {
+    const result = await startHookServer({
+      onEvent: (sessionId, event) => {
         const sessionType = sessionManager.handleHookEvent(sessionId, event);
         if (sessionType) {
           commitTracker.onHookEvent(sessionId, event).catch(() => {});
@@ -172,8 +181,9 @@ async function initializeHookSystem(): Promise<void> {
         }
         return !!sessionType;
       },
-      (claudeSessionId) => sessionManager.lookupByClaudeSessionId(claudeSessionId),
-    );
+      lookupByClaudeSessionId: (claudeSessionId) => sessionManager.lookupByClaudeSessionId(claudeSessionId),
+      holdPermissionRequest: (sessionId, event, responder) => permissionService.tryHold(sessionId, event, responder),
+    });
 
     if (result.state === 'ready' && result.port) {
       try {
@@ -344,6 +354,26 @@ app.whenReady().then(async () => {
   );
   sessionManager.deleteEmptyEnded();
 
+  // Claude permission prompts held open for an Allow / Deny from the UI.
+  // Memory only: tool inputs are never persisted or logged.
+  permissionService = new PermissionService(
+    new PermissionRegistry({
+      maxHoldMs: PERMISSION_HOLD_MAX_MS,
+      maxInputBytes: PERMISSION_INPUT_MAX_BYTES,
+      log: (message, data) => logger.info('permissions', message, data),
+    }),
+    {
+      getSession: (sessionId) => sessionManager.get(sessionId),
+      homeDir: homedir(),
+      onHookEvent: (listener) => sessionManager.onHookEvent(listener),
+      onSessionUpdated: (listener) => sessionManager.onSessionUpdated(listener),
+      publish: (requests) => {
+        const wc = getWebContents();
+        if (wc && !wc.isDestroyed()) wc.send('permission:changed', requests);
+      },
+    },
+  );
+
   // Ensure sessions transition to ended when the PTY process exits.
   // The per-session onExit callback (registered in spawn()) handles this during
   // normal operation, but after app restart the callbacks are empty. This
@@ -399,6 +429,7 @@ app.whenReady().then(async () => {
     markQuitting: () => { isQuitting = true; },
   });
   registerHookIpc(sessionManager, () => hookRuntimeInfo);
+  registerPermissionIpc(permissionService);
   registerAccountIpc(accountManager, sessionManager, providerRegistry);
   registerTaskIpc(taskQueue);
   registerCommitIpc(commitTracker);
@@ -502,6 +533,7 @@ app.whenReady().then(async () => {
         mainWindow: mainWindow!,
         ptyManager: brokerClient,
         sessionManager,
+        permissions: permissionService,
         taskQueue,
         commitTracker,
         gitChangesService,
@@ -588,6 +620,9 @@ app.on('before-quit', (e) => {
         bridge.cleanup(join(account.homeDir!, provider.getConfigDirName()));
       }
     }
+    // Answer held permission prompts with "no opinion" before the hook server
+    // goes away; the dialogs stay usable in the (detached) terminals.
+    permissionService.shutdown();
     stopHookServer();
 
     // Kill terminal sessions immediately (no value running headless)

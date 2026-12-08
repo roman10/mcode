@@ -41,6 +41,7 @@ Each card shows:
 
 - **Title row** — status glyph (see [Status glyphs](attention-and-tasks.md#status-glyphs)), agent icon and session label, and the time since the session started (`now`, `5m`, `3h`, `2d`, then a date; hover for the full date and time)
 - **The ask** — for sessions that need attention, the reason in amber text (for example `Permission: Bash`). Long reasons are cut off; hover to read the full text.
+- **Permission request** — when a Claude session is asking for tool permission, the request itself: the full command, URL, path or MCP arguments, with **Allow** and **Deny** (or **Deny** and **Open to review** for file changes and very large requests). Clicking these buttons never opens or selects the card. See [Answering permission prompts](attention-and-tasks.md#answering-permission-prompts).
 - **Meta row** — the project name (hover to see the full working directory), the account initials badge for non-default profiles, the `auto` chip for auto-close sessions, and the [activity line](#activity-line): what the agent is doing right now, updated live. A long activity is cut off so it never hides the project name.
 
 Hover over the account initials or focus them with Tab to see the profile name and provider identity when available.

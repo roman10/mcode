@@ -16,6 +16,7 @@ const mockAddTerminal = vi.fn();
 const mockPruneTerminals = vi.fn();
 const mockSetExitCode = vi.fn();
 const mockHandleSearchEvent = vi.fn();
+const mockSetPermissionRequests = vi.fn();
 const mockClearKanbanExpand = vi.fn();
 const layoutState: { kanbanExpandedSessionId: string | null } = { kanbanExpandedSessionId: null };
 
@@ -87,6 +88,10 @@ vi.mock('../../../../src/renderer/utils/path-utils', () => ({
   basename: vi.fn((p: string) => p.split('/').pop() ?? p),
 }));
 
+vi.mock('../../../../src/renderer/stores/permission-store', () => ({
+  usePermissionStore: { getState: () => ({ setRequests: mockSetPermissionRequests }) },
+}));
+
 // --- Capture IPC subscription callbacks ---
 
 type SessionCallback = (session: Record<string, unknown>) => void;
@@ -97,6 +102,8 @@ let onUpdatedCb: SessionCallback | null = null;
 let onCreatedCb: SessionCallback | null = null;
 let onDeletedCb: SessionIdCallback | null = null;
 let onDeletedBatchCb: SessionIdsCallback | null = null;
+let onPermissionsChangedCb: ((requests: unknown[]) => void) | null = null;
+const initialPermissions = [{ requestId: 'r0', sessionId: 's0' }];
 
 vi.stubGlobal('window', {
   mcode: {
@@ -114,6 +121,10 @@ vi.stubGlobal('window', {
     },
     search: {
       onEvent: vi.fn(() => vi.fn()),
+    },
+    permissions: {
+      onChanged: vi.fn((cb: (requests: unknown[]) => void) => { onPermissionsChangedCb = cb; return vi.fn(); }),
+      list: vi.fn(() => Promise.resolve(initialPermissions)),
     },
   },
 });
@@ -252,5 +263,13 @@ describe('useSessionSubscriptions', () => {
     const pruned = mockPruneTerminals.mock.calls[0][0] as Set<string>;
     expect(pruned).toEqual(new Set(['s1', 's2', 's3']));
     expect(mockPersist).toHaveBeenCalledOnce();
+  });
+
+  it('feeds held permission requests to the permission store: initial list, then pushes', async () => {
+    await Promise.resolve();
+    expect(mockSetPermissionRequests).toHaveBeenCalledWith(initialPermissions);
+    const pushed = [{ requestId: 'r1', sessionId: 's1' }];
+    onPermissionsChangedCb!(pushed);
+    expect(mockSetPermissionRequests).toHaveBeenLastCalledWith(pushed);
   });
 });

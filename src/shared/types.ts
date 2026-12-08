@@ -15,6 +15,7 @@ export * from './types-git';
 export * from './types-hooks';
 export * from './types-input';
 export * from './types-layout';
+export * from './types-permissions';
 export * from './types-pty';
 export * from './types-quotas';
 export * from './types-search';

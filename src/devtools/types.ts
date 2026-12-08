@@ -1,6 +1,7 @@
 import type { BrowserWindow } from 'electron';
 import type { IPtyManager } from '../shared/pty-manager-interface';
 import type { SessionManager } from '../main/session/session-manager';
+import type { PermissionService } from '../main/permissions/permission-service';
 import type { TaskQueue } from '../main/task-queue';
 import type { CommitTracker } from '../main/trackers/commit-tracker';
 import type { GitChangesService } from '../main/git-changes';
@@ -18,6 +19,8 @@ export interface McpServerContext {
   mainWindow: BrowserWindow;
   ptyManager: IPtyManager;
   sessionManager: SessionManager;
+  /** Pending Claude permission prompts (Allow / Deny from the UI). */
+  permissions: PermissionService;
   taskQueue: TaskQueue;
   commitTracker: CommitTracker;
   gitChangesService: GitChangesService;
