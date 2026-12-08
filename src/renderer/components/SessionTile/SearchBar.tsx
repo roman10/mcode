@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { TERMINAL_SEARCH_RESULT_LIMIT } from '../../hooks/useTerminalSearch';
 
 interface SearchBarProps {
   onFindNext: (query: string) => void;
@@ -40,7 +41,7 @@ function SearchBar({
         return;
       }
 
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' && e.target === inputRef.current) {
         if (e.shiftKey) {
           onFindPrevious(query);
         } else {
@@ -51,7 +52,7 @@ function SearchBar({
       }
 
       const mod = e.metaKey || e.ctrlKey;
-      if (mod && e.key === 'g') {
+      if (mod && e.key.toLowerCase() === 'g') {
         if (e.shiftKey) {
           onFindPrevious(query);
         } else {
@@ -63,6 +64,11 @@ function SearchBar({
     [query, onFindNext, onFindPrevious, onClose],
   );
 
+  const matchTotal = resultCount >= TERMINAL_SEARCH_RESULT_LIMIT ? `${resultCount}+` : resultCount;
+  const feedback = resultCount === 0
+    ? 'No results'
+    : resultIndex < 0 ? `${matchTotal} results` : `${resultIndex + 1} of ${matchTotal}`;
+
   return (
     <div
       className="absolute top-2 right-2 z-10 flex items-center gap-1 rounded-md border border-border-default bg-bg-elevated px-2 py-1 shadow-lg"
@@ -71,14 +77,15 @@ function SearchBar({
       <input
         ref={inputRef}
         type="text"
+        aria-label="Find in terminal"
         value={query}
         onChange={handleChange}
         placeholder="Find…"
         className="w-48 bg-transparent text-ui text-text-primary placeholder:text-text-muted outline-none"
       />
       {query && (
-        <span className="text-xs text-text-secondary tabular-nums whitespace-nowrap">
-          {resultCount > 0 ? `${resultIndex + 1} of ${resultCount}` : 'No results'}
+        <span role="status" className="text-xs text-text-secondary tabular-nums whitespace-nowrap">
+          {feedback}
         </span>
       )}
       <button

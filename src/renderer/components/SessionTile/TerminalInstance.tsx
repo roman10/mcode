@@ -306,7 +306,7 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
     const webLinksAddon = new WebLinksAddon();
     term.loadAddon(fitAddon);
     term.loadAddon(webLinksAddon);
-    search.attach(term);
+    const detachSearch = search.attach(term);
 
     term.open(container);
     if (hideCursorInitially) {
@@ -654,6 +654,7 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
       mutationObserver?.disconnect();
       webgl.detach();
       webglRef.current = null;
+      detachSearch();
       term.dispose();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- terminal setup runs once per sessionId; sessionType is read via ref

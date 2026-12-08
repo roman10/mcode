@@ -1,0 +1,66 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { FileSearch } from '../../../src/main/file-search';
+import type { SearchEvent } from '../../../src/shared/types';
+
+describe('FileSearch ripgrep exit status', () => {
+  let search: FileSearch;
+  let cwd: string;
+
+  beforeEach(async () => {
+    cwd = await mkdtemp(join(tmpdir(), 'mcode-file-search-'));
+    await writeFile(join(cwd, 'fixture.txt'), 'hello world\nhello again\n');
+    search = new FileSearch();
+  });
+
+  afterEach(async () => {
+    search.cancelAll();
+    await rm(cwd, { recursive: true, force: true });
+  });
+
+  async function searchRegex(query: string, maxResults?: number): Promise<SearchEvent[]> {
+    const events: SearchEvent[] = [];
+    const result = Promise.withResolvers<SearchEvent[]>();
+    const dispose = search.addListener((event) => {
+      events.push(event);
+      if (event.type !== 'progress') result.resolve(events);
+    });
+    try {
+      await search.search({ id: 'test', query, isRegex: true, caseSensitive: true, cwds: [cwd], maxResults });
+      return await result.promise;
+    } finally {
+      dispose();
+    }
+  }
+
+  it('returns ripgrep’s regex diagnostic instead of a successful zero-match result', async () => {
+    expect(await searchRegex('[')).toEqual([
+      { type: 'error', searchId: 'test', message: expect.stringContaining('unclosed character class') },
+    ]);
+    expect(await searchRegex('absent')).toEqual([
+      expect.objectContaining({ type: 'complete', totalMatches: 0, totalFiles: 0 }),
+    ]);
+  });
+
+  it('streams matches and treats the result limit as truncated success', async () => {
+    expect(await searchRegex('hello', 1)).toEqual([
+      expect.objectContaining({ type: 'progress', matches: [expect.objectContaining({ line: 1 })] }),
+      expect.objectContaining({ type: 'complete', totalMatches: 1, totalFiles: 1, truncated: true }),
+    ]);
+  });
+
+  it('suppresses the old search when cancelled during repository discovery and restarted with the same ID', async () => {
+    const events: SearchEvent[] = [];
+    const dispose = search.addListener((event) => events.push(event));
+    try {
+      const old = search.search({ id: 'test', query: '[', isRegex: true, caseSensitive: true, cwds: [cwd] });
+      search.cancel('test');
+      await Promise.all([old, searchRegex('hello')]);
+      expect(events.map((event) => event.type)).toEqual(['progress', 'complete']);
+    } finally {
+      dispose();
+    }
+  });
+});
