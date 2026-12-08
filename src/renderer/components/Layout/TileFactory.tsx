@@ -3,14 +3,13 @@ import { createPortal } from 'react-dom';
 import { getLeaves } from 'react-mosaic-component';
 import { MosaicOverlayContext } from './MosaicLayout';
 import { useLayoutStore } from '../../stores/layout-store';
-import { sessionIdFromTileId, filePathFromTileId, diffPathFromTileId, commitDiffFromTileId } from '../../utils/tile-id';
+import { sessionIdFromTileId, filePathFromTileId, isDiffTileId } from '../../utils/tile-id';
 import { useSessionStore } from '../../stores/session-store';
 import { useTerminalPanelStore } from '../../stores/terminal-panel-store';
 import { TileChromeContext } from './TileChromeContext';
 import TerminalTile from '../SessionTile/TerminalTile';
 import FileViewerTile from '../FileViewer/FileViewerTile';
-import DiffViewerTile from '../DiffViewer/DiffViewerTile';
-import CommitDiffViewerTile from '../DiffViewer/CommitDiffViewerTile';
+import DiffTileContent from '../DiffViewer/DiffTileContent';
 
 const isMac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac');
 
@@ -186,14 +185,10 @@ function TileFactory({ tileId }: TileFactoryProps): React.JSX.Element {
   // All other tiles get the closable wrapper for Cmd+W support
   let content: React.JSX.Element;
   const filePath = filePathFromTileId(tileId);
-  const diffPath = diffPathFromTileId(tileId);
-  const commitDiff = commitDiffFromTileId(tileId);
   if (filePath) {
     content = <FileViewerTile absolutePath={filePath} />;
-  } else if (commitDiff) {
-    content = <CommitDiffViewerTile absolutePath={commitDiff.absolutePath} commitHash={commitDiff.commitHash} />;
-  } else if (diffPath) {
-    content = <DiffViewerTile absolutePath={diffPath} />;
+  } else if (isDiffTileId(tileId)) {
+    content = <DiffTileContent tileId={tileId} />;
   } else {
     content = (
       <div className="flex items-center justify-center h-full text-text-muted text-sm">

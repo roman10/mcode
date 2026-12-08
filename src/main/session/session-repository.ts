@@ -316,12 +316,12 @@ export function lookupByClaudeSessionId(claudeSessionId: string): string | null 
   return row?.session_id ?? null;
 }
 
-export function getDistinctCwds(sessionType: string): string[] {
-  return (
-    getDb()
-      .prepare('SELECT DISTINCT cwd FROM sessions WHERE session_type = ?')
-      .all(sessionType) as { cwd: string }[]
-  ).map((r) => r.cwd);
+export function getDistinctCwds(sessionType?: string): string[] {
+  const db = getDb();
+  const rows = sessionType === undefined
+    ? db.prepare('SELECT DISTINCT cwd FROM sessions').all()
+    : db.prepare('SELECT DISTINCT cwd FROM sessions WHERE session_type = ?').all(sessionType);
+  return (rows as { cwd: string }[]).map((row) => row.cwd);
 }
 
 export function findConflictingLabels(base: string): string[] {

@@ -23,6 +23,7 @@ import type {
   FileReadResult,
   GitStatusResult,
   GitDiffContent,
+  GitDiffComparison,
   CommitGraphResult,
   CommitFileEntry,
   SessionTokenUsage,
@@ -439,11 +440,11 @@ contextBridge.exposeInMainWorld('mcode', {
     getStatus: (cwd: string): Promise<GitStatusResult> =>
       typedInvoke('git:status', cwd),
 
-    getDiffContent: (cwd: string, filePath: string): Promise<GitDiffContent> =>
-      typedInvoke('git:diff-content', cwd, filePath),
+    getDiffContent: (cwd: string, filePath: string, comparison?: GitDiffComparison, oldPath?: string): Promise<GitDiffContent> =>
+      typedInvoke('git:diff-content', cwd, filePath, comparison, oldPath),
 
-    getAllStatuses: (): Promise<GitStatusResult[]> =>
-      typedInvoke('git:all-statuses'),
+    getAllStatuses: (includeClean?: boolean): Promise<GitStatusResult[]> =>
+      typedInvoke('git:all-statuses', includeClean),
 
     getGraphLog: (repoPath: string, limit?: number, offset?: number): Promise<CommitGraphResult> =>
       typedInvoke('git:graph-log', repoPath, limit, offset),

@@ -14,6 +14,8 @@ export interface GitStatusResult {
   unstaged: GitChangedFile[];  // worktree area (Y column in porcelain) + untracked
 }
 
+export type GitDiffComparison = 'staged' | 'unstaged';
+
 export type GitDiffContent =
   | { binary: false; originalContent: string; modifiedContent: string; language: string }
   | { binary: true };

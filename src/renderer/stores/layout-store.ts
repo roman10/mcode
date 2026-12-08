@@ -11,6 +11,9 @@ import {
   DIFF_TILE_PREFIX,
   COMMIT_DIFF_TILE_PREFIX,
   sessionIdFromTileId,
+  gitReviewTileId,
+  isDiffTileId,
+  type GitReviewTarget,
 } from '../utils/tile-id';
 import { useSessionStore } from './session-store';
 import { useTerminalPanelStore, type PanelNode, type TabGroup, type TerminalEntry } from './terminal-panel-store';
@@ -109,7 +112,7 @@ interface LayoutState {
   consumePendingFileLine(path: string): number | null;
   removeFileTile(absolutePath: string): void;
   stripFileTiles(): void;
-  addDiffViewer(absolutePath: string, commitHash?: string): void;
+  addDiffViewer(absolutePath: string, target?: GitReviewTarget | string): void;
   removeDiffTile(absolutePath: string): void;
   maximize(sessionId: string): void;
   maximizeTile(tileId: string): void;
@@ -563,15 +566,14 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
     });
   },
 
-  addDiffViewer: (absolutePath, commitHash?) => {
+  addDiffViewer: (absolutePath, target) => {
+    let newTile = diffTileId(absolutePath);
+    if (typeof target === 'string') newTile = commitDiffTileId(absolutePath, target);
+    else if (target) newTile = gitReviewTileId(absolutePath, target);
     if (get().viewMode === 'kanban') {
-      // Reuse kanban file viewer for diffs (best available surface)
-      get().openKanbanFile(absolutePath);
+      get().openKanbanFile(newTile);
       return;
     }
-    const newTile = commitHash
-      ? commitDiffTileId(absolutePath, commitHash)
-      : diffTileId(absolutePath);
     set((state) => {
       const current = state.mosaicTree;
 
@@ -614,7 +616,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
 
       function stripNode(node: MosaicNode<string>): MosaicNode<string> | null {
         if (typeof node === 'string') {
-          return node.startsWith(FILE_TILE_PREFIX) || node.startsWith(DIFF_TILE_PREFIX) || node.startsWith(COMMIT_DIFF_TILE_PREFIX)
+          return node.startsWith(FILE_TILE_PREFIX) || isDiffTileId(node)
             ? null
             : node;
         }

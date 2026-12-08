@@ -6,12 +6,12 @@ export function registerGitChangesIpc(gitChangesService: GitChangesService): voi
     return gitChangesService.getStatus(cwd);
   });
 
-  typedHandle('git:diff-content', (cwd, filePath) => {
-    return gitChangesService.getDiffContent(cwd, filePath);
+  typedHandle('git:diff-content', (cwd, filePath, comparison, oldPath) => {
+    return gitChangesService.getDiffContent(cwd, filePath, comparison, oldPath);
   });
 
-  typedHandle('git:all-statuses', () => {
-    return gitChangesService.getAllStatuses();
+  typedHandle('git:all-statuses', (includeClean) => {
+    return gitChangesService.getAllStatuses(includeClean);
   });
 
   typedHandle('git:graph-log', (repoPath, limit, offset) => {

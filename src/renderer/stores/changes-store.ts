@@ -4,6 +4,7 @@ import type { GitStatusResult } from '@shared/types';
 interface ChangesState {
   statuses: GitStatusResult[];
   loading: boolean;
+  error: boolean;
 
   refreshAll(): Promise<void>;
   stageFile(repoRoot: string, filePath: string): Promise<void>;
@@ -17,15 +18,16 @@ interface ChangesState {
 export const useChangesStore = create<ChangesState>((set, get) => ({
   statuses: [],
   loading: false,
+  error: false,
 
   refreshAll: async () => {
-    set({ loading: true });
+    set({ loading: true, error: false });
     try {
-      const statuses = await window.mcode.git.getAllStatuses();
+      const statuses = await window.mcode.git.getAllStatuses(true);
       set({ statuses, loading: false });
     } catch (err) {
       console.error('Failed to refresh git statuses:', err);
-      set({ loading: false });
+      set({ loading: false, error: true });
     }
   },
 

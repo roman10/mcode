@@ -42,7 +42,7 @@ function FileRow({ file, repoRoot, area, onStage, onUnstage, onDiscard }: FileRo
 
   const handleClick = (): void => {
     const absolutePath = `${repoRoot}/${file.path}`;
-    addDiffViewer(absolutePath);
+    addDiffViewer(absolutePath, { repoRoot, comparison: area, oldPath: file.oldPath });
     persist();
   };
 
@@ -265,6 +265,7 @@ function RepoSection({
 function ChangesPanel(): React.JSX.Element {
   const statuses = useChangesStore((s) => s.statuses);
   const loading = useChangesStore((s) => s.loading);
+  const error = useChangesStore((s) => s.error);
   const refreshAll = useChangesStore((s) => s.refreshAll);
   const activeSidebarTab = useLayoutStore((s) => s.activeSidebarTab);
 
@@ -302,6 +303,7 @@ function ChangesPanel(): React.JSX.Element {
         <Tooltip content="Refresh" side="bottom">
           <button
             className="w-6 h-6 flex items-center justify-center rounded text-text-muted hover:text-text-secondary hover:bg-bg-elevated transition-colors"
+            aria-label="Refresh Git changes"
             onClick={() => refreshAll()}
             disabled={loading}
           >
@@ -312,12 +314,17 @@ function ChangesPanel(): React.JSX.Element {
 
       {/* File list */}
       <div className="flex-1 min-h-0 overflow-y-auto">
-        {statuses.length === 0 && !loading && (
-          <div className="px-3 py-8 text-center text-sm text-text-muted">
-            No uncommitted changes
+        {error && (
+          <div role="alert" className="px-3 py-3 text-center text-xs text-red-400">
+            Could not refresh Git changes. Select Refresh to retry.
           </div>
         )}
-        {statuses.map((status) => (
+        {totalFiles === 0 && !loading && !error && (
+          <div className="px-3 py-8 text-center text-sm text-text-muted">
+            {statuses.length === 0 ? 'No Git repositories in session folders' : 'No uncommitted changes'}
+          </div>
+        )}
+        {statuses.filter(({ staged, unstaged }) => staged.length + unstaged.length > 0).map((status) => (
           <RepoSection
             key={status.repoRoot}
             repoRoot={status.repoRoot}

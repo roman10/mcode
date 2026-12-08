@@ -1,9 +1,42 @@
 import { getLeaves } from 'react-mosaic-component';
 import type { MosaicNode } from 'react-mosaic-component';
+import type { GitDiffComparison } from '@shared/types';
 
 export const FILE_TILE_PREFIX = 'file:';
 export const DIFF_TILE_PREFIX = 'diff:';
 export const COMMIT_DIFF_TILE_PREFIX = 'commit-diff:';
+export const GIT_REVIEW_TILE_PREFIX = 'git-review:';
+
+export type GitReviewTarget = { repoRoot: string } & (
+  | { comparison: GitDiffComparison; oldPath?: string }
+  | { commitHash: string }
+);
+
+export function gitReviewTileId(absolutePath: string, target: GitReviewTarget): string {
+  return GIT_REVIEW_TILE_PREFIX + encodeURIComponent(JSON.stringify({ absolutePath, ...target }));
+}
+
+export function gitReviewFromTileId(tile: string): ({ absolutePath: string } & GitReviewTarget) | null {
+  if (!tile.startsWith(GIT_REVIEW_TILE_PREFIX)) return null;
+  try {
+    const target = JSON.parse(decodeURIComponent(tile.slice(GIT_REVIEW_TILE_PREFIX.length)));
+    if (
+      typeof target?.absolutePath === 'string' &&
+      typeof target.repoRoot === 'string' &&
+      (typeof target.commitHash === 'string' || target.comparison === 'staged' || target.comparison === 'unstaged')
+    ) {
+      return target;
+    }
+  } catch {
+    // Ignore malformed saved tile IDs.
+  }
+  return null;
+}
+
+export function isDiffTileId(tile: string): boolean {
+  return [DIFF_TILE_PREFIX, COMMIT_DIFF_TILE_PREFIX, GIT_REVIEW_TILE_PREFIX].some((prefix) => tile.startsWith(prefix));
+}
+
 
 export function filePathFromTileId(tile: string): string | null {
   if (tile.startsWith(FILE_TILE_PREFIX)) {

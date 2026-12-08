@@ -1136,6 +1136,11 @@ export class SessionManager {
     return repoCountSessionsByAttentionLevel(level);
   }
 
+  /** Return distinct cwds across session types. */
+  getDistinctSessionCwds(): string[] {
+    return getDistinctCwds();
+  }
+
   /** Return distinct cwds from Claude sessions (lightweight alternative to list()). */
   getDistinctClaudeCwds(): string[] {
     return getDistinctCwds('claude');

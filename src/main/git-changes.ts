@@ -1,10 +1,10 @@
 import { execFile } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
-import { resolve, extname } from 'node:path';
+import { readFile, realpath } from 'node:fs/promises';
+import { resolve, extname, relative } from 'node:path';
 import { promisify } from 'node:util';
 import type { WebContents } from 'electron';
 import type { SessionManager } from './session/session-manager';
-import type { GitChangedFile, GitFileStatus, GitStatusResult, GitDiffContent, CommitGraphNode, CommitGraphResult, CommitFileEntry, HookEvent } from '../shared/types';
+import type { GitChangedFile, GitFileStatus, GitStatusResult, GitDiffContent, GitDiffComparison, CommitGraphNode, CommitGraphResult, CommitFileEntry, HookEvent } from '../shared/types';
 import { extractCommandString } from './hooks/hook-utils';
 
 const execFileAsync = promisify(execFile);
@@ -62,27 +62,16 @@ function codeToStatus(code: string): GitFileStatus {
  * Parse a porcelain v1 line into separate staged and unstaged entries.
  * A file can appear in both (e.g. "MM" — modified in index AND worktree).
  */
-function parseStatusLine(line: string): { staged: GitChangedFile | null; unstaged: GitChangedFile | null } {
+function parseStatusEntry(line: string, oldPath?: string): { staged: GitChangedFile | null; unstaged: GitChangedFile | null } {
   if (line.length < 4) return { staged: null, unstaged: null };
 
   const x = line[0]; // index status
   const y = line[1]; // worktree status
-  const rest = line.slice(3);
+  const newPath = line.slice(3);
 
   // Untracked: both chars are '?'
   if (x === '?' && y === '?') {
-    return { staged: null, unstaged: { path: rest, status: 'untracked' } };
-  }
-
-  // Parse rename syntax "old -> new" if present in either column
-  let newPath = rest;
-  let oldPath: string | undefined;
-  if (x === 'R' || y === 'R') {
-    const arrow = rest.indexOf(' -> ');
-    if (arrow >= 0) {
-      oldPath = rest.slice(0, arrow);
-      newPath = rest.slice(arrow + 4);
-    }
+    return { staged: null, unstaged: { path: newPath, status: 'untracked' } };
   }
 
   // Staged entry (from index column X)
@@ -90,14 +79,15 @@ function parseStatusLine(line: string): { staged: GitChangedFile | null; unstage
   if (x !== ' ' && x !== '?') {
     staged = x === 'R'
       ? { path: newPath, status: 'renamed', oldPath }
-      : { path: newPath, status: codeToStatus(x) };
+      : { path: y === 'R' ? oldPath ?? newPath : newPath, status: codeToStatus(x) };
   }
 
   // Unstaged entry (from worktree column Y)
   let unstaged: GitChangedFile | null = null;
   if (y !== ' ' && y !== '?') {
-    // For worktree modifications of a renamed file, use the new path only (no oldPath)
-    unstaged = { path: newPath, status: codeToStatus(y) };
+    unstaged = y === 'R'
+      ? { path: newPath, status: 'renamed', oldPath }
+      : { path: newPath, status: codeToStatus(y) };
   }
 
   return { staged, unstaged };
@@ -106,7 +96,7 @@ function parseStatusLine(line: string): { staged: GitChangedFile | null; unstage
 export class GitChangesService {
   private sessionManager: SessionManager;
   private getWebContents: () => WebContents | null;
-  private repoRootCache = new Map<string, string | null>();
+  private repoRootCache = new Map<string, string>();
 
   constructor(sessionManager: SessionManager, getWebContents: () => WebContents | null) {
     this.sessionManager = sessionManager;
@@ -151,13 +141,12 @@ export class GitChangesService {
       this.repoRootCache.set(cwd, root);
       return root;
     } catch {
-      this.repoRootCache.set(cwd, null);
       return null;
     }
   }
 
   /** Get git status for a specific working directory. */
-  async getStatus(cwd: string): Promise<GitStatusResult> {
+  async getStatus(cwd: string, reportError = false): Promise<GitStatusResult> {
     const repoRoot = await this.resolveRepoRoot(cwd);
     if (!repoRoot) {
       return { repoRoot: cwd, staged: [], unstaged: [] };
@@ -166,91 +155,98 @@ export class GitChangesService {
     try {
       const { stdout } = await execFileAsync(
         'git',
-        ['status', '--porcelain=v1'],
+        ['status', '--porcelain=v1', '-z', '--untracked-files=all'],
         { cwd: repoRoot, timeout: GIT_COMMAND_TIMEOUT_MS },
       );
 
       const staged: GitChangedFile[] = [];
       const unstaged: GitChangedFile[] = [];
-      for (const line of stdout.split('\n')) {
-        if (!line) continue;
-        const parsed = parseStatusLine(line);
+      const records = stdout.split('\0');
+      for (let i = 0; i < records.length - 1; i++) {
+        const entry = records[i];
+        // In porcelain -z format a rename/copy lists destination, then source.
+        const hasSource = /^[RC]|^.[RC]/.test(entry);
+        const parsed = parseStatusEntry(entry, hasSource ? records[++i] : undefined);
         if (parsed.staged) staged.push(parsed.staged);
         if (parsed.unstaged) unstaged.push(parsed.unstaged);
       }
 
       return { repoRoot, staged, unstaged };
-    } catch {
+    } catch (error) {
+      if (reportError) throw error;
       return { repoRoot, staged: [], unstaged: [] };
     }
   }
 
   /** Get diff content (original + modified) for a specific file.
    *  filePath can be absolute or relative to cwd. */
-  async getDiffContent(cwd: string, filePath: string): Promise<GitDiffContent> {
+  async getDiffContent(
+    cwd: string,
+    filePath: string,
+    comparison?: GitDiffComparison,
+    oldPath?: string,
+  ): Promise<GitDiffContent> {
+    const absolutePath = resolve(cwd, filePath);
+    const language = inferLanguage(absolutePath);
     const repoRoot = await this.resolveRepoRoot(cwd);
     if (!repoRoot) {
-      return { binary: false, originalContent: '', modifiedContent: '', language: inferLanguage(filePath) };
+      return { binary: false, originalContent: '', modifiedContent: '', language };
     }
+    // Git canonicalizes its root, while file tiles may retain a symlinked cwd.
+    const candidate = absolutePath.startsWith(repoRoot + '/')
+      ? absolutePath
+      : resolve(await realpath(cwd), relative(resolve(cwd), absolutePath));
+    const relativePath = relative(repoRoot, candidate);
+    const originalPath = oldPath ?? relativePath;
 
-    // Resolve to absolute, then compute relative to repo root
-    const absolutePath = resolve(cwd, filePath);
-    const relativePath = absolutePath.startsWith(repoRoot + '/')
-      ? absolutePath.slice(repoRoot.length + 1)
-      : filePath;
-    const language = inferLanguage(absolutePath);
-
-    // Get original content from HEAD
-    let originalContent = '';
-    try {
-      const { stdout } = await execFileAsync(
-        'git',
-        ['show', `HEAD:${relativePath}`],
-        { cwd: repoRoot, timeout: GIT_COMMAND_TIMEOUT_MS, maxBuffer: 5 * 1024 * 1024 },
-      );
-      originalContent = stdout;
-    } catch {
-      // File doesn't exist in HEAD (new/untracked file) — originalContent stays empty
-    }
-
-    // Get modified content from working tree
-    let modifiedContent = '';
-    try {
-      const buffer = await readFile(absolutePath);
-      if (isBinaryBuffer(buffer)) {
-        return { binary: true };
-      }
-      modifiedContent = buffer.toString('utf-8');
-    } catch {
-      // File was deleted — modifiedContent stays empty
-    }
-
-    return { binary: false, originalContent, modifiedContent, language };
+    const originalRevision = comparison === 'unstaged'
+      ? `:${originalPath}`
+      : `HEAD:${originalPath}`;
+    const [original, modified] = await Promise.all([
+      this.readGitBlob(repoRoot, originalRevision),
+      comparison === 'staged'
+        ? this.readGitBlob(repoRoot, `:${relativePath}`)
+        : readFile(absolutePath).catch((error: NodeJS.ErrnoException) => {
+            if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
+            return Buffer.alloc(0);
+          }),
+    ]);
+    return this.toDiffContent(original, modified, language);
   }
 
-  /** Get statuses for all repos across active sessions. Deduplicates by repo root. */
-  async getAllStatuses(): Promise<GitStatusResult[]> {
-    const cwds = this.sessionManager.getDistinctClaudeCwds();
-    const seen = new Set<string>();
-    const results: GitStatusResult[] = [];
-
-    for (const cwd of cwds) {
-      const repoRoot = await this.resolveRepoRoot(cwd);
-      if (!repoRoot || seen.has(repoRoot)) continue;
-      seen.add(repoRoot);
-
-      const status = await this.getStatus(repoRoot);
-      if (status.staged.length + status.unstaged.length > 0) {
-        results.push(status);
-      }
+  private async readGitBlob(repoRoot: string, object: string): Promise<Buffer> {
+    try {
+      const { stdout } = await execFileAsync('git', ['show', object], {
+        cwd: repoRoot, encoding: 'buffer', timeout: GIT_COMMAND_TIMEOUT_MS, maxBuffer: 5 * 1024 * 1024,
+      });
+      return stdout;
+    } catch (error) {
+      // Missing source objects are expected for adds, deletes and unborn HEAD.
+      if ((error as { code?: unknown }).code !== 128) throw error;
+      return Buffer.alloc(0);
     }
+  }
 
-    return results;
+  private toDiffContent(original: Buffer, modified: Buffer, language: string): GitDiffContent {
+    if (isBinaryBuffer(original) || isBinaryBuffer(modified)) return { binary: true };
+    return {
+      binary: false,
+      originalContent: original.toString('utf-8'),
+      modifiedContent: modified.toString('utf-8'),
+      language,
+    };
+  }
+
+  /** Get statuses for all unique session repos. Optionally include clean repos. */
+  async getAllStatuses(includeClean = false): Promise<GitStatusResult[]> {
+    const repos = await this.getTrackedRepos();
+    const statuses = await Promise.all(repos.map((repo) => this.getStatus(repo, includeClean)));
+    return includeClean ? statuses : statuses.filter(({ staged, unstaged }) => staged.length + unstaged.length > 0);
   }
 
   /** Get distinct tracked repo roots from all session cwds. */
   async getTrackedRepos(): Promise<string[]> {
-    const cwds = this.sessionManager.getDistinctClaudeCwds();
+    const cwds = this.sessionManager.getDistinctSessionCwds();
     const repos = new Set<string>();
 
     for (const cwd of cwds) {
@@ -311,41 +307,7 @@ export class GitChangesService {
 
   /** Get diff content showing HEAD vs index (staged content) for a specific file. */
   async getStagedDiffContent(cwd: string, filePath: string): Promise<GitDiffContent> {
-    const repoRoot = await this.resolveRepoRoot(cwd);
-    if (!repoRoot) {
-      return { binary: false, originalContent: '', modifiedContent: '', language: inferLanguage(filePath) };
-    }
-
-    const absolutePath = resolve(cwd, filePath);
-    const relativePath = absolutePath.startsWith(repoRoot + '/')
-      ? absolutePath.slice(repoRoot.length + 1)
-      : filePath;
-    const language = inferLanguage(absolutePath);
-
-    let originalContent = '';
-    try {
-      const { stdout } = await execFileAsync(
-        'git', ['show', `HEAD:${relativePath}`],
-        { cwd: repoRoot, timeout: GIT_COMMAND_TIMEOUT_MS, maxBuffer: 5 * 1024 * 1024 },
-      );
-      originalContent = stdout;
-    } catch { /* new file — no HEAD version */ }
-
-    let modifiedContent = '';
-    try {
-      const { stdout } = await execFileAsync(
-        'git', ['show', `:${relativePath}`],
-        { cwd: repoRoot, timeout: GIT_COMMAND_TIMEOUT_MS, maxBuffer: 5 * 1024 * 1024 },
-      );
-      modifiedContent = stdout;
-    } catch { /* deleted from index */ }
-
-    const check = modifiedContent || originalContent;
-    if (check && isBinaryBuffer(Buffer.from(check.slice(0, BINARY_CHECK_SIZE)))) {
-      return { binary: true };
-    }
-
-    return { binary: false, originalContent, modifiedContent, language };
+    return this.getDiffContent(cwd, filePath, 'staged');
   }
 
   /** Get commit graph log for a repo. Runs git log with topology info. */

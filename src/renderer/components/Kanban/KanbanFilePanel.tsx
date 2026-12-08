@@ -2,6 +2,8 @@ import { useCallback } from 'react';
 import { X } from 'lucide-react';
 import { useLayoutStore } from '../../stores/layout-store';
 import FileViewerTile from '../FileViewer/FileViewerTile';
+import DiffTileContent from '../DiffViewer/DiffTileContent';
+import { commitDiffFromTileId, diffPathFromTileId, gitReviewFromTileId, isDiffTileId } from '../../utils/tile-id';
 
 const isMac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac');
 
@@ -51,6 +53,12 @@ function KanbanFilePanel(): React.JSX.Element {
       <div className="flex items-center h-8 bg-bg-secondary border-b border-border-default shrink-0 overflow-x-auto [-webkit-app-region:no-drag]">
         {kanbanOpenFiles.map((filePath) => {
           const isActive = filePath === kanbanActiveFile;
+          const review = gitReviewFromTileId(filePath);
+          const commit = commitDiffFromTileId(filePath);
+          const path = review?.absolutePath ?? commit?.absolutePath ?? diffPathFromTileId(filePath) ?? filePath;
+          const suffix = review
+            ? 'commitHash' in review ? review.commitHash.slice(0, 7) : review.comparison === 'staged' ? 'Staged' : 'Unstaged'
+            : commit?.commitHash.slice(0, 7) ?? (isDiffTileId(filePath) ? 'Diff' : null);
           return (
             <button
               key={filePath}
@@ -60,9 +68,9 @@ function KanbanFilePanel(): React.JSX.Element {
                   : 'bg-bg-secondary text-text-muted hover:text-text-primary hover:bg-bg-tertiary'
               }`}
               onClick={() => setKanbanActiveFile(filePath)}
-              title={filePath}
+              title={path}
             >
-              <span className="truncate max-w-[160px]">{filenameFromPath(filePath)}</span>
+              <span className="truncate max-w-[160px]">{filenameFromPath(path)}{suffix && ` · ${suffix}`}</span>
               <span
                 className="text-text-muted hover:text-text-primary ml-0.5 rounded p-0.5 hover:bg-bg-tertiary"
                 onClick={(e) => handleCloseTab(e, filePath)}
@@ -79,7 +87,9 @@ function KanbanFilePanel(): React.JSX.Element {
       {/* File content */}
       <div className="flex-1 min-h-0">
         {kanbanActiveFile && (
-          <FileViewerTile key={kanbanActiveFile} absolutePath={kanbanActiveFile} />
+          isDiffTileId(kanbanActiveFile)
+            ? <DiffTileContent key={kanbanActiveFile} tileId={kanbanActiveFile} />
+            : <FileViewerTile key={kanbanActiveFile} absolutePath={kanbanActiveFile} />
         )}
       </div>
     </div>

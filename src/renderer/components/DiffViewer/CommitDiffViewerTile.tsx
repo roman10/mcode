@@ -21,9 +21,11 @@ const STATUS_COLORS: Record<string, string> = {
 interface CommitDiffViewerTileProps {
   absolutePath: string;
   commitHash: string;
+  tileId: string;
+  repoRoot?: string;
 }
 
-function CommitDiffViewerTile({ absolutePath, commitHash }: CommitDiffViewerTileProps): React.JSX.Element {
+function CommitDiffViewerTile({ absolutePath, commitHash, tileId, repoRoot }: CommitDiffViewerTileProps): React.JSX.Element {
   const [diffContent, setDiffContent] = useState<GitDiffContent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,14 +54,14 @@ function CommitDiffViewerTile({ absolutePath, commitHash }: CommitDiffViewerTile
     const dir = absolutePath.slice(0, absolutePath.lastIndexOf('/'));
 
     // First resolve the repo root, then get the commit diff
-    window.mcode.git.getStatus(dir).then((status) => {
+    const resolveRepo = repoRoot ? Promise.resolve(repoRoot) : window.mcode.git.getStatus(dir).then((status) => status.repoRoot);
+    resolveRepo.then((root) => {
       if (cancelled) return;
-      const repoRoot = status.repoRoot;
-      const relPath = absolutePath.startsWith(repoRoot + '/')
-        ? absolutePath.slice(repoRoot.length + 1)
+      const relPath = absolutePath.startsWith(root + '/')
+        ? absolutePath.slice(root.length + 1)
         : absolutePath;
 
-      return window.mcode.git.getCommitFileDiff(repoRoot, commitHash, relPath);
+      return window.mcode.git.getCommitFileDiff(root, commitHash, relPath);
     }).then((result) => {
       if (cancelled || !result) return;
       setDiffContent(result);
@@ -71,7 +73,7 @@ function CommitDiffViewerTile({ absolutePath, commitHash }: CommitDiffViewerTile
     });
 
     return () => { cancelled = true; };
-  }, [absolutePath, commitHash]);
+  }, [absolutePath, commitHash, repoRoot]);
 
   // Load language extension for syntax highlighting
   useEffect(() => {
@@ -83,10 +85,10 @@ function CommitDiffViewerTile({ absolutePath, commitHash }: CommitDiffViewerTile
     }
   }, [filename]);
 
-  const tileId = `commit-diff:${commitHash}:${absolutePath}`;
-
   const handleClose = useCallback((): void => {
-    removeAnyTile(tileId);
+    const store = useLayoutStore.getState();
+    if (store.viewMode === 'kanban') store.closeKanbanFile(tileId);
+    else removeAnyTile(tileId);
     persist();
   }, [removeAnyTile, tileId, persist]);
 

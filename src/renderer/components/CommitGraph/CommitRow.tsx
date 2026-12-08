@@ -42,7 +42,7 @@ function CommitFileRow({
 
   const handleClick = (): void => {
     const absolutePath = `${repoRoot}/${file.path}`;
-    addDiffViewer(absolutePath, commitHash);
+    addDiffViewer(absolutePath, { repoRoot, commitHash });
     persist();
   };
 

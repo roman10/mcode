@@ -10,7 +10,7 @@ import type {
   DailyInputStats, InputHeatmapEntry, InputCadenceInfo, PromptHistoryEntry,
 } from './types-input';
 import type {
-  GitStatusResult, GitDiffContent, CommitGraphResult, CommitFileEntry,
+  GitStatusResult, GitDiffContent, GitDiffComparison, CommitGraphResult, CommitFileEntry,
 } from './types-git';
 import type {
   Task, CreateTaskInput, UpdateTaskInput, TaskFilter, TaskChangeEvent,
@@ -205,8 +205,8 @@ export interface MCodeAPI {
 
   git: {
     getStatus(cwd: string): Promise<GitStatusResult>;
-    getDiffContent(cwd: string, filePath: string): Promise<GitDiffContent>;
-    getAllStatuses(): Promise<GitStatusResult[]>;
+    getDiffContent(cwd: string, filePath: string, comparison?: GitDiffComparison, oldPath?: string): Promise<GitDiffContent>;
+    getAllStatuses(includeClean?: boolean): Promise<GitStatusResult[]>;
     getGraphLog(repoPath: string, limit?: number, offset?: number): Promise<CommitGraphResult>;
     getTrackedRepos(): Promise<string[]>;
     getCommitFiles(repoPath: string, commitHash: string): Promise<CommitFileEntry[]>;

@@ -2,6 +2,7 @@ import type {
   CommitFileEntry,
   CommitGraphResult,
   GitDiffContent,
+  GitDiffComparison,
   GitStatusResult,
 } from './types';
 
@@ -11,8 +12,8 @@ import type {
 
 export interface GitInvokeContract {
   'git:status':                         { params: [cwd: string]; result: GitStatusResult };
-  'git:diff-content':                   { params: [cwd: string, filePath: string]; result: GitDiffContent };
-  'git:all-statuses':                   { params: []; result: GitStatusResult[] };
+  'git:diff-content':                   { params: [cwd: string, filePath: string, comparison?: GitDiffComparison, oldPath?: string]; result: GitDiffContent };
+  'git:all-statuses':                   { params: [includeClean?: boolean]; result: GitStatusResult[] };
   'git:graph-log':                      { params: [repoPath: string, limit?: number, offset?: number]; result: CommitGraphResult };
   'git:tracked-repos':                  { params: []; result: string[] };
   'git:commit-files':                   { params: [repoPath: string, commitHash: string]; result: CommitFileEntry[] };

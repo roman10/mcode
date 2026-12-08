@@ -10,10 +10,14 @@ import { useLayoutStore } from '../../stores/layout-store';
 import Tooltip from '../shared/Tooltip';
 import TileMaximizeButton from '../Layout/TileMaximizeButton';
 import { mcodeEditorExtension, hideCursorExtension, diffTheme } from '../../styles/editor-theme';
-import type { GitDiffContent } from '@shared/types';
+import type { GitDiffComparison, GitDiffContent } from '@shared/types';
 
 interface DiffViewerTileProps {
   absolutePath: string;
+  tileId: string;
+  comparison?: GitDiffComparison;
+  repoRoot?: string;
+  oldPath?: string;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -21,14 +25,15 @@ const STATUS_COLORS: Record<string, string> = {
   added: 'text-green-400',
   deleted: 'text-red-400',
   untracked: 'text-text-muted',
+  renamed: 'text-blue-400',
 };
 
-function DiffViewerTile({ absolutePath }: DiffViewerTileProps): React.JSX.Element {
+function DiffViewerTile({ absolutePath, tileId, comparison, repoRoot, oldPath }: DiffViewerTileProps): React.JSX.Element {
   const [diffContent, setDiffContent] = useState<GitDiffContent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [langExtension, setLangExtension] = useState<Extension | null>(null);
-  const removeDiffTile = useLayoutStore((s) => s.removeDiffTile);
+  const removeAnyTile = useLayoutStore((s) => s.removeAnyTile);
   const persist = useLayoutStore((s) => s.persist);
 
   const filename = useMemo(() => {
@@ -43,11 +48,12 @@ function DiffViewerTile({ absolutePath }: DiffViewerTileProps): React.JSX.Elemen
 
   // Determine diff status from content
   const status = useMemo(() => {
+    if (oldPath) return 'renamed';
     if (!diffContent || diffContent.binary) return 'modified';
     if (!diffContent.originalContent) return 'added';
     if (!diffContent.modifiedContent) return 'deleted';
     return 'modified';
-  }, [diffContent]);
+  }, [diffContent, oldPath]);
 
   // Load diff content
   useEffect(() => {
@@ -58,7 +64,7 @@ function DiffViewerTile({ absolutePath }: DiffViewerTileProps): React.JSX.Elemen
     // Pass the file's directory as cwd; backend resolves repo root from it
     const dir = absolutePath.slice(0, absolutePath.lastIndexOf('/'));
 
-    window.mcode.git.getDiffContent(dir, absolutePath)
+    window.mcode.git.getDiffContent(repoRoot ?? dir, absolutePath, comparison, oldPath)
       .then((result) => {
         if (cancelled) return;
         setDiffContent(result);
@@ -71,7 +77,7 @@ function DiffViewerTile({ absolutePath }: DiffViewerTileProps): React.JSX.Elemen
       });
 
     return () => { cancelled = true; };
-  }, [absolutePath]);
+  }, [absolutePath, repoRoot, comparison, oldPath]);
 
   // Load language extension for syntax highlighting
   useEffect(() => {
@@ -86,9 +92,11 @@ function DiffViewerTile({ absolutePath }: DiffViewerTileProps): React.JSX.Elemen
   }, [filename]);
 
   const handleClose = useCallback((): void => {
-    removeDiffTile(absolutePath);
+    const store = useLayoutStore.getState();
+    if (store.viewMode === 'kanban') store.closeKanbanFile(tileId);
+    else removeAnyTile(tileId);
     persist();
-  }, [removeDiffTile, absolutePath, persist]);
+  }, [removeAnyTile, tileId, persist]);
 
   const extensions = useMemo(() => {
     if (!diffContent || diffContent.binary) return [];
@@ -122,6 +130,7 @@ function DiffViewerTile({ absolutePath }: DiffViewerTileProps): React.JSX.Elemen
           filename={filename}
           directory={directory}
           status={status}
+          comparison={comparison}
           onClose={handleClose}
         />
         <div className="flex-1 flex items-center justify-center text-text-muted text-sm">
@@ -139,6 +148,7 @@ function DiffViewerTile({ absolutePath }: DiffViewerTileProps): React.JSX.Elemen
           filename={filename}
           directory={directory}
           status={status}
+          comparison={comparison}
           onClose={handleClose}
         />
         <div className="flex-1 flex items-center justify-center text-red-400 text-sm px-4 text-center">
@@ -156,6 +166,7 @@ function DiffViewerTile({ absolutePath }: DiffViewerTileProps): React.JSX.Elemen
           filename={filename}
           directory={directory}
           status={status}
+          comparison={comparison}
           onClose={handleClose}
         />
         <div className="flex-1 flex items-center justify-center text-text-muted text-sm">
@@ -165,15 +176,16 @@ function DiffViewerTile({ absolutePath }: DiffViewerTileProps): React.JSX.Elemen
     );
   }
 
-  // No changes (stale tile)
+  // A rename can legitimately compare two identical blobs.
   if (diffContent && !diffContent.binary &&
-      diffContent.originalContent === diffContent.modifiedContent) {
+      diffContent.originalContent === diffContent.modifiedContent && !oldPath) {
     return (
       <div className="flex flex-col h-full bg-bg-primary">
         <TileToolbar
           filename={filename}
           directory={directory}
           status={status}
+          comparison={comparison}
           onClose={handleClose}
         />
         <div className="flex-1 flex items-center justify-center text-text-muted text-sm">
@@ -189,6 +201,7 @@ function DiffViewerTile({ absolutePath }: DiffViewerTileProps): React.JSX.Elemen
         filename={filename}
         directory={directory}
         status={status}
+        comparison={comparison}
         onClose={handleClose}
       />
       <div className="flex-1 min-h-0 overflow-hidden">
@@ -210,10 +223,11 @@ function DiffViewerTile({ absolutePath }: DiffViewerTileProps): React.JSX.Elemen
   );
 }
 
-function TileToolbar({ filename, directory, status, onClose }: {
+function TileToolbar({ filename, directory, status, comparison, onClose }: {
   filename: string;
   directory: string;
   status: string;
+  comparison?: GitDiffComparison;
   onClose: () => void;
 }): React.JSX.Element {
   return (
@@ -221,8 +235,13 @@ function TileToolbar({ filename, directory, status, onClose }: {
       <FileDiff size={14} className="text-text-muted shrink-0" />
       <span className="text-sm text-text-primary truncate">{filename}</span>
       <span className={`text-xs font-mono shrink-0 ${STATUS_COLORS[status] ?? 'text-text-muted'}`}>
-        {status === 'added' ? 'A' : status === 'deleted' ? 'D' : 'M'}
+        {status === 'added' ? 'A' : status === 'deleted' ? 'D' : status === 'renamed' ? 'R' : 'M'}
       </span>
+      {comparison && (
+        <span className="text-xs text-text-muted shrink-0">
+          {comparison === 'staged' ? 'Staged' : 'Unstaged'}
+        </span>
+      )}
       {directory && (
         <span className="text-xs text-text-muted truncate">{directory}</span>
       )}
