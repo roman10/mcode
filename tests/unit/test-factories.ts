@@ -20,6 +20,7 @@ export function makeSession(overrides: Partial<SessionInfo> = {}): SessionInfo {
     geminiSessionId: null,
     copilotSessionId: null,
     lastTool: null,
+    lastActivity: null,
     lastEventAt: null,
     attentionLevel: 'none',
     attentionReason: null,

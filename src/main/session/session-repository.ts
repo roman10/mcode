@@ -7,6 +7,7 @@ import type {
   SessionDefaults,
 } from '../../shared/types';
 import type { EffortLevel, PermissionMode } from '../../shared/constants';
+import { parseToolActivity } from '../../shared/tool-activity';
 
 // ---------------------------------------------------------------------------
 // DB row shape (matches the `sessions` table)
@@ -29,6 +30,8 @@ export interface SessionRecord {
   gemini_session_id: string | null;
   copilot_session_id: string | null;
   last_tool: string | null;
+  /** JSON ToolActivity (see shared/tool-activity.ts); null for pre-052 rows. */
+  last_activity: string | null;
   last_event_at: string | null;
   attention_level: string;
   attention_reason: string | null;
@@ -70,6 +73,7 @@ export function toSessionInfo(row: SessionRecord): SessionInfo {
     geminiSessionId: row.gemini_session_id,
     copilotSessionId: row.copilot_session_id,
     lastTool: row.last_tool,
+    lastActivity: parseToolActivity(row.last_activity),
     lastEventAt: row.last_event_at,
     attentionLevel: row.attention_level as SessionAttentionLevel,
     attentionReason: row.attention_reason,
@@ -106,6 +110,8 @@ export interface SessionUpdate {
   attentionReason?: string | null;
   hookMode?: string;
   lastTool?: string | null;
+  /** Serialized ToolActivity (`serializeToolActivity`). */
+  lastActivity?: string | null;
   lastEventAt?: string | null;
   preDetachStatus?: string | null;
   terminalConfig?: string;
@@ -134,6 +140,7 @@ const FIELD_TO_COLUMN: Record<string, string> = {
   attentionReason: 'attention_reason',
   hookMode: 'hook_mode',
   lastTool: 'last_tool',
+  lastActivity: 'last_activity',
   lastEventAt: 'last_event_at',
   preDetachStatus: 'pre_detach_status',
   terminalConfig: 'terminal_config',
@@ -178,6 +185,7 @@ export interface SessionHookStateRow {
   cwd: string;
   worktree: string | null;
   last_tool: string | null;
+  last_activity: string | null;
   model: string | null;
   claude_session_id: string | null;
   session_type: string;
@@ -235,7 +243,7 @@ export function getSessionStatus(id: string): string | null {
 export function getSessionHookState(id: string): SessionHookStateRow | null {
   return (getDb()
     .prepare(
-      'SELECT status, attention_level, cwd, worktree, last_tool, model, claude_session_id, session_type, gemini_session_id, codex_thread_id, copilot_session_id FROM sessions WHERE session_id = ?',
+      'SELECT status, attention_level, cwd, worktree, last_tool, last_activity, model, claude_session_id, session_type, gemini_session_id, codex_thread_id, copilot_session_id FROM sessions WHERE session_id = ?',
     )
     .get(id) as SessionHookStateRow | undefined) ?? null;
 }

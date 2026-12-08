@@ -1,4 +1,4 @@
-import type { SessionStatus, SessionAttentionLevel } from '../../shared/types';
+import type { SessionStatus, SessionAttentionLevel, ToolActivityState } from '../../shared/types';
 import type { KnownHookEvent } from '../../shared/constants';
 
 // --- Types ---
@@ -18,10 +18,22 @@ export type LastToolAction =
   | { type: 'clear' }
   | { type: 'preserve' };
 
+/**
+ * What to do with the session's activity line. `set` summarises the event's
+ * tool call in the given state; `settle` turns a still-running activity into
+ * done (the turn ended).
+ */
+export type ActivityAction =
+  | { type: 'set'; state: ToolActivityState }
+  | { type: 'settle' }
+  | { type: 'clear' }
+  | { type: 'preserve' };
+
 export interface TransitionResult {
   status: SessionStatus;
   attention: AttentionRule;
   lastTool: LastToolAction;
+  activity: ActivityAction;
   selfHealed: boolean;
 }
 
@@ -66,6 +78,7 @@ export function computeTransition(
         status: effectiveStatus === 'starting' ? 'active' : effectiveStatus,
         attention: { type: 'clear-if-action' },
         lastTool: { type: 'preserve' },
+        activity: { type: 'preserve' },
         selfHealed,
       };
 
@@ -76,6 +89,9 @@ export function computeTransition(
         status: resumes ? 'active' : effectiveStatus,
         attention: resumes ? { type: 'clear-if-action' } : { type: 'preserve' },
         lastTool: ctx.toolName ? { type: 'set', toolName: ctx.toolName } : { type: 'preserve' },
+        activity: ctx.toolName
+          ? { type: 'set', state: event === 'PreToolUse' ? 'running' : 'done' }
+          : { type: 'preserve' },
         selfHealed,
       };
     }
@@ -91,6 +107,7 @@ export function computeTransition(
           reason: ctx.toolName ? `Permission needed: ${ctx.toolName}` : 'Permission needed',
         },
         lastTool: { type: 'preserve' },
+        activity: { type: 'preserve' },
         selfHealed,
       };
 
@@ -99,6 +116,7 @@ export function computeTransition(
         status: effectiveStatus,
         attention: { type: 'set-info-if-not-action', reason: 'Notification' },
         lastTool: { type: 'preserve' },
+        activity: { type: 'preserve' },
         selfHealed,
       };
 
@@ -107,6 +125,7 @@ export function computeTransition(
         status: effectiveStatus,
         attention: { type: 'preserve' },
         lastTool: { type: 'preserve' },
+        activity: ctx.toolName ? { type: 'set', state: 'failed' } : { type: 'preserve' },
         selfHealed,
       };
 
@@ -116,6 +135,7 @@ export function computeTransition(
         status: resumes ? 'active' : effectiveStatus,
         attention: resumes ? { type: 'clear-if-action' } : { type: 'preserve' },
         lastTool: { type: 'clear' },
+        activity: { type: 'clear' },
         selfHealed,
       };
     }
@@ -125,6 +145,7 @@ export function computeTransition(
         status: 'ended',
         attention: { type: 'clear' },
         lastTool: { type: 'preserve' },
+        activity: { type: 'preserve' },
         selfHealed,
       };
   }
@@ -140,6 +161,7 @@ function computeStopTransition(
       status: 'waiting',
       attention: { type: 'set-action', reason: 'Waiting for your response' },
       lastTool: { type: 'clear' },
+      activity: { type: 'clear' },
       selfHealed,
     };
   }
@@ -149,6 +171,7 @@ function computeStopTransition(
       ? { type: 'set-action-if-active-no-pending', reason: 'Finished — awaiting input' }
       : { type: 'preserve' },
     lastTool: { type: 'preserve' },
+    activity: { type: 'settle' },
     selfHealed,
   };
 }

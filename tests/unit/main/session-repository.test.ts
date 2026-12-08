@@ -98,6 +98,28 @@ describe('session-repository', () => {
       expect(info.enableAutoMode).toBe(true);
       expect(info.allowBypassPermissions).toBe(true);
     });
+
+    it('maps last_activity to a parsed lastActivity (null for old rows and bad data)', () => {
+      insertTestSession('a1', {
+        last_tool: 'Bash',
+        last_activity: JSON.stringify({ verb: 'Run', target: 'pnpm test', state: 'running' }),
+      });
+      insertTestSession('a2', { last_tool: 'Bash' });
+      insertTestSession('a3', { last_activity: '{not json' });
+      expect(getSession('a1')!.lastActivity).toEqual({ verb: 'Run', target: 'pnpm test', state: 'running' });
+      expect(getSession('a2')!.lastActivity).toBeNull();
+      expect(getSession('a2')!.lastTool).toBe('Bash');
+      expect(getSession('a3')!.lastActivity).toBeNull();
+    });
+
+    it('writes lastActivity through updateSession and includes it in the hook state row', () => {
+      insertTestSession('a4');
+      const json = JSON.stringify({ verb: 'Edit', target: 'src/a.ts', state: 'done' });
+      updateSession('a4', { lastActivity: json });
+      expect(getSessionHookState('a4')!.last_activity).toBe(json);
+      updateSession('a4', { lastActivity: null });
+      expect(getSession('a4')!.lastActivity).toBeNull();
+    });
   });
 
   describe('getSessionRecord', () => {
