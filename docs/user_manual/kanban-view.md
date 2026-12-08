@@ -42,6 +42,7 @@ Each card shows:
 - **Title row** — status glyph (see [Status glyphs](attention-and-tasks.md#status-glyphs)), agent icon and session label, and the time since the session started (`now`, `5m`, `3h`, `2d`, then a date; hover for the full date and time)
 - **The ask** — for sessions that need attention, the reason in amber text (for example `Permission: Bash`). Long reasons are cut off; hover to read the full text.
 - **Permission request** — when a Claude session is asking for tool permission, the request itself: the full command, URL, path or MCP arguments, with **Allow** and **Deny** (or **Deny** and **Open to review** for file changes and very large requests). Clicking these buttons never opens or selects the card. See [Answering permission prompts](attention-and-tasks.md#answering-permission-prompts).
+- **Reply box** — on a session that finished its turn and is waiting for your next message (**Finished — awaiting input**), a one-line input at the bottom of the card. See [Replying from a card](#replying-from-a-card).
 - **Meta row** — the project name (hover to see the full working directory), the account initials badge for non-default profiles, the `auto` chip for auto-close sessions, and the [activity line](#activity-line): what the agent is doing right now, updated live. A long activity is cut off so it never hides the project name.
 
 Hover over the account initials or focus them with Tab to see the profile name and provider identity when available.
@@ -67,6 +68,17 @@ When a tool fails, a red **failed** marker follows the line. Hover the line to r
 The line is read-only: it never sends anything to the session. Only the short summary is kept, never the full tool input, and common secrets in commands are masked: tokens, passwords, `NAME_TOKEN=…`-style values, `Bearer …` headers and `user:password@` in URLs. Sessions last active before this feature show the bare tool name until their next tool call.
 
 Cards that need action have an amber border and a faint amber background, so the Needs Attention column reads at a glance. Info-level attention gets a fainter amber border. The selected card has a blue outline.
+
+### Replying from a card
+
+When an agent finishes its turn, its card in **Needs Attention** shows a **Reply…** box. Type a short follow-up such as "yes, go ahead" or "also update the docs" and press `Enter` (or click the send button) to queue it for that session without opening the terminal. The reply is queued as a prompt [task](attention-and-tasks.md#task-queue) for that session, exactly like **New Task**, and is sent as soon as the session is ready. The box shows **Queued** briefly, and the card moves once the agent starts working.
+
+- `Shift+Enter` adds a new line; the box grows to a few lines
+- `Esc` leaves the box without sending
+- Empty replies cannot be sent. While a reply is being queued the box is disabled. If it fails, your text is kept and the error is shown under the box.
+- Clicking or typing in the box never selects or opens the card, and your draft is kept if the card re-renders or moves.
+
+The box is not offered for sessions still working, ended or detached sessions, sessions that cannot queue tasks (plain terminals, or agents without live hooks), sessions with a pending permission request (use **Allow** / **Deny**), or sessions at a plan review or question menu (open the session, or use **Queue response** on its tile).
 
 ### Actions
 

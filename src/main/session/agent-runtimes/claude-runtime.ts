@@ -2,6 +2,7 @@ import { basename, join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { isAtClaudePrompt, isAtUserChoice, hasPermissionPrompt } from '../prompt-detect';
 import { USER_CHOICE_TOOLS } from '../session-state-machine';
+import { USER_CHOICE_MENU_REASON } from '../../../shared/constants';
 import type {
   AgentCreateContext,
   AgentPrepareResumeContext,
@@ -46,7 +47,7 @@ export function claudePollState(ctx: PtyPollContext): StateUpdate | null {
     // status bar updates blocking detection indefinitely.
     return {
       status: 'waiting',
-      attention: { level: 'action', reason: 'Waiting for your response' },
+      attention: { level: 'action', reason: USER_CHOICE_MENU_REASON },
     };
   }
 

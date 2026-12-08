@@ -79,6 +79,10 @@ Press `Cmd+Shift+T` to open the New Task dialog. When at least one Claude sessio
 - **Target session** — pick an existing active or idle session (required)
 - **Permission mode** (optional) — change the target session's permission mode when this task is dispatched; disabled until a target session is selected; defaults to "Don't change". Available modes depend on the target session's agent type.
 
+### Replying from the Kanban board
+
+A session that finished its turn can also be answered from its Kanban card: the **Reply…** box queues the text as the same kind of prompt task, targeted at that session. See [Replying from a card](kanban-view.md#replying-from-a-card).
+
 ### Task statuses
 
 | Status | Color | Meaning |

@@ -1,14 +1,17 @@
 import { memo } from 'react';
 import { FolderInput, SquareArrowOutUpRight, Trash2, X } from 'lucide-react';
+import { usePendingPermissions } from '../../stores/permission-store';
 import { useSession } from '../../stores/session-store';
 import { formatAbsoluteTime } from '../../hooks/useRelativeTime';
 import { splitLabelIcon } from '../../utils/label-utils';
+import { canOfferQuickReply } from '../../utils/quick-reply';
 import { getSessionLocationLabel } from '../../utils/session-project';
 import { ATTENTION_CARD_CLASSES } from '../../utils/status-colors';
 import AccountPill from '../shared/AccountPill';
 import ActivityLine from '../shared/ActivityLine';
 import AgentIcon from '../shared/AgentIcon';
 import KanbanPermissionRequest from './KanbanPermissionRequest';
+import KanbanQuickReply from './KanbanQuickReply';
 import StatusBadge from '../Sidebar/StatusBadge';
 import Tooltip from '../shared/Tooltip';
 
@@ -37,6 +40,7 @@ function KanbanCard({
   onChangeProject,
 }: KanbanCardProps): React.JSX.Element | null {
   const session = useSession(sessionId);
+  const hasPendingPermission = usePendingPermissions(sessionId).length > 0;
   if (!session) return null;
   const [labelIcon, labelText] = splitLabelIcon(session.label);
   const name = labelText || session.label;
@@ -108,6 +112,9 @@ function KanbanCard({
         )}
         <ActivityLine session={session} />
       </div>
+
+      {/* Quick reply: a finished session waiting for the user's next message */}
+      {canOfferQuickReply(session, hasPendingPermission) && <KanbanQuickReply sessionId={sessionId} />}
 
       {/* Actions: absolutely positioned so revealing them never changes the card height.
           opacity-0 (not display:none) keeps them in the Tab order; focus-within reveals them. */}

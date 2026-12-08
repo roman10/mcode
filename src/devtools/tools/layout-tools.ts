@@ -950,7 +950,7 @@ export function registerLayoutTools(
   });
 
   server.registerTool('kanban_get_columns', {
-    description: 'Get the kanban board state: expandedSessionId, completedCollapsed (Completed column shown as a rail) and columns (needs-attention, working, ready, completed) with their sessions. Each session carries the activity line its card shows ({ verb, target, state } or null) and the held Claude permission request its card shows (permission: { requestId, toolName, title, allowOffered, limit: null | "file-change" | "too-large", pendingCount, sending } or null; never the tool input). Completed sessions are listed even while the rail is collapsed.',
+    description: 'Get the kanban board state: expandedSessionId, completedCollapsed (Completed column shown as a rail) and columns (needs-attention, working, ready, completed) with their sessions. Each session carries the activity line its card shows ({ verb, target, state } or null) and the held Claude permission request its card shows (permission: { requestId, toolName, title, allowOffered, limit: null | "file-change" | "too-large", pendingCount, sending } or null; never the tool input) and quickReply (true when the card offers the inline reply box). Completed sessions are listed even while the rail is collapsed.',
     annotations: { readOnlyHint: true },
   }, async () => {
     try {
@@ -972,6 +972,7 @@ export function registerLayoutTools(
             pendingCount: number;
             sending: string | null;
           } | null;
+          quickReply: boolean;
         }>>;
       }>(
         ctx.mainWindow,

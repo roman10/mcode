@@ -1,9 +1,5 @@
 import { useRef, useState } from 'react';
-
-function submissionError(cause: unknown, fallback: string): string {
-  const message = cause instanceof Error ? cause.message : typeof cause === 'string' ? cause : '';
-  return message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '').trim() || fallback;
-}
+import { submissionError } from '../utils/prompt-task';
 
 export function useDialogSubmission(onOpenChange: (open: boolean) => void) {
   const pending = useRef(false);
