@@ -303,6 +303,15 @@ export class SessionManager {
     this.broadcaster.broadcastSessionUpdate(sessionId);
   }
 
+  /**
+   * Subscribe to every hook event handleHookEvent processed — from the hook
+   * server and from devtools injection alike — after the session state was
+   * updated. Not fired for unknown or already-ended sessions.
+   */
+  onHookEvent(listener: (event: HookEvent) => void): () => void {
+    return this.broadcaster.onHookEvent(listener);
+  }
+
   async detectSessionProjects(sessions: SessionInfo[]): Promise<void> {
     const sessionsByFolder = new Map<string, SessionInfo[]>();
     for (const session of sessions) {

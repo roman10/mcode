@@ -171,6 +171,40 @@ describe('SessionManager broadcast coalescing', () => {
     expect(sent.map((m) => m.channel)).toEqual(['hook:event', 'session:updated']);
   });
 
+  it('tells in-process hook listeners about every processed hook event, after the state update', () => {
+    insertSession('s1', { status: 'active' });
+    const seen: Array<{ name: string; status: string | undefined; dbStatus: string | undefined }> = [];
+    const off = manager.onHookEvent((e) => {
+      seen.push({ name: e.hookEventName, status: e.sessionStatus, dbStatus: manager.get('s1')?.status });
+    });
+    const event: HookEvent = {
+      sessionId: 's1',
+      claudeSessionId: null,
+      hookEventName: 'PermissionRequest',
+      toolName: 'Bash',
+      toolInput: { command: 'ls' },
+      payload: { tool_input: { command: 'ls' } },
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    manager.handleHookEvent('s1', event);
+    expect(seen).toEqual([{ name: 'PermissionRequest', status: 'waiting', dbStatus: 'waiting' }]);
+
+    off();
+    manager.handleHookEvent('s1', { ...event, hookEventName: 'Stop' });
+    expect(seen).toHaveLength(1);
+  });
+
+  it('a throwing hook listener does not break hook processing', () => {
+    insertSession('s1', { status: 'active' });
+    manager.onHookEvent(() => { throw new Error('boom'); });
+    const result = manager.handleHookEvent('s1', {
+      sessionId: 's1', claudeSessionId: null, hookEventName: 'Stop', toolName: null, toolInput: null,
+      payload: {}, createdAt: '2026-01-01T00:00:00.000Z',
+    });
+    expect(result).toBe('claude');
+    expect(manager.get('s1')?.status).toBe('idle');
+  });
+
   it('skips sending for ids whose session has been deleted before flush', async () => {
     insertSession('s1');
 
