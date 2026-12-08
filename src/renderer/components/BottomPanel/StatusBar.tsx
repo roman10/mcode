@@ -1,3 +1,7 @@
+import { useShallow } from 'zustand/react/shallow';
+import { useSessionStore } from '../../stores/session-store';
+import { getKanbanColumn } from '../Kanban/kanban-utils';
+import { executeAppCommand } from '../../utils/app-commands';
 import { useTerminalPanelStore } from '../../stores/terminal-panel-store';
 import { useUpdateStore } from '../../stores/update-store';
 import type { UpdatePhase } from '../../stores/update-store';
@@ -119,7 +123,63 @@ function UpdatePill({
   }
 }
 
-export default function StatusBar(): React.JSX.Element | null {
+export interface FleetCounts {
+  needsYou: number;
+  working: number;
+  ready: number;
+}
+
+/** Fleet counts using the same grouping as the Kanban board. */
+export function useFleetCounts(): FleetCounts {
+  // Selecting a primitive tuple with useShallow: the bar only re-renders when a count changes.
+  const [needsYou, working, ready] = useSessionStore(
+    useShallow((s) => {
+      let n = 0;
+      let w = 0;
+      let r = 0;
+      for (const session of Object.values(s.sessions)) {
+        const col = getKanbanColumn(session);
+        if (col === 'needs-attention') n++;
+        else if (col === 'working') w++;
+        else if (col === 'ready') r++;
+      }
+      return [n, w, r];
+    }),
+  );
+  return { needsYou, working, ready };
+}
+
+function FleetSummary(): React.JSX.Element {
+  const { needsYou, working, ready } = useFleetCounts();
+  const group = (count: number, label: string, tone: string, testId: string): React.JSX.Element => (
+    <span
+      data-testid={testId}
+      data-count={count}
+      className={`whitespace-nowrap ${count > 0 ? tone : 'text-text-muted'}`}
+    >
+      <span className="font-medium tabular-nums">{count}</span> {label}
+    </span>
+  );
+  const sep = <span aria-hidden="true" className="text-text-muted">·</span>;
+  return (
+    <div className="flex items-center gap-1.5 shrink-0" data-testid="fleet-summary" aria-label="Session fleet summary" role="group">
+      <button
+        type="button"
+        onClick={() => executeAppCommand({ command: 'set-view-mode', mode: 'kanban' })}
+        title="Show the Board"
+        className="rounded px-1 cursor-pointer hover:bg-bg-primary/50 focus-visible:outline-2 focus-visible:outline-border-focus"
+      >
+        {group(needsYou, 'need you', 'text-status-attention', 'fleet-needs-you')}
+      </button>
+      {sep}
+      {group(working, 'working', 'text-status-working', 'fleet-working')}
+      {sep}
+      {group(ready, 'ready', 'text-status-ready', 'fleet-ready')}
+    </div>
+  );
+}
+
+export default function StatusBar(): React.JSX.Element {
   const terminals = useTerminalPanelStore((s) => s.terminals);
   const panelVisible = useTerminalPanelStore((s) => s.panelVisible);
   const setPanelVisible = useTerminalPanelStore((s) => s.setPanelVisible);
@@ -140,10 +200,9 @@ export default function StatusBar(): React.JSX.Element | null {
 
   const terminalCount = Object.keys(terminals).length;
 
-  if (terminalCount === 0 && !showUpdate) return null;
-
   return (
-    <div className="h-6 shrink-0 flex items-center gap-1 px-2 bg-bg-secondary border-t border-border-subtle text-xs overflow-x-auto">
+    <div className="h-6 shrink-0 flex items-center gap-1 px-2 bg-bg-secondary border-t border-border-subtle text-xs overflow-x-auto" data-testid="status-bar">
+      <FleetSummary />
       {terminalCount > 0 && !panelVisible && (
         <Tooltip content={`Toggle terminal panel (${formatKeys('Ctrl+`', false)})`} side="top">
           <button

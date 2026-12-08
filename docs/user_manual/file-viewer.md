@@ -6,7 +6,7 @@ mcode includes a file viewer/editor that opens files in tiles alongside your ter
 
 Press `Cmd+P` (Quick Open), type to filter by filename, and select the file. It opens in a new tile in the current layout (or in the file panel when in kanban expanded view).
 
-You can also click a project name in the title bar to open Quick Open.
+You can also click the search field in the title bar to open Quick Open.
 
 ## Editing and saving
 
