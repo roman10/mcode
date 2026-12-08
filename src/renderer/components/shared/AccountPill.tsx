@@ -2,13 +2,13 @@ import type { SessionType } from '@shared/types';
 import { useAccountsStore } from '../../stores/accounts-store';
 import Tooltip from './Tooltip';
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
 function getInitials(name: string): string {
-  return name
-    .split(/\s+/)
-    .map((w) => w[0] ?? '')
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  return name.trim()
+    .split(/\s+/, 2)
+    .map((word) => (graphemes.segment(word).containing(0)?.segment ?? '').toUpperCase())
+    .join('');
 }
 
 interface AccountPillProps {

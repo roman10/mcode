@@ -37,7 +37,7 @@ Each card shows:
   - **Delete** — permanently removes the session (ended sessions only)
   - **Open** — expand to full terminal view
 
-Use `Cmd+Enter` to expand the selected session from the board.
+Use `Cmd+Enter` to expand the card that has keyboard focus, or the selected session when focus is on the board.
 
 The **Completed** column has a "Clear all" button that deletes all ended sessions after confirmation.
 
@@ -65,4 +65,4 @@ See [File Viewer](file-viewer.md) for details on viewing and editing files.
 | Shortcut | Action |
 |---|---|
 | `Cmd+Shift+L` | Toggle between tiles and kanban |
-| `Cmd+Enter` | Expand selected session to full terminal |
+| `Cmd+Enter` | Expand the focused card or selected session to the full terminal |

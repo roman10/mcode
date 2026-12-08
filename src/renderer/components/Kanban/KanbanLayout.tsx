@@ -96,13 +96,16 @@ function KanbanLayout(): React.JSX.Element {
     }
   }, []);
 
-  // Keyboard: Cmd+Enter to expand selected session from the board view
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     const mod = isMac ? e.metaKey : e.ctrlKey;
-    if (mod && e.key === 'Enter' && selectedSessionId && !kanbanExpandedSessionId) {
-      e.preventDefault();
-      handleExpandSession(selectedSessionId);
-    }
+    if (!mod || e.key !== 'Enter' || kanbanExpandedSessionId) return;
+
+    const focusedCard = e.target instanceof Element ? e.target.closest('[data-kanban-session]') : null;
+    const sessionId = focusedCard?.getAttribute('data-kanban-session') ?? selectedSessionId;
+    if (!sessionId) return;
+
+    e.preventDefault();
+    handleExpandSession(sessionId);
   }, [selectedSessionId, kanbanExpandedSessionId, handleExpandSession]);
 
   // If a session is expanded or files are open, show the expanded content area
