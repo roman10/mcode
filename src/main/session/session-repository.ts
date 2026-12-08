@@ -341,12 +341,16 @@ export function getTrackedClaudeSessionIds(): Set<string> {
   );
 }
 
-export function getEndedSessionIds(): string[] {
-  return (
-    getDb()
+export function getEndedSessionIds(projectPath?: string): string[] {
+  const db = getDb();
+  const rows = projectPath === undefined
+    ? db
       .prepare("SELECT session_id FROM sessions WHERE status = 'ended'")
-      .all() as { session_id: string }[]
-  ).map((r) => r.session_id);
+      .all()
+    : db
+      .prepare("SELECT session_id FROM sessions WHERE status = 'ended' AND COALESCE(project_override, project_path) = ?")
+      .all(projectPath);
+  return (rows as { session_id: string }[]).map((row) => row.session_id);
 }
 
 export function getEmptyEndedSessionIds(): string[] {

@@ -1086,13 +1086,11 @@ export class SessionManager {
     return ids.length;
   }
 
-  deleteBatch(sessionIds: string[]): string[] {
-    const validIds: string[] = [];
-    for (const id of sessionIds) {
-      if (getSessionStatus(id) === 'ended') {
-        validIds.push(id);
-      }
-    }
+  deleteBatch(sessionIds: string[], projectPath?: string): string[] {
+    // Check current membership immediately before deleting. Project detection or
+    // reassignment can change what belongs to the board while confirmation is open.
+    const projectIds = projectPath === undefined ? undefined : new Set(getEndedSessionIds(projectPath));
+    const validIds = sessionIds.filter((id) => projectIds ? projectIds.has(id) : getSessionStatus(id) === 'ended');
     if (validIds.length === 0) return [];
 
     deleteSessionsWithEvents(validIds);

@@ -29,8 +29,8 @@ export function registerSessionIpc(sessionManager: SessionManager): void {
     return sessionManager.deleteAllEnded();
   });
 
-  typedHandle('session:delete-batch', (sessionIds) => {
-    return sessionManager.deleteBatch(sessionIds);
+  typedHandle('session:delete-batch', (sessionIds, projectPath) => {
+    return sessionManager.deleteBatch(sessionIds, projectPath);
   });
 
   typedHandle('session:get-last-defaults', (sessionType) => {

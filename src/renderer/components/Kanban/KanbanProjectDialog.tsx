@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { SessionInfo } from '@shared/types';
 import { getProjectName, getProjectOptions } from '../../utils/session-project';
 import Dialog from '../shared/Dialog';
@@ -9,13 +9,15 @@ interface KanbanProjectDialogProps {
   session: SessionInfo;
   projectPaths: string[];
   onClose(): void;
+  onRestoreFocus(saved: boolean): void;
 }
 
-function KanbanProjectDialog({ session, projectPaths, onClose }: KanbanProjectDialogProps): React.JSX.Element {
+function KanbanProjectDialog({ session, projectPaths, onClose, onRestoreFocus }: KanbanProjectDialogProps): React.JSX.Element {
   const [choice, setChoice] = useState(session.projectOverride ?? AUTOMATIC);
   const [browsedFolder, setBrowsedFolder] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const saved = useRef(false);
 
   const paths = new Set(projectPaths.filter(Boolean));
   if (session.projectPath) paths.add(session.projectPath);
@@ -43,6 +45,7 @@ function KanbanProjectDialog({ session, projectPaths, onClose }: KanbanProjectDi
     setError('');
     try {
       await window.mcode.sessions.setProject(session.sessionId, choice === AUTOMATIC ? null : choice);
+      saved.current = true;
       onClose();
     } catch {
       setError('Could not change the project. Try again.');
@@ -51,7 +54,15 @@ function KanbanProjectDialog({ session, projectPaths, onClose }: KanbanProjectDi
   };
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }} title="Change project">
+    <Dialog
+      open
+      onOpenChange={(open) => { if (!open && !busy) onClose(); }}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        onRestoreFocus(saved.current);
+      }}
+      title="Change project"
+    >
       <form onSubmit={(event) => { event.preventDefault(); void save(); }} className="space-y-4">
         <p className="truncate text-sm text-text-secondary" title={session.label}>{session.label}</p>
         <div className="flex items-center gap-2">

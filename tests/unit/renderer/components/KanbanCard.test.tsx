@@ -118,7 +118,7 @@ it('filters the board and scopes completed deletion to visible ended sessions', 
   expect(screen.queryByText('Ended elsewhere')).toBeNull();
   expect(screen.getByRole('button', { name: /1 need attention/ })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Clear in mcode' }));
-  expect(deleteBatch).toHaveBeenCalledWith(['ended-here']);
+  expect(deleteBatch).toHaveBeenCalledWith(['ended-here'], '/work/mcode');
   expect(deleteAllEnded).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByRole('button', { name: /1 need attention/ }));
@@ -146,10 +146,17 @@ it('moves a session to another project and skips a selected card hidden by the f
   });
   expect(useLayoutStore.getState().kanbanExpandedSessionId).toBeNull();
 
-  fireEvent.change(screen.getByRole('combobox', { name: 'Project' }), { target: { value: '/work/mcode' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Change project for Move me' }));
+  const projectSelect = screen.getByRole('combobox', { name: 'Project' });
+  fireEvent.change(projectSelect, { target: { value: '/work/mcode' } });
+  const trigger = screen.getByRole('button', { name: 'Change project for Move me' });
+  fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
+
+  fireEvent.click(trigger);
   fireEvent.change(screen.getByRole('combobox', { name: 'Session project' }), { target: { value: '/work/geo' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(screen.getByText('No sessions in this project.')).toBeTruthy());
+  await waitFor(() => expect(document.activeElement).toBe(projectSelect));
   expect(setProject).toHaveBeenCalledWith(session.sessionId, '/work/geo');
 });

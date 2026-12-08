@@ -14,7 +14,7 @@ interface KanbanCardProps {
   onExpand(sessionId: string): void;
   onKill(sessionId: string): void;
   onDelete(sessionId: string): void;
-  onChangeProject?(sessionId: string): void;
+  onChangeProject?(sessionId: string, trigger: HTMLButtonElement): void;
 }
 
 const attentionBorderColors: Record<string, string> = {
@@ -138,7 +138,7 @@ function KanbanCard({
               aria-label={`Change project for ${session.label}`}
               onClick={(event) => {
                 event.stopPropagation();
-                onChangeProject(session.sessionId);
+                onChangeProject(session.sessionId, event.currentTarget);
               }}
               onDoubleClick={(event) => event.stopPropagation()}
             >

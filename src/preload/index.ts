@@ -202,8 +202,8 @@ contextBridge.exposeInMainWorld('mcode', {
     deleteAllEnded: (): Promise<string[]> =>
       typedInvoke('session:delete-all-ended'),
 
-    deleteBatch: (sessionIds: string[]): Promise<string[]> =>
-      typedInvoke('session:delete-batch', sessionIds),
+    deleteBatch: (sessionIds: string[], projectPath?: string): Promise<string[]> =>
+      typedInvoke('session:delete-batch', sessionIds, projectPath),
 
     onDeleted: (cb: (sessionId: string) => void): (() => void) =>
       typedListen('session:deleted', cb),

@@ -204,6 +204,19 @@ describe('SessionManager broadcast coalescing', () => {
       await rm(folder, { recursive: true, force: true });
     }
   });
+
+  it('rechecks project and ended status when clearing a project from an older board snapshot', () => {
+    insertSession('match', { status: 'ended', project_path: '/work/mcode' });
+    insertSession('moved', { status: 'ended', project_path: '/work/mcode', project_override: '/work/geo' });
+    insertSession('unassigned', { status: 'ended', project_path: '/work/mcode', project_override: '' });
+    insertSession('pending', { status: 'ended' });
+    insertSession('resumed', { status: 'starting', project_path: '/work/mcode' });
+    insertSession('newly-ended', { status: 'ended', project_path: '/work/mcode' });
+
+    expect(manager.deleteBatch(['match', 'moved', 'unassigned', 'resumed'], '/work/mcode')).toEqual(['match']);
+    expect(manager.deleteBatch(['unassigned', 'pending'], '')).toEqual(['unassigned']);
+    expect(manager.list().map((session) => session.sessionId).sort()).toEqual(['moved', 'newly-ended', 'pending', 'resumed']);
+  });
 });
 
 describe('SessionManager Claude transcript refresh coalescing', () => {

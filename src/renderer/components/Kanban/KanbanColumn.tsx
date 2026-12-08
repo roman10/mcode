@@ -10,7 +10,7 @@ interface KanbanColumnProps {
   onExpandSession(sessionId: string): void;
   onKillSession(sessionId: string): void;
   onDeleteSession(sessionId: string): void;
-  onChangeProject(sessionId: string): void;
+  onChangeProject(sessionId: string, trigger: HTMLButtonElement): void;
   clearCompleted?: { label: string; onClick(): void };
 }
 

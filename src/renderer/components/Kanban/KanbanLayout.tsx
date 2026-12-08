@@ -18,6 +18,8 @@ const ALL_SESSIONS = 'all';
 
 function KanbanLayout(): React.JSX.Element {
   const boardRef = useRef<HTMLDivElement>(null);
+  const projectSelectRef = useRef<HTMLSelectElement>(null);
+  const projectTriggerRef = useRef<HTMLButtonElement>(null);
   const sessions = useSessionStore(useShallow((s) => Object.values(s.sessions)));
   const selectedSessionId = useSessionStore((s) => s.selectedSessionId);
   const project = useLayoutStore((s) => s.kanbanProject);
@@ -109,6 +111,11 @@ function KanbanLayout(): React.JSX.Element {
     }
   }, []);
 
+  const handleChangeProject = useCallback((sessionId: string, trigger: HTMLButtonElement) => {
+    projectTriggerRef.current = trigger;
+    setEditingSessionId(sessionId);
+  }, []);
+
   const handleClearCompleted = useCallback(async () => {
     const completedIds = grouped.completed.filter((session) => session.status === 'ended').map((session) => session.sessionId);
     if (project !== null && completedIds.length === 0) return;
@@ -118,7 +125,7 @@ function KanbanLayout(): React.JSX.Element {
     if (!confirmed) return;
     try {
       if (project === null) await window.mcode.sessions.deleteAllEnded();
-      else await window.mcode.sessions.deleteBatch(completedIds);
+      else await window.mcode.sessions.deleteBatch(completedIds, project);
     } catch (err) {
       console.error('Failed to delete ended sessions:', err);
     }
@@ -155,6 +162,7 @@ function KanbanLayout(): React.JSX.Element {
         <label className="flex min-w-0 items-center gap-2 text-text-secondary">
           Project
           <select
+            ref={projectSelectRef}
             className="min-w-0 max-w-64 rounded border border-border-default bg-bg-primary px-2 py-1 text-sm text-text-primary"
             value={project ?? ALL_SESSIONS}
             title={project || undefined}
@@ -202,7 +210,7 @@ function KanbanLayout(): React.JSX.Element {
                 onExpandSession={handleExpandSession}
                 onKillSession={handleKillSession}
                 onDeleteSession={handleDeleteSession}
-                onChangeProject={setEditingSessionId}
+                onChangeProject={handleChangeProject}
                 clearCompleted={column.id === 'completed' ? {
                   label: projectLabel ? `Clear in ${projectLabel}` : 'Clear all',
                   onClick: handleClearCompleted,
@@ -218,6 +226,11 @@ function KanbanLayout(): React.JSX.Element {
           session={editingSession}
           projectPaths={projectPaths}
           onClose={() => setEditingSessionId(null)}
+          onRestoreFocus={(saved) => {
+            const trigger = projectTriggerRef.current;
+            if (saved || !trigger?.isConnected) projectSelectRef.current?.focus();
+            else trigger.focus();
+          }}
         />
       )}
     </div>
