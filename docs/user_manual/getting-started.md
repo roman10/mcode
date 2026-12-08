@@ -72,15 +72,25 @@ You can resize the sidebar by dragging its right edge (200px–500px range).
 
 The **sidebar footer** shows the "mcode" label, today's estimated token cost, an Accounts button, and a [Settings](settings.md) button.
 
-### Tile Toolbar
+### Tile Header
 
-Each terminal tile has a toolbar showing the session status, label, and uptime. Toolbar buttons:
+Each terminal tile has a header that leads with what identifies it:
+
+- **Left** — the session's status indicator (hover it for the status and any attention reason), the agent icon, the session **label** (the most prominent text; it keeps its space longest), and the project folder name in muted text (hover for the full path).
+- **Right** — quiet metadata: last tool, account, model, context usage and uptime. As a tile gets narrower these hide one by one, last tool first, so the label stays readable.
+- **State chips** — always shown when they apply: **Auto-close** (the session closes when its task queue empties), the number of queued tasks, and a **Slash warning**.
+
+Header buttons:
 
 - **Maximize/Restore** — toggle between a single maximized tile and the full layout (also `Cmd+Enter`)
-- **Kill** (square icon) — terminates the session process
-- **Close** (X icon) — hides the tile; the session keeps running in the background
+- **More actions** (`…`) — a menu with **Add task** (`Cmd+Shift+T`), **Enable/Disable auto-close**, **Refit terminal** (recovers from narrow rendering) and **Kill session** (`Cmd+Shift+W`). Open it with a click, or focus the button and press `Enter`, `Space` or `Down`; use the arrow keys to move, `Enter` to choose, `Escape` to close.
+- **Close** (X icon, `Cmd+W`) — hides the tile; the session keeps running in the background
 
-Double-click the title in the toolbar to rename the session inline.
+On tiles that are neither focused nor hovered the buttons are dimmed; they come back on hover or when you tab to them.
+
+The **focused tile** (the one your keystrokes go to) has an accent-blue outline and a slightly raised header. A tile whose session **needs you** — waiting on a permission prompt, a question or a plan review — gets an amber-tinted header and outline plus a slim **Needs you — <reason>** banner under the header. See [Attention & Tasks](attention-and-tasks.md).
+
+Double-click the label in the header to rename the session inline.
 
 ## Creating Your First Session
 
@@ -113,12 +123,12 @@ Click inside a terminal tile to focus it, then type as you would in any terminal
 
 ### Renaming a Session
 
-Double-click the session name in the sidebar or the tile toolbar to edit it inline. Press **Enter** to save or **Escape** to cancel.
+Double-click the session name in the sidebar or the tile header to edit it inline. Press **Enter** to save or **Escape** to cancel.
 
 ### Closing vs. Killing a Session
 
-- **Close** (toolbar X icon or `Cmd+W`) — hides the tile but the session keeps running in the background. You can reopen it later.
-- **Kill** (toolbar square icon or `Cmd+Shift+W`) — terminates the session process. The session moves to "Ended" status.
+- **Close** (header X icon or `Cmd+W`) — hides the tile but the session keeps running in the background. You can reopen it later.
+- **Kill** (**Kill session** in the header's **More actions** menu, or `Cmd+Shift+W`) — terminates the session process. The session moves to "Ended" status.
 
 ### Reopening a Closed Session
 

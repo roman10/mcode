@@ -14,7 +14,7 @@ When a session needs your input — for example, a permission request or a compl
 
 ### Other visual cues
 
-- **Tile toolbar** — an amber inset glow appears on the toolbar when a session has action-level attention
+- **Tile** — when a session needs you (action-level attention, or its status is Waiting), its tile header is tinted amber, the tile gets an amber outline, and a slim **Needs you — <reason>** banner appears under the header (e.g. "Needs you — Permission needed: Bash"; hover it for the full text). The banner shows a generic "Waiting for your input" when no reason was reported. When the reason is a plan review ("Waiting for your response"), the banner also offers **Queue response ›** — see [Plan Mode Response](#plan-mode-response). Info-level attention only gets a faint amber outline. The focused tile keeps its blue outline even while it needs you; the amber header and banner still show.
 - **Activity bar** — the Sessions icon shows an amber badge with the number of action-level attention sessions
 - **Dock badge** — the app icon shows a badge count of action-level attention sessions
 - **System notification** — a macOS notification is sent for action-level attention when the app is not focused
@@ -48,7 +48,7 @@ Press `Cmd+Shift+T` to open the New Task dialog. When at least one Claude sessio
 
 ### Task panel in tiles
 
-When a session has pending or in-progress tasks, a collapsible **Tasks** bar appears at the top of its terminal tile (just below the toolbar). It shows how many tasks are queued, and expands to list them with their status:
+When a session has pending or in-progress tasks, a collapsible **Tasks** bar appears at the top of its terminal tile (just below the header and any Needs you banner). It shows how many tasks are queued, and expands to list them with their status:
 
 - **Gray dot** — Queued (waiting to be dispatched)
 - **Blue dot** — Running (currently being dispatched)

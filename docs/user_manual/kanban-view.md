@@ -53,7 +53,7 @@ In **All Sessions**, the **Completed** column's **Clear all** button deletes all
 
 ## Expanded View
 
-Double-clicking a card (or pressing `Cmd+Enter`) expands it to a full-screen view. Press `Cmd+W` (or click the × in the tile toolbar) to close the terminal and return to the board.
+Double-clicking a card (or pressing `Cmd+Enter`) expands it to a full-screen view. Press `Cmd+W` (or click the × in the tile header) to close the terminal and return to the board.
 
 The expanded view adapts based on what's open:
 
