@@ -41,6 +41,12 @@ When you launch mcode, you see two main areas:
 2. **Main area** (right) — a tiling layout (or kanban board) where terminal tiles are displayed
 3. **Terminal Panel** (bottom) — a persistent area for plain terminal work, toggled with `Ctrl+` `
 
+### Title bar and status bar
+
+The **title bar** has a **Board / Tiles** switch on the left (the same as `Cmd+Shift+L`), the search field in the centre, and on the right the terminal-panel toggle and a **New session** button (`Cmd+N`).
+
+The **status bar** at the bottom is always visible. On the left it shows a fleet summary, for example "2 need you · 4 working · 6 ready", using the same grouping as the Kanban board. Click "need you" to switch to the Board. Zero counts are shown muted. The terminal toggle (when a terminal is hidden) and update notices appear on the same bar.
+
 ### Sidebar
 
 The sidebar has a vertical **activity bar** on its left edge with six icons:
@@ -52,7 +58,7 @@ The sidebar has a vertical **activity bar** on its left edge with six icons:
 - **Activity** — live event feed from all sessions (see [Sidebar Panels](sidebar-panels.md#activity-feed))
 - **Todos** — scan for TODO comments and manage manual tasks (`Cmd+Shift+I`) (see [Sidebar Panels](sidebar-panels.md#todos))
 
-Switch panels by clicking the icons or with `Cmd+Shift+F` (Search), `Cmd+Shift+C` (Changes), `Cmd+Shift+B` (Stats), `Cmd+Shift+A` (Activity), or `Cmd+Shift+I` (Todos).
+The active panel's icon has a filled background. Counts on Changes and Todos are quiet numerals; only the amber badge on Sessions means something needs you. Switch panels by clicking the icons or with `Cmd+Shift+F` (Search), `Cmd+Shift+C` (Changes), `Cmd+Shift+B` (Stats), `Cmd+Shift+A` (Activity), or `Cmd+Shift+I` (Todos).
 
 
 On the **Sessions tab**, action buttons appear in the sidebar header: Close all tiles, Delete ended sessions, Mark all read, New terminal (`Cmd+T`), and New session (`Cmd+N`).
@@ -164,7 +170,7 @@ mcode uses a tiling window manager so you can view multiple sessions side by sid
 
 ## Command Palette & Quick Open
 
-Press `Cmd+P` to open Quick Open for fast file search across all sessions. Press `Cmd+Shift+P` for the Command Palette to run any command by name. You can also click the project name in the title bar to open Quick Open.
+Press `Cmd+P` to open Quick Open for fast file search across all sessions. Press `Cmd+Shift+P` for the Command Palette to run any command by name. You can also click the search field in the title bar ("Search files and commands") to open Quick Open.
 
 See [Command Palette & Quick Open](command-palette.md) for full details.
 
