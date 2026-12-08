@@ -78,6 +78,7 @@ export interface SessionDefaults {
 
 export interface ExternalSessionInfo {
   claudeSessionId: string;
+  cwd: string;
   startedAt: string; // ISO 8601
   slug: string;
   customTitle?: string; // meaningful title from Claude Code, when available

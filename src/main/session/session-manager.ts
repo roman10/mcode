@@ -157,6 +157,18 @@ async function extractCustomTitle(fh: FileHandle, fileSize: number, headChunk: s
   return undefined;
 }
 
+function extractExternalCwd(headChunk: string, scannedCwd: string): string {
+  // Transcript headers can be metadata-only, with the cwd recorded on an early message.
+  for (const line of headChunk.split('\n')) {
+    if (!line.includes('"cwd"')) continue;
+    try {
+      const cwd = (JSON.parse(line) as { cwd?: unknown }).cwd;
+      if (typeof cwd === 'string' && isAbsolute(cwd)) return cwd;
+    } catch { /* skip malformed or partial lines */ }
+  }
+  return scannedCwd;
+}
+
 export class SessionManager {
   private ptyManager: IObservablePtyManager;
   private hookRuntimeGetter: () => HookRuntimeInfo;
@@ -764,6 +776,7 @@ export class SessionManager {
         const customTitle = await extractCustomTitle(fh, stat.size, chunk);
         results.push({
           claudeSessionId,
+          cwd: extractExternalCwd(chunk, cwd),
           startedAt: parsed.timestamp ?? '',
           slug: parsed.slug ?? claudeSessionId.slice(0, 8),
           customTitle,

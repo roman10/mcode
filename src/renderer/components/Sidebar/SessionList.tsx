@@ -11,6 +11,7 @@ import { getOrderedVisibleSessions, filterSessions } from '../../utils/session-o
 import { toDateKey, groupSessionsByDate } from '../../utils/date-grouping';
 import type { ExternalSessionInfo, SessionInfo } from '@shared/types';
 import HandoffDialog from '../shared/HandoffDialog';
+import { autoExpandInKanban } from '../../utils/session-actions';
 
 function SessionList({ filterQuery = '' }: { filterQuery?: string }): React.JSX.Element {
   const sessions = useSessionStore(useShallow((s) => Object.values(s.sessions)));
@@ -56,7 +57,13 @@ function SessionList({ filterQuery = '' }: { filterQuery?: string }): React.JSX.
   const [externalLimit, setExternalLimit] = useState(20);
   const [loadingMore, setLoadingMore] = useState(false);
   const [importingId, setImportingId] = useState<string | null>(null);
+  const [importError, setImportError] = useState<{ sessionId: string; message: string } | null>(null);
   const relativeTimeTick = useRelativeTimeTick();
+  const hasMoreExternal = externalSessions.length >= externalLimit;
+  const visibleExternalSessions = useMemo(() => {
+    const trackedIds = new Set(sessions.map((session) => session.claudeSessionId));
+    return externalSessions.filter((session) => !trackedIds.has(session.claudeSessionId));
+  }, [externalSessions, sessions]);
 
   // Canonical ordering: attention → status → startedAt (shared with keyboard shortcuts).
   // Memoized so coalesced session:updated bursts that don't change `sessions`
@@ -106,7 +113,8 @@ function SessionList({ filterQuery = '' }: { filterQuery?: string }): React.JSX.
     addTile(sessionId);
     persist();
     useLayoutStore.getState().focusTile(`session:${sessionId}`);
-  }, [addTile, persist]);
+    if (viewMode === 'kanban') expandKanbanSession(sessionId);
+  }, [addTile, expandKanbanSession, persist, viewMode]);
 
   const handleKill = useCallback(async (sessionId: string): Promise<void> => {
     try {
@@ -152,29 +160,31 @@ function SessionList({ filterQuery = '' }: { filterQuery?: string }): React.JSX.
   }, [viewMode, expandKanbanSession]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
-    const tag = (e.target as HTMLElement).tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
 
-    if (!selectedSessionId) return;
-    const session = useSessionStore.getState().sessions[selectedSessionId];
+    if (!(e.target instanceof HTMLElement)) return;
+    const sessionId = e.target === e.currentTarget ? selectedSessionId : e.target.dataset.sidebarSessionId;
+    if (!sessionId) return;
+
+    const session = useSessionStore.getState().sessions[sessionId];
     if (!session) return;
 
     switch (e.key) {
       case 'F2':
         e.preventDefault();
-        cardRefs.current[selectedSessionId]?.startEditing();
+        cardRefs.current[sessionId]?.startEditing();
         break;
       case 'Enter':
         e.preventDefault();
-        handleDoubleClick(selectedSessionId);
+        handleDoubleClick(sessionId);
         break;
       case 'Delete':
       case 'Backspace':
         e.preventDefault();
         if (session.status === 'ended') {
-          handleDelete(selectedSessionId);
+          handleDelete(sessionId);
         } else {
-          handleKill(selectedSessionId);
+          handleKill(sessionId);
         }
         break;
     }
@@ -195,16 +205,19 @@ function SessionList({ filterQuery = '' }: { filterQuery?: string }): React.JSX.
   };
 
   const handleImportExternal = async (ext: ExternalSessionInfo): Promise<void> => {
-    // Derive cwd from existing sessions
-    const firstClaude = sessions.find((s) => s.sessionType === 'claude');
-    const cwd = firstClaude?.cwd ?? '';
-    if (!cwd) return;
-
+    if (importingId || loadingMore) return;
     setImportingId(ext.claudeSessionId);
+    setImportError(null);
     try {
-      await window.mcode.sessions.importExternal(ext.claudeSessionId, cwd, ext.customTitle ?? ext.slug);
+      const session = await window.mcode.sessions.importExternal(ext.claudeSessionId, ext.cwd, ext.customTitle ?? ext.slug);
+      const store = useSessionStore.getState();
+      if (!store.sessions[session.sessionId]) store.addSession(session);
+      autoExpandInKanban(session.sessionId);
     } catch (err) {
-      console.error('Failed to import external session:', err);
+      setImportError({
+        sessionId: ext.claudeSessionId,
+        message: err instanceof Error ? err.message : 'Could not resume this session.',
+      });
     } finally {
       setImportingId(null);
     }
@@ -238,11 +251,14 @@ function SessionList({ filterQuery = '' }: { filterQuery?: string }): React.JSX.
 
         return (
           <div key={group.key}>
-            <div
-              className={`flex items-center gap-1 px-3 pb-1 cursor-pointer select-none hover:text-text-secondary ${i === 0 ? 'pt-1' : 'pt-3'}`}
+            <button
+              type="button"
+              aria-expanded={!collapsed}
+              className={`flex w-full items-center gap-1 px-3 pb-1 text-left select-none enabled:cursor-pointer ${i === 0 ? 'pt-1' : 'pt-3'}`}
               onClick={() => toggleGroup(group.key)}
+              disabled={hasAttention || isFiltering}
             >
-              <span className="text-xs text-text-muted">
+              <span aria-hidden="true" className="text-xs text-text-muted">
                 {collapsed ? '\u25B6' : '\u25BC'}
               </span>
               <span className="text-xs font-medium text-text-muted uppercase tracking-wide flex-1">
@@ -251,7 +267,7 @@ function SessionList({ filterQuery = '' }: { filterQuery?: string }): React.JSX.
               <span className="text-xs text-text-muted">
                 {group.sessions.length}
               </span>
-            </div>
+            </button>
             {!collapsed && group.sessions.map((session) => (
               <SessionCard
                 ref={getRefSetter(session.sessionId)}
@@ -278,43 +294,57 @@ function SessionList({ filterQuery = '' }: { filterQuery?: string }): React.JSX.
         onOpenChange={(o) => { if (!o) setHandoffSession(null); }}
       />
 
-      {!isFiltering && externalSessions.length > 0 && (
+      {!isFiltering && (visibleExternalSessions.length > 0 || hasMoreExternal) && (
         <div className="mt-2 border-t border-border-default pt-2">
           <button
+            type="button"
             className="flex items-center gap-1 px-3 py-1 text-xs text-text-muted hover:text-text-secondary w-full"
+            aria-expanded={externalExpanded}
             onClick={() => setExternalExpanded(!externalExpanded)}
           >
-            <span className="text-xs">{externalExpanded ? '\u25BC' : '\u25B6'}</span>
-            External History ({externalSessions.length}{externalSessions.length >= externalLimit ? '+' : ''})
+            <span aria-hidden="true" className="text-xs">{externalExpanded ? '\u25BC' : '\u25B6'}</span>
+            External History ({visibleExternalSessions.length}{hasMoreExternal ? '+' : ''})
           </button>
 
           {externalExpanded && (
             <>
-              {externalSessions.map((ext) => (
-                <div
-                  key={ext.claudeSessionId}
-                  className="group flex items-center gap-2 px-3 py-1.5 rounded-md cursor-pointer hover:bg-bg-secondary"
-                  onClick={() => handleImportExternal(ext)}
-                >
-                  <span className="w-2 h-2 rounded-full bg-text-muted shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <span className="block text-xs text-text-secondary truncate">
-                      {ext.customTitle ?? ext.slug}
+              {visibleExternalSessions.map((ext) => (
+                <div key={ext.claudeSessionId}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left rounded-md cursor-pointer hover:bg-bg-secondary aria-disabled:cursor-default"
+                    aria-disabled={importingId !== null || loadingMore}
+                    onClick={() => void handleImportExternal(ext)}
+                  >
+                    <span aria-hidden="true" className="w-2 h-2 rounded-full bg-text-muted shrink-0" />
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-xs text-text-secondary truncate">
+                        {ext.customTitle ?? ext.slug}
+                      </span>
+                      <span className="block text-xs text-text-muted truncate" title={ext.cwd}>
+                        {ext.cwd}
+                      </span>
+                      <span className="block text-xs text-text-muted">
+                        {ext.startedAt ? new Date(ext.startedAt).toLocaleDateString() : 'Unknown date'}
+                      </span>
                     </span>
-                    <span className="text-xs text-text-muted">
-                      {ext.startedAt ? new Date(ext.startedAt).toLocaleDateString() : 'Unknown date'}
-                    </span>
-                  </div>
-                  {importingId === ext.claudeSessionId && (
-                    <span className="text-xs text-text-muted shrink-0">Loading...</span>
+                    {importingId === ext.claudeSessionId && (
+                      <span role="status" className="text-xs text-text-muted shrink-0">Resuming…</span>
+                    )}
+                  </button>
+                  {importError?.sessionId === ext.claudeSessionId && (
+                    <p role="alert" className="px-3 pb-1 text-xs text-danger break-words">
+                      {importError.message}
+                    </p>
                   )}
                 </div>
               ))}
-              {externalSessions.length >= externalLimit && (
+              {hasMoreExternal && (
                 <button
+                  type="button"
                   className="w-full px-3 py-1 text-xs text-text-muted hover:text-text-secondary"
                   onClick={handleLoadMore}
-                  disabled={loadingMore}
+                  disabled={loadingMore || importingId !== null}
                 >
                   {loadingMore ? 'Loading...' : 'Show more'}
                 </button>

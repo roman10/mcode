@@ -133,7 +133,11 @@ const SessionCard = forwardRef<SessionCardHandle, SessionCardProps>(
 
     return (
       <div
-        className={`group flex items-center gap-2 px-3 py-2 rounded-md cursor-pointer transition-colors ${attentionBorder} ${
+        role="group"
+        aria-label={session.label}
+        data-sidebar-session-id={sessionId}
+        tabIndex={0}
+        className={`group flex items-center gap-2 px-3 py-2 rounded-md cursor-pointer transition-colors focus-visible:outline focus-visible:outline-border-focus focus-visible:-outline-offset-1 ${attentionBorder} ${
           isSelected
             ? 'bg-bg-elevated'
             : 'hover:bg-bg-secondary'

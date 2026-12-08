@@ -1,3 +1,4 @@
+import { stat } from 'node:fs/promises';
 import type { SessionManager } from '../session/session-manager';
 import type { ExternalSessionInfo } from '../../shared/types';
 import { typedHandle } from '../ipc-helpers';
@@ -91,7 +92,11 @@ export function registerSessionIpc(sessionManager: SessionManager): void {
     return all.slice(0, cap);
   });
 
-  typedHandle('session:import-external', (claudeSessionId, cwd, label) => {
+  typedHandle('session:import-external', async (claudeSessionId, cwd, label) => {
+    const directory = await stat(cwd).catch(() => null);
+    if (!directory?.isDirectory()) {
+      throw new Error(`The original working directory is unavailable: ${cwd}`);
+    }
     return sessionManager.importExternal(claudeSessionId, cwd, label);
   });
 }
