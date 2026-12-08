@@ -4,6 +4,8 @@ import { useAccountsStore } from '../../stores/accounts-store';
 import { useSession } from '../../stores/session-store';
 import { splitLabelIcon } from '../../utils/label-utils';
 import { canResumeSession } from '../../utils/session-resume';
+import { getSessionLocationLabel } from '../../utils/session-project';
+import { formatAbsoluteTime } from '../../hooks/useRelativeTime';
 import { ATTENTION_BORDER_CLASSES } from '../../utils/status-colors';
 import { Plus, Trash2, X } from 'lucide-react';
 import Tooltip from '../shared/Tooltip';
@@ -145,7 +147,7 @@ const SessionCard = forwardRef<SessionCardHandle, SessionCardProps>(
           setContextMenu({ x: e.clientX, y: e.clientY });
         }}
       >
-        {/* Status dot with attention ring */}
+        {/* Status glyph (shape + colour) */}
         <StatusBadge status={session.status} attentionLevel={session.attentionLevel} attentionReason={session.attentionReason} />
 
         {/* Label + metadata */}
@@ -183,26 +185,38 @@ const SessionCard = forwardRef<SessionCardHandle, SessionCardProps>(
               )}
             </span>
           )}
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs text-text-muted truncate" title={session.cwd}>
-              {session.cwd}
+          {session.attentionLevel !== 'none' && session.attentionReason && (
+            <span
+              className="block truncate text-xs font-medium text-status-attention"
+              title={session.attentionReason}
+            >
+              {session.attentionReason}
+            </span>
+          )}
+          <div className="flex min-w-0 items-center gap-1.5 text-xs text-text-muted">
+            <span className="shrink-0 max-w-[60%] truncate" title={session.cwd}>
+              {getSessionLocationLabel(session)}
             </span>
             {shortTime && (
-              <span className="text-xs text-text-muted shrink-0">
-                · {shortTime}
+              <time
+                dateTime={session.startedAt}
+                title={`Started ${formatAbsoluteTime(session.startedAt)}`}
+                className="shrink-0 tabular-nums"
+              >
+                {shortTime}
+              </time>
+            )}
+            {session.autoClose && (
+              <span className="bg-accent/15 text-accent px-1 rounded shrink-0">
+                auto
               </span>
             )}
             {session.lastTool && session.status !== 'ended' && (
               <Tooltip content={`Last tool: ${session.lastTool}`} side="right">
-                <span className="text-xs text-text-muted bg-bg-primary px-1 rounded shrink-0">
+                <span className="min-w-0 truncate bg-bg-primary px-1 rounded font-mono">
                   {session.lastTool}
                 </span>
               </Tooltip>
-            )}
-            {session.autoClose && (
-              <span className="text-xs bg-accent/15 text-accent px-1 rounded shrink-0">
-                auto
-              </span>
             )}
           </div>
         </div>

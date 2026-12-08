@@ -24,6 +24,39 @@ export function formatShortTime(isoString: string): string {
   return formatShortTimeAt(isoString, Date.now());
 }
 
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const COMPACT_MAX_DAYS = 7;
+
+/**
+ * Compact relative time for dense session lists (Kanban cards, sidebar rows):
+ * "now", "5m", "3h", "2d", then a short date ("Nov 3", or "Mar 14, 2025" in
+ * another year). Locale-independent so every list reads the same. Pair with
+ * formatAbsoluteTime for the hover text. The tile header keeps
+ * formatShortTimeAt.
+ */
+export function formatCompactTimeAt(isoString: string, nowMs: number): string {
+  if (!isoString) return '';
+  const then = new Date(isoString);
+  if (isNaN(then.getTime())) return '';
+
+  const diffSec = Math.floor((nowMs - then.getTime()) / 1000);
+  if (diffSec < 60) return 'now'; // includes small future clock skew
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h`;
+  const days = Math.floor(diffSec / 86400);
+  if (days < COMPACT_MAX_DAYS) return `${days}d`;
+
+  const date = `${MONTH_NAMES[then.getMonth()]} ${then.getDate()}`;
+  return then.getFullYear() === new Date(nowMs).getFullYear() ? date : `${date}, ${then.getFullYear()}`;
+}
+
+/** Full local timestamp for hover text next to a compact time. */
+export function formatAbsoluteTime(isoString: string): string {
+  if (!isoString) return '';
+  const then = new Date(isoString);
+  return isNaN(then.getTime()) ? '' : then.toLocaleString();
+}
+
 // Single shared 30s ticker so N consumers share one interval rather than N.
 const subscribers = new Set<() => void>();
 let intervalId: ReturnType<typeof setInterval> | null = null;

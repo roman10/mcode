@@ -8,9 +8,29 @@ When a session needs your input — for example, a permission request or a compl
 
 | Level | Sidebar indicator | Meaning |
 |---|---|---|
-| Action | Amber left border, pulsing amber ring | Immediate action needed (e.g., permission request) |
-| Info | Faded amber left border and ring | Session completed a turn or sent a notification |
+| Action | Amber left border, "needs you" status glyph (ring with a filled centre) that pops once when attention arrives, and the reason in amber text | Immediate action needed (e.g., permission request) |
+| Info | Faded amber left border and the reason in amber text | Session completed a turn or sent a notification |
 | None | No border | Nothing to act on |
+
+The reason (for example `Permission: Bash`) is shown under the session name in the sidebar and on Kanban cards, so you can see what a session is asking without opening it. Long reasons are cut off; hover to read the full text.
+
+### Status glyphs
+
+Each session's status is drawn as a small shape, so it reads without relying on colour. Hover the glyph for its name; screen readers announce the same name.
+
+| Glyph | Status |
+|---|---|
+| Ring with a filled centre (amber) | Needs you — waiting for input or action-level attention |
+| Spinning arc (blue) | Working |
+| Spinning dashed circle (light blue) | Starting |
+| Check mark (green) | Ready — idle, waiting for a prompt |
+| Hollow circle (grey) | Ended or detached |
+
+The spinning glyphs stop when **Reduce motion** is on in macOS accessibility settings.
+
+### Session times
+
+Sidebar rows and Kanban cards show how long ago a session started in one compact format: `now`, `5m`, `3h`, `2d`, then a short date such as `Nov 3`. Hover the time to see the full date and time.
 
 ### Other visual cues
 

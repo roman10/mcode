@@ -4,7 +4,7 @@ import { useSessionStore } from '../../stores/session-store';
 import { useLayoutStore } from '../../stores/layout-store';
 import { sessionIdFromTileId } from '../../utils/tile-id';
 import { getLeaves } from 'react-mosaic-component';
-import { formatShortTimeAt, useRelativeTimeTick } from '../../hooks/useRelativeTime';
+import { formatCompactTimeAt, useRelativeTimeTick } from '../../hooks/useRelativeTime';
 import SessionCard from './SessionCard';
 import type { SessionCardHandle } from './SessionCard';
 import { getOrderedVisibleSessions, filterSessions } from '../../utils/session-ordering';
@@ -70,7 +70,7 @@ function SessionList({ filterQuery = '' }: { filterQuery?: string }): React.JSX.
     const nowMs = Date.now();
     const result: Record<string, string> = {};
     for (const session of filtered) {
-      result[session.sessionId] = formatShortTimeAt(session.startedAt, nowMs);
+      result[session.sessionId] = formatCompactTimeAt(session.startedAt, nowMs);
     }
     return result;
   }, [filtered, relativeTimeTick]);
