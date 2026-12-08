@@ -49,6 +49,9 @@ import type {
   TodoItem,
   CreateTodoInput,
   UpdateTodoInput,
+  PendingPermission,
+  PermissionDecision,
+  PermissionRespondResult,
 } from '../shared/types';
 import type { IpcInvokeContract, IpcSendContract, IpcPushContract } from '../shared/ipc-contract';
 import type { AgentSessionType } from '../shared/session-agents';
@@ -229,6 +232,17 @@ contextBridge.exposeInMainWorld('mcode', {
 
     clearAll: (): Promise<void> =>
       typedInvoke('hooks:clear-all'),
+  },
+
+  permissions: {
+    list: (): Promise<PendingPermission[]> =>
+      typedInvoke('permission:list'),
+
+    respond: (sessionId: string, requestId: string, decision: PermissionDecision): Promise<PermissionRespondResult> =>
+      typedInvoke('permission:respond', sessionId, requestId, decision),
+
+    onChanged: (cb: (requests: PendingPermission[]) => void): (() => void) =>
+      typedListen('permission:changed', cb),
   },
 
   layout: {

@@ -29,6 +29,7 @@ import type {
 import type { SidebarTab, LayoutStateSnapshot } from './types-layout';
 import type { AppCommand } from './types-commands';
 import type { HookEvent, HookRuntimeInfo } from './types-hooks';
+import type { PendingPermission, PermissionDecision, PermissionRespondResult } from './types-permissions';
 import type { SlashCommandEntry, SnippetEntry } from './types-snippets';
 import type { FileListResult, FileReadResult, FileSaveResult } from './types-files';
 import type { FileSearchRequest, SearchEvent } from './types-search';
@@ -104,6 +105,13 @@ export interface MCodeAPI {
     getRecent(sessionId: string, limit?: number): Promise<HookEvent[]>;
     getRecentAll(limit?: number): Promise<HookEvent[]>;
     clearAll(): Promise<void>;
+  };
+
+  /** Claude permission prompts mcode is holding open for an Allow / Deny. */
+  permissions: {
+    list(): Promise<PendingPermission[]>;
+    respond(sessionId: string, requestId: string, decision: PermissionDecision): Promise<PermissionRespondResult>;
+    onChanged(callback: (requests: PendingPermission[]) => void): () => void;
   };
 
   layout: {

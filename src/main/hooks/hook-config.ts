@@ -2,10 +2,20 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { logger } from '../logger';
 import { readJsonConfig, backupJsonConfig, writeJsonConfig, cleanupJsonConfig } from './hook-config-io';
-import { CLAUDE_HOOK_EVENTS } from '../../shared/constants';
+import { CLAUDE_HOOK_EVENTS, PERMISSION_HOOK_TIMEOUT_SEC } from '../../shared/constants';
 
 const MCODE_HOOK_MARKER = 'X-Mcode-Hook';
 const MCODE_PID_HEADER = 'X-Mcode-PID';
+
+/**
+ * Per-event additions to mcode's hook entry. mcode answers every hook
+ * immediately except PermissionRequest, whose response it may hold open until
+ * the user clicks Allow / Deny — so that entry needs a timeout longer than
+ * Claude's default.
+ */
+const MCODE_HOOK_OVERRIDES: Partial<Record<(typeof CLAUDE_HOOK_EVENTS)[number], Partial<HookEntry>>> = {
+  PermissionRequest: { timeout: PERMISSION_HOOK_TIMEOUT_SEC },
+};
 
 interface HookEntry {
   type: string;
@@ -160,7 +170,7 @@ export function mergeMcodeHooks(
 
   for (const eventName of CLAUDE_HOOK_EVENTS) {
     const existing = hooks[eventName] ?? [];
-    hooks[eventName] = [...existing, { hooks: [{ ...mcodeEntry }] }];
+    hooks[eventName] = [...existing, { hooks: [{ ...mcodeEntry, ...MCODE_HOOK_OVERRIDES[eventName] }] }];
   }
 
   result.hooks = hooks;
