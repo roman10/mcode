@@ -11,6 +11,10 @@ const mcode = {
     getVersion: vi.fn().mockResolvedValue('9.9.9'),
     getMcpServerStatus: vi.fn().mockResolvedValue({ state: 'off', port: null, devMode: false }),
     relaunch: vi.fn().mockResolvedValue(undefined),
+    checkForUpdate: vi.fn().mockResolvedValue(undefined),
+    downloadUpdate: vi.fn().mockResolvedValue(undefined),
+    installUpdate: vi.fn().mockResolvedValue(undefined),
+    openUpdatePage: vi.fn().mockResolvedValue(undefined),
   },
   preferences: {
     get: vi.fn().mockResolvedValue(null),
@@ -23,12 +27,14 @@ const mcode = {
 
 const { default: SettingsDialog } = await import('../../../../src/renderer/components/SettingsDialog');
 const { useSettingsStore } = await import('../../../../src/renderer/stores/settings-store');
+const { useUpdateStore } = await import('../../../../src/renderer/stores/update-store');
 
 const prefSet = mcode.preferences.set as ReturnType<typeof vi.fn>;
 const prefGet = mcode.preferences.get as ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   useSettingsStore.setState({ settings: defaultAppSettings() });
+  useUpdateStore.setState({ phase: 'idle', version: null, percent: 0, errorMessage: null });
   prefSet.mockClear();
   prefGet.mockReset();
   prefGet.mockResolvedValue(null);
@@ -115,4 +121,45 @@ it('turning on the MCP server offers a restart that relaunches the app', async (
   const restart = await screen.findByRole('button', { name: 'Restart now' });
   fireEvent.click(restart);
   await waitFor(() => expect(mcode.app.relaunch).toHaveBeenCalled());
+});
+
+it('footer checks for updates and shows progress while the check runs', async () => {
+  let finish!: () => void;
+  mcode.app.checkForUpdate.mockReturnValueOnce(new Promise<void>((r) => { finish = r; }));
+  renderOpen();
+  fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
+  expect(mcode.app.checkForUpdate).toHaveBeenCalledOnce();
+  const checking = screen.getByRole('button', { name: 'Checking…' });
+  expect((checking as HTMLButtonElement).disabled).toBe(true);
+  finish();
+  expect(await screen.findByRole('button', { name: 'Check for updates' })).toBeTruthy();
+});
+
+it('footer shows a found update with its next action instead of the check link', () => {
+  useUpdateStore.setState({ phase: 'available', version: '1.2.3' });
+  renderOpen();
+  expect(screen.queryByRole('button', { name: 'Check for updates' })).toBeNull();
+  expect(screen.getByText('Version 1.2.3 is available')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+  expect(mcode.app.downloadUpdate).toHaveBeenCalledOnce();
+});
+
+it('footer offers a restart once the update is downloaded', () => {
+  useUpdateStore.setState({ phase: 'ready', version: '1.2.3' });
+  renderOpen();
+  fireEvent.click(screen.getByRole('button', { name: 'Restart to update' }));
+  expect(mcode.app.installUpdate).toHaveBeenCalledOnce();
+});
+
+it('footer shows download progress', () => {
+  useUpdateStore.setState({ phase: 'downloading', version: '1.2.3', percent: 42 });
+  renderOpen();
+  expect(screen.getByText('Downloading 1.2.3… 42%')).toBeTruthy();
+});
+
+it('footer points to the releases page when an update failed', () => {
+  useUpdateStore.setState({ phase: 'error', version: '1.2.3', errorMessage: 'boom' });
+  renderOpen();
+  fireEvent.click(screen.getByRole('button', { name: 'Open releases page' }));
+  expect(mcode.app.openUpdatePage).toHaveBeenCalledOnce();
 });

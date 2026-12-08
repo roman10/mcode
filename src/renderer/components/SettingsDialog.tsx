@@ -10,6 +10,7 @@ import McpServerStatusLine from './Settings/McpServerStatusLine';
 import SettingRow from './Settings/SettingRow';
 import SettingsSection from './Settings/SettingsSection';
 import StatusChip from './Settings/StatusChip';
+import UpdateStatus from './Settings/UpdateStatus';
 
 interface SettingsDialogProps {
   open: boolean;
@@ -249,7 +250,7 @@ function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.
       </SettingsSection>
 
       <div className="flex items-center justify-between mt-4 pt-3 border-t border-border-subtle">
-        <span className="text-xs text-text-muted">{version && `mcode ${version}`}</span>
+        <UpdateStatus version={version} />
         <button
           type="button"
           className="inline-flex items-center px-4 py-2 text-sm text-text-secondary hover:text-text-primary transition-colors"
