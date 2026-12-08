@@ -65,6 +65,7 @@ tests/
 │   ├── hook-integration   # Hook event lifecycle, HTTP errors
 │   ├── session-activity   # Activity line: tool summary in session state, sidebar, kanban, tile header
 │   ├── permission-requests # Allow / Deny for held Claude permission prompts (real HTTP hook round-trips)
+│   ├── kanban-quick-reply  # Inline reply box on Kanban cards of finished sessions
 │   ├── attention-system   # Attention levels, priority, clearing
 │   ├── task-queue         # Task CRUD, update, dispatch, scheduling
 │   ├── commit-tracking    # Commit stats, heatmap, streaks, cadence
@@ -861,11 +862,25 @@ Uses a fake UUID `00000000-0000-0000-0000-000000000000` for all calls.
 | 11 | the tile banner's Allow button answers the held request | `layout_get_tile_header_state`, `window_execute_js` | Banner reports an armed Allow for the request; clicking it → body is the `allow` decision |
 | 12 | permission_respond refuses a session that is not a test session | `session_create` (isTest=false), `permission_respond`, `session_kill`, `session_delete` | `isError`, "not a test session" |
 
+### 45. Kanban Quick Reply
+
+**File**: `tests/suites/kanban-quick-reply.test.ts`
+**What it verifies**: The inline reply box on a Kanban card. `kanban_get_columns` reports `quickReply` per card (the pure rule `canOfferQuickReply`); typing and pressing Enter through `window_execute_js` queues a prompt task for that session.
+
+**Setup/teardown**: Switches to Kanban view and restores the original view mode; cancels the tasks it queued. Written but not yet run against a dev instance.
+
+| # | Test | MCP tools | What it checks |
+|---|------|-----------|----------------|
+| 1 | offers the box once the session finished its turn | `hook_inject_event` (Stop), `kanban_get_columns`, `window_execute_js` | Working card: `quickReply` false; after Stop (needs-attention): true and the box is in the DOM |
+| 2 | does not offer the box while a permission request is pending | `hook_inject_event` (PermissionRequest), `kanban_get_columns` | `quickReply` false |
+| 3 | does not offer the box at a plan menu | `hook_inject_event` (ExitPlanMode, Stop), `kanban_get_columns` | `quickReply` false |
+| 4 | typing a reply and pressing Enter queues a prompt task | `window_execute_js`, `task_list` | A task with the reply text targets the session, with no plan-mode action |
+
 ---
 
 ## Coverage Summary
 
-Current inventory: **64 suites** and **335 `it(...)` / `it.skipIf(...)` test cases** under `tests/suites` (not every suite has a numbered section above).
+Current inventory: **65 suites** and **339 `it(...)` / `it.skipIf(...)` test cases** under `tests/suites` (not every suite has a numbered section above).
 
 | Feature Area | Representative suites | Key behaviors verified |
 |-------------|-----------------------|------------------------|
