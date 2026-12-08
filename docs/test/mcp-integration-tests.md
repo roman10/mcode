@@ -167,7 +167,7 @@ Common failure modes:
 
 ## MCP Tools Used
 
-103 tools across 17 categories. Each test case lists the tools it exercises.
+104 tools across 17 categories. Each test case lists the tools it exercises.
 
 | Category | Tools |
 |----------|-------|
@@ -176,7 +176,7 @@ Common failure modes:
 | **Terminal** (9) | `terminal_read_buffer`, `terminal_send_keys`, `terminal_get_dimensions`, `terminal_resize`, `terminal_execute_action`, `terminal_drop_files`, `terminal_wait_for_content`, `terminal_panel_set_height`, `terminal_panel_get_dimensions` |
 | **Layout** (16) | `layout_get_tree`, `layout_get_tile_header_state`, `layout_add_tile`, `layout_remove_tile`, `layout_remove_all_tiles`, `layout_get_tile_count`, `layout_get_sidebar_width`, `layout_set_sidebar_width`, `layout_get_sidebar_collapsed`, `layout_set_sidebar_collapsed`, `layout_toggle_keyboard_shortcuts`, `layout_toggle_command_palette`, `layout_wait_for_tile_count`, `layout_wait_for_view_mode`, `layout_get_view_mode`, `layout_set_view_mode` |
 | **Sidebar** (7) | `sidebar_get_sessions`, `sidebar_select_session`, `sidebar_get_selected`, `sidebar_switch_tab`, `sidebar_get_active_tab`, `sidebar_set_session_filter`, `sidebar_get_session_filter` |
-| **Kanban** (5) | `kanban_get_columns`, `kanban_expand_session`, `kanban_collapse`, `kanban_get_completed_collapsed`, `kanban_set_completed_collapsed` |
+| **Kanban** (6) | `kanban_get_columns`, `kanban_expand_session`, `kanban_collapse`, `kanban_get_completed_collapsed`, `kanban_set_completed_collapsed`, `kanban_set_show_terminals` |
 | **Window** (4) | `window_screenshot`, `window_get_bounds`, `window_resize`, `window_execute_js` |
 | **App** (8) | `app_get_version`, `app_get_console_logs`, `app_get_hmr_events`, `app_get_sleep_blocker_status`, `app_set_prevent_sleep`, `app_reset_test_state`, `app_detach_all`, `app_reconcile_detached` |
 | **Hook** (9) | `app_get_hook_runtime`, `app_get_attention_summary`, `hook_inject_event`, `hook_list_recent`, `hook_list_recent_all`, `hook_clear_all_events`, `session_wait_for_attention`, `session_clear_attention`, `session_clear_all_attention` |
@@ -260,6 +260,7 @@ Common failure modes:
 | 7 | clears expansion when switching view modes | `layout_set_view_mode`, `kanban_get_columns` | Switch tiles→kanban clears expandedSessionId |
 | 8 | maintains tile tree in kanban mode | `layout_get_tile_count` | Tile count still increments when creating sessions in kanban mode |
 | 9 | collapses Completed to a rail and still reports completed sessions | `kanban_set_completed_collapsed`, `kanban_get_completed_collapsed`, `kanban_get_columns` | Rail (not column) is rendered when collapsed; a session ended meanwhile is still in `completed`; expanding renders the column; state survives a tiles round trip |
+| 10 | leaves terminal sessions off the board unless Show terminal sessions is on | `kanban_set_show_terminals`, `kanban_get_columns` | With the setting off a terminal session is in no column while a Claude session is; turning it on adds the terminal |
 
 ### 5. Layout UI Controls
 

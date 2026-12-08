@@ -950,7 +950,7 @@ export function registerLayoutTools(
   });
 
   server.registerTool('kanban_get_columns', {
-    description: 'Get the kanban board state: expandedSessionId, completedCollapsed (Completed column shown as a rail) and columns (needs-attention, working, ready, completed) with their sessions. Each session carries the activity line its card shows ({ verb, target, state } or null) and the held Claude permission request its card shows (permission: { requestId, toolName, title, allowOffered, limit: null | "file-change" | "too-large", pendingCount, sending } or null; never the tool input) and quickReply (true when the card offers the inline reply box). Completed sessions are listed even while the rail is collapsed.',
+    description: 'Get the kanban board state: expandedSessionId, completedCollapsed (Completed column shown as a rail), showTerminals (plain terminal sessions included; off by default, when they are left out of columns) and columns (needs-attention, working, ready, completed) with their sessions. Each session carries the activity line its card shows ({ verb, target, state } or null) and the held Claude permission request its card shows (permission: { requestId, toolName, title, allowOffered, limit: null | "file-change" | "too-large", pendingCount, sending } or null; never the tool input) and quickReply (true when the card offers the inline reply box). Completed sessions are listed even while the rail is collapsed.',
     annotations: { readOnlyHint: true },
   }, async () => {
     try {
@@ -1043,6 +1043,30 @@ export function registerLayoutTools(
         ctx.mainWindow,
         'kanban-set-completed-collapsed',
         { collapsed },
+      );
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result) }],
+      };
+    } catch (err) {
+      return {
+        content: [{ type: 'text', text: `Failed: ${err instanceof Error ? err.message : String(err)}` }],
+        isError: true,
+      };
+    }
+  });
+
+  server.registerTool('kanban_set_show_terminals', {
+    description: 'Show (true) or hide (false) plain terminal sessions on the kanban board. Off by default. Persisted as a preference. Returns JSON { showTerminals }.',
+    annotations: { readOnlyHint: false },
+    inputSchema: {
+      show: z.boolean().describe('true = include terminal sessions on the board'),
+    },
+  }, async ({ show }) => {
+    try {
+      const result = await queryRenderer<{ showTerminals: boolean }>(
+        ctx.mainWindow,
+        'kanban-set-show-terminals',
+        { show },
       );
       return {
         content: [{ type: 'text', text: JSON.stringify(result) }],

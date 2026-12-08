@@ -10,7 +10,7 @@ import KanbanCompletedRail from './KanbanCompletedRail';
 import KanbanExpandedContent from './KanbanExpandedContent';
 import KanbanProjectDialog from './KanbanProjectDialog';
 import KanbanProjectTabs from './KanbanProjectTabs';
-import { KANBAN_COLUMNS, getKanbanColumn, groupSessionsByColumn } from './kanban-utils';
+import { KANBAN_COLUMNS, getKanbanColumn, groupSessionsByColumn, isKanbanSession } from './kanban-utils';
 import type { KanbanColumnId } from './kanban-utils';
 import { formatCompactTimeAt, useRelativeTimeTick } from '../../hooks/useRelativeTime';
 import { getProjectOptions, getSessionProject } from '../../utils/session-project';
@@ -25,7 +25,9 @@ function KanbanLayout(): React.JSX.Element {
   const projectTabRef = useRef<HTMLButtonElement>(null);
   const projectTriggerRef = useRef<HTMLButtonElement>(null);
   const projectPanelId = useId();
-  const sessions = useSessionStore(useShallow((s) => Object.values(s.sessions)));
+  const showTerminals = useLayoutStore((s) => s.kanbanShowTerminals);
+  const sessions = useSessionStore(useShallow((s) =>
+    Object.values(s.sessions).filter((session) => isKanbanSession(session, showTerminals))));
   const selectedSessionId = useSessionStore((s) => s.selectedSessionId);
   const project = useLayoutStore((s) => s.kanbanProject);
   const showProjectTabs = useLayoutStore((s) => s.kanbanProjectSwitcher === 'tabs');
@@ -130,18 +132,22 @@ function KanbanLayout(): React.JSX.Element {
 
   const handleClearCompleted = useCallback(async () => {
     const completedIds = grouped.completed.filter((session) => session.status === 'ended').map((session) => session.sessionId);
-    if (project !== null && completedIds.length === 0) return;
-    const confirmed = window.confirm(project === null
+    const deleteAll = project === null && showTerminals;
+    if (!deleteAll && completedIds.length === 0) return;
+    const count = `${completedIds.length} completed ${completedIds.length === 1 ? 'session' : 'sessions'}`;
+    const confirmed = window.confirm(deleteAll
       ? 'Delete all ended sessions? This cannot be undone.'
-      : `Delete ${completedIds.length} completed ${completedIds.length === 1 ? 'session' : 'sessions'} in "${projectLabel}"? This cannot be undone.`);
+      : `Delete ${count}${project === null ? '' : ` in "${projectLabel}"`}? This cannot be undone.`);
     if (!confirmed) return;
     try {
-      if (project === null) await window.mcode.sessions.deleteAllEnded();
-      else await window.mcode.sessions.deleteBatch(completedIds, project);
+      // With terminals hidden, delete only what the board shows: deleteAllEnded
+      // would also remove ended terminal sessions the user cannot see here.
+      if (deleteAll) await window.mcode.sessions.deleteAllEnded();
+      else await window.mcode.sessions.deleteBatch(completedIds, project ?? undefined);
     } catch (err) {
       console.error('Failed to delete ended sessions:', err);
     }
-  }, [grouped.completed, project, projectLabel]);
+  }, [grouped.completed, project, projectLabel, showTerminals]);
 
   const toggleCompleted = useCallback((collapsed: boolean) => {
     focusAfterCompletedToggle.current = true;

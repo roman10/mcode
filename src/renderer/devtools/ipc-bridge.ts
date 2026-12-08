@@ -292,7 +292,7 @@ export function initDevtoolsBridge(): void {
       case 'kanban-get-columns': {
         const { useSessionStore } = await import('../stores/session-store');
         const { useLayoutStore } = await import('../stores/layout-store');
-        const { groupSessionsByColumn } = await import('../components/Kanban/kanban-utils');
+        const { groupSessionsByColumn, isKanbanSession } = await import('../components/Kanban/kanban-utils');
         const { sessionActivity } = await import('@shared/tool-activity');
         const { usePermissionStore } = await import('../stores/permission-store');
         const { reviewPermissionRequest } = await import('../utils/permission-review');
@@ -314,11 +314,14 @@ export function initDevtoolsBridge(): void {
             sending: permissions.sending[pending[0].requestId] ?? null,
           };
         };
-        const sessions = useSessionStore.getState().sessions;
-        const grouped = groupSessionsByColumn(sessions);
         const layoutState = useLayoutStore.getState();
+        // Same membership rule as the board: terminals only when the setting is on.
+        const sessions = Object.values(useSessionStore.getState().sessions)
+          .filter((s) => isKanbanSession(s, layoutState.kanbanShowTerminals));
+        const grouped = groupSessionsByColumn(sessions);
         result = {
           expandedSessionId: layoutState.kanbanExpandedSessionId,
+          showTerminals: layoutState.kanbanShowTerminals,
           // Columns always come from the store, so Completed sessions are
           // reported even while that column is drawn as a collapsed rail.
           completedCollapsed: layoutState.kanbanCompletedCollapsed,
@@ -366,6 +369,13 @@ export function initDevtoolsBridge(): void {
         const { useLayoutStore } = await import('../stores/layout-store');
         useLayoutStore.getState().setKanbanCompletedCollapsed(collapsed);
         result = { collapsed: useLayoutStore.getState().kanbanCompletedCollapsed };
+        break;
+      }
+      case 'kanban-set-show-terminals': {
+        const { show } = params as { show: boolean };
+        const { useLayoutStore } = await import('../stores/layout-store');
+        useLayoutStore.getState().setKanbanShowTerminals(show);
+        result = { showTerminals: useLayoutStore.getState().kanbanShowTerminals };
         break;
       }
       case 'kanban-collapse': {

@@ -52,6 +52,21 @@ it('counts a mixed set using the Kanban grouping, labelled in words', () => {
   expect(screen.getByTestId('fleet-working').className).toContain('text-status-working');
 });
 
+it('leaves terminal sessions out of the counts unless the board shows them', () => {
+  useSessionStore.getState().setSessions([
+    makeSession({ sessionId: 'c', status: 'idle' }),
+    makeSession({ sessionId: 't', status: 'idle', sessionType: 'terminal' }),
+  ]);
+  useLayoutStore.setState({ kanbanShowTerminals: false });
+  renderBar();
+  expect(count('fleet-ready')).toBe('1');
+  cleanup();
+  useLayoutStore.setState({ kanbanShowTerminals: true });
+  renderBar();
+  expect(count('fleet-ready')).toBe('2');
+  useLayoutStore.setState({ kanbanShowTerminals: false });
+});
+
 it('clicking "need you" switches to the Board view', () => {
   renderBar();
   fireEvent.click(screen.getByTestId('fleet-needs-you'));

@@ -18,6 +18,8 @@ import {
   waitForKanbanCollapse,
   getKanbanCompletedCollapsed,
   setKanbanCompletedCollapsed,
+  setKanbanShowTerminals,
+  createTestSession,
   type SessionInfo,
   resetTestState,
   sleep,
@@ -264,6 +266,35 @@ describe('kanban layout', () => {
       expect((await getKanbanCompletedCollapsed(client)).collapsed).toBe(false);
     } finally {
       await setKanbanCompletedCollapsed(client, original.collapsed);
+    }
+  });
+
+  it('leaves terminal sessions off the board unless Show terminal sessions is on', async () => {
+    await setViewMode(client, 'kanban');
+    await waitForViewMode(client, 'kanban');
+    const original = (await getKanbanState(client)).showTerminals;
+    const onBoard = (state: Awaited<ReturnType<typeof getKanbanState>>, id: string): boolean =>
+      Object.values(state.columns).some((col) => col.some((s) => s.sessionId === id));
+
+    try {
+      const terminal = await createTestSession(client, { label: 'kanban-terminal' });
+      sessionIds.push(terminal.sessionId);
+      const agent = await createLiveClaudeTestSession(client);
+      sessionIds.push(agent.sessionId);
+
+      await setKanbanShowTerminals(client, false);
+      const hidden = await getKanbanState(client);
+      expect(hidden.showTerminals).toBe(false);
+      expect(onBoard(hidden, terminal.sessionId)).toBe(false);
+      expect(onBoard(hidden, agent.sessionId)).toBe(true);
+
+      await setKanbanShowTerminals(client, true);
+      const shown = await getKanbanState(client);
+      expect(shown.showTerminals).toBe(true);
+      expect(onBoard(shown, terminal.sessionId)).toBe(true);
+      expect(onBoard(shown, agent.sessionId)).toBe(true);
+    } finally {
+      await setKanbanShowTerminals(client, original);
     }
   });
 
