@@ -258,7 +258,7 @@ function TerminalTile({ sessionId }: TerminalTileProps): React.JSX.Element {
   // maximize/restore cycle. Synthetic events bubble through the React tree,
   // so the outer wrapper's pointer/keyboard/drag handlers still fire on
   // portaled content; no need to duplicate them on the inner div.
-  const wrapperClassName = `relative flex flex-col h-full w-full bg-bg-primary outline-none border-t-2 transition-colors ${isFocused ? 'border-t-accent' : 'border-t-transparent'}`;
+  const wrapperClassName = `relative flex flex-col h-full w-full bg-bg-terminal outline-none border-t-2 transition-colors ${isFocused ? 'border-t-accent' : 'border-t-transparent'}`;
   const inOverlay = isMaximized && overlaySlot !== null;
   // Hide the portaled content only while it's parked in the background slot
   // behind an overlay for another tile (xterm skips paint, no dispose). Never

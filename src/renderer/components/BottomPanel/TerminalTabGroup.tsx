@@ -56,7 +56,7 @@ export default function TerminalTabGroup({
   return (
     <div className="flex-1 min-h-0 flex flex-col">
       <TerminalTabBar tabGroupId={tabGroupId} />
-      <div className="flex-1 min-h-0 min-w-0 pl-1">
+      <div className="flex-1 min-h-0 min-w-0 pl-1 bg-bg-terminal">
         {tabGroup.terminalIds.map((tid) => {
           const entry = terminals[tid];
           if (!entry) return null;
