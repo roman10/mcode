@@ -477,9 +477,9 @@ function StatsDashboard({ onClose }: StatsDashboardProps): React.JSX.Element {
               value={formatNumber(totals.totalCommits)}
               sub={
                 <>
-                  <span className="text-green-400">+{formatNumber(totals.totalInsertions)}</span>
+                  <span className="text-success">+{formatNumber(totals.totalInsertions)}</span>
                   {' / '}
-                  <span className="text-red-400">−{formatNumber(totals.totalDeletions)}</span>
+                  <span className="text-danger">−{formatNumber(totals.totalDeletions)}</span>
                   {' lines'}
                 </>
               }
@@ -498,9 +498,9 @@ function StatsDashboard({ onClose }: StatsDashboardProps): React.JSX.Element {
               {selectedCommit?.count ?? 0} commit{selectedCommit?.count !== 1 ? 's' : ''}
               {(selectedCommit?.count ?? 0) > 0 && (
                 <>
-                  {' '}(<span className="text-green-400">+{formatNumber(selectedCommit?.insertions ?? 0)}</span>
+                  {' '}(<span className="text-success">+{formatNumber(selectedCommit?.insertions ?? 0)}</span>
                   {' / '}
-                  <span className="text-red-400">−{formatNumber(selectedCommit?.deletions ?? 0)}</span>)
+                  <span className="text-danger">−{formatNumber(selectedCommit?.deletions ?? 0)}</span>)
                 </>
               )} ·{' '}
               {formatCost(selectedToken?.estimatedCostUsd ?? 0)} ·{' '}
@@ -614,9 +614,9 @@ function StatsDashboard({ onClose }: StatsDashboardProps): React.JSX.Element {
 function SummaryStat({ label, value, sub }: { label: string; value: string; sub?: React.ReactNode }): React.JSX.Element {
   return (
     <div className="rounded border border-border-default bg-bg-elevated/30 px-3 py-2">
-      <div className="text-[10px] uppercase tracking-wide text-text-muted">{label}</div>
+      <div className="text-2xs uppercase tracking-wide text-text-muted">{label}</div>
       <div className="text-xl font-semibold text-text-primary mt-0.5">{value}</div>
-      {sub && <div className="text-[11px] text-text-muted mt-0.5">{sub}</div>}
+      {sub && <div className="text-caption text-text-muted mt-0.5">{sub}</div>}
     </div>
   );
 }
@@ -638,7 +638,7 @@ function DashboardSection({
         .filter(({ chart }) => chart)
         .map(({ label, chart }, i) => (
           <div key={label} className={i === 0 ? 'pt-2' : 'pt-3'}>
-            <div className="text-[10px] text-text-muted mb-1 uppercase tracking-wide">{label}</div>
+            <div className="text-2xs text-text-muted mb-1 uppercase tracking-wide">{label}</div>
             {chart}
           </div>
         ))}

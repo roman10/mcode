@@ -209,7 +209,7 @@ function App(): React.JSX.Element {
       <div className="flex flex-col h-screen w-screen bg-bg-primary">
         <TitleBar />
         <div className="flex flex-1 min-h-0 items-center justify-center">
-          <span className="text-red-400">Failed to initialize: {error}</span>
+          <span className="text-danger">Failed to initialize: {error}</span>
         </div>
       </div>
     );

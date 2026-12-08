@@ -66,7 +66,7 @@ const HistoryRow = forwardRef<HTMLButtonElement, HistoryRowProps>(
       >
         <span className="truncate flex-1 min-w-0">{first}</span>
         {extraLines > 0 && (
-          <span className="ml-2 shrink-0 text-text-muted text-[10px]">↵ {extraLines + 1} lines</span>
+          <span className="ml-2 shrink-0 text-text-muted text-2xs">↵ {extraLines + 1} lines</span>
         )}
       </button>
     );

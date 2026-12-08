@@ -31,7 +31,7 @@ function AccountPill({ accountId, sessionType }: AccountPillProps): React.JSX.El
         role="img"
         aria-label={`Account: ${name}`}
         tabIndex={0}
-        className="text-[10px] leading-tight px-1 py-px rounded bg-bg-primary text-text-muted shrink-0 ml-1 cursor-default select-none focus-visible:outline focus-visible:outline-border-focus"
+        className="text-2xs leading-tight px-1 py-px rounded bg-bg-primary text-text-muted shrink-0 ml-1 cursor-default select-none focus-visible:outline focus-visible:outline-border-focus"
       >
         {getInitials(name)}
       </span>

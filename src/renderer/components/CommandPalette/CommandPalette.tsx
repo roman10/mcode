@@ -51,7 +51,7 @@ function CommandPalette({ initialMode, onClose }: CommandPaletteProps): React.JS
   return (
     <RadixDialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-[60] bg-black/50 animate-fade-in" />
+        <RadixDialog.Overlay className="fixed inset-0 z-[60] bg-scrim animate-fade-in" />
         <RadixDialog.Content
           aria-describedby={undefined}
           className="fixed top-[10vh] left-1/2 -translate-x-1/2 z-[60] w-[600px] max-w-[90vw] bg-bg-elevated border border-border-subtle rounded-lg shadow-2xl overflow-hidden"

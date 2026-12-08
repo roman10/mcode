@@ -85,7 +85,7 @@ function KanbanProjectDialog({ session, projectPaths, onClose, onRestoreFocus }:
             Browse…
           </button>
         </div>
-        {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" disabled={busy} onClick={onClose} className="rounded px-3 py-1.5 text-sm hover:bg-bg-secondary">
             Cancel

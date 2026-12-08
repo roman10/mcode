@@ -232,7 +232,7 @@ function FileViewerTile({ absolutePath }: FileViewerTileProps): React.JSX.Elemen
           <span className="w-2 h-2 rounded-full bg-accent shrink-0 ml-1.5" title="Unsaved changes" />
         )}
         {saveError && (
-          <span className="text-xs text-red-400 ml-2 truncate" title={saveError}>
+          <span className="text-xs text-danger ml-2 truncate" title={saveError}>
             Save failed
           </span>
         )}
@@ -284,7 +284,7 @@ function FileViewerTile({ absolutePath }: FileViewerTileProps): React.JSX.Elemen
               autocompletion: false,
               highlightSelectionMatches: true,
             }}
-            className="h-full text-[13px] [&_.cm-editor]:h-full"
+            className="h-full text-ui [&_.cm-editor]:h-full"
           />
         )}
       </div>

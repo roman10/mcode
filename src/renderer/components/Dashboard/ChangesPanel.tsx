@@ -15,10 +15,10 @@ const STATUS_LABELS: Record<GitFileStatus, string> = {
 };
 
 const STATUS_COLORS: Record<GitFileStatus, string> = {
-  modified: 'text-yellow-400',
-  added: 'text-green-400',
-  deleted: 'text-red-400',
-  renamed: 'text-blue-400',
+  modified: 'text-warning',
+  added: 'text-success',
+  deleted: 'text-danger',
+  renamed: 'text-info',
   untracked: 'text-text-muted',
 };
 
@@ -74,7 +74,7 @@ function FileRow({ file, repoRoot, area, onStage, onUnstage, onDiscard }: FileRo
         {area === 'unstaged' && onStage && (
           <Tooltip content="Stage" side="bottom">
             <button
-              className="w-5 h-5 flex items-center justify-center rounded text-text-muted hover:text-green-400 hover:bg-bg-elevated transition-colors"
+              className="w-5 h-5 flex items-center justify-center rounded text-text-muted hover:text-success hover:bg-bg-elevated transition-colors"
               onClick={(e) => { e.stopPropagation(); onStage(); }}
             >
               <Plus size={12} />
@@ -84,7 +84,7 @@ function FileRow({ file, repoRoot, area, onStage, onUnstage, onDiscard }: FileRo
         {area === 'staged' && onUnstage && (
           <Tooltip content="Unstage" side="bottom">
             <button
-              className="w-5 h-5 flex items-center justify-center rounded text-text-muted hover:text-yellow-400 hover:bg-bg-elevated transition-colors"
+              className="w-5 h-5 flex items-center justify-center rounded text-text-muted hover:text-warning hover:bg-bg-elevated transition-colors"
               onClick={(e) => { e.stopPropagation(); onUnstage(); }}
             >
               <Minus size={12} />
@@ -94,7 +94,7 @@ function FileRow({ file, repoRoot, area, onStage, onUnstage, onDiscard }: FileRo
         {area === 'unstaged' && onDiscard && (
           <Tooltip content="Discard Changes" side="bottom">
             <button
-              className="w-5 h-5 flex items-center justify-center rounded text-text-muted hover:text-red-400 hover:bg-bg-elevated transition-colors"
+              className="w-5 h-5 flex items-center justify-center rounded text-text-muted hover:text-danger hover:bg-bg-elevated transition-colors"
               onClick={(e) => { e.stopPropagation(); onDiscard(); }}
             >
               <Undo2 size={12} />
@@ -167,7 +167,7 @@ function RepoSection({
             <kbd className="ml-2 text-xs opacity-70 font-mono">Esc</kbd>
           </button>
           <button
-            className="px-3 py-1.5 text-sm rounded bg-red-600 hover:bg-red-700 text-white transition-colors"
+            className="px-3 py-1.5 text-sm rounded bg-danger hover:bg-danger/85 text-text-inverse transition-colors"
             onClick={handleDiscardConfirm}
           >
             Discard
@@ -195,7 +195,7 @@ function RepoSection({
             <div className="flex items-center gap-0.5 shrink-0">
               <Tooltip content="Unstage All" side="bottom">
                 <button
-                  className="w-5 h-5 flex items-center justify-center rounded text-text-muted hover:text-yellow-400 hover:bg-bg-elevated transition-colors"
+                  className="w-5 h-5 flex items-center justify-center rounded text-text-muted hover:text-warning hover:bg-bg-elevated transition-colors"
                   onClick={() => unstageAll(repoRoot)}
                 >
                   <MinusSquare size={12} />
@@ -230,7 +230,7 @@ function RepoSection({
             <div className="flex items-center gap-0.5 shrink-0">
               <Tooltip content="Stage All" side="bottom">
                 <button
-                  className="w-5 h-5 flex items-center justify-center rounded text-text-muted hover:text-green-400 hover:bg-bg-elevated transition-colors"
+                  className="w-5 h-5 flex items-center justify-center rounded text-text-muted hover:text-success hover:bg-bg-elevated transition-colors"
                   onClick={() => stageAll(repoRoot)}
                 >
                   <PlusSquare size={12} />
@@ -238,7 +238,7 @@ function RepoSection({
               </Tooltip>
               <Tooltip content="Discard All" side="bottom">
                 <button
-                  className="w-5 h-5 flex items-center justify-center rounded text-text-muted hover:text-red-400 hover:bg-bg-elevated transition-colors"
+                  className="w-5 h-5 flex items-center justify-center rounded text-text-muted hover:text-danger hover:bg-bg-elevated transition-colors"
                   onClick={() => setDiscardConfirm({ type: 'all' })}
                 >
                   <Trash2 size={12} />
@@ -315,7 +315,7 @@ function ChangesPanel(): React.JSX.Element {
       {/* File list */}
       <div className="flex-1 min-h-0 overflow-y-auto">
         {error && (
-          <div role="alert" className="px-3 py-3 text-center text-xs text-red-400">
+          <div role="alert" className="px-3 py-3 text-center text-xs text-danger">
             Could not refresh Git changes. Select Refresh to retry.
           </div>
         )}

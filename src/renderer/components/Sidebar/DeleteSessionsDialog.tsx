@@ -177,7 +177,7 @@ function DeleteSessionsDialog({
         </button>
         <button
           disabled={selected.size === 0 || isDeleting}
-          className="inline-flex items-center px-4 py-2 text-sm bg-red-600 text-white rounded hover:bg-red-500 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+          className="inline-flex items-center px-4 py-2 text-sm bg-danger text-text-inverse rounded hover:bg-danger/85 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
           onClick={handleDelete}
         >
           {isDeleting

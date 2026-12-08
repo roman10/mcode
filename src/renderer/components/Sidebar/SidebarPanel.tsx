@@ -202,7 +202,7 @@ function SidebarPanel(): React.JSX.Element {
               {hasEnded && (
                 <Tooltip content="Delete ended sessions..." side="bottom">
                   <button
-                    className="w-6 h-6 flex items-center justify-center rounded text-text-muted hover:text-red-400 hover:bg-bg-elevated transition-colors"
+                    className="w-6 h-6 flex items-center justify-center rounded text-text-muted hover:text-danger hover:bg-bg-elevated transition-colors"
                     onClick={() => setShowDeleteDialog(true)}
                   >
                     <Trash2 size={14} strokeWidth={1.5} />
@@ -275,38 +275,38 @@ function SidebarPanel(): React.JSX.Element {
                 </div>
               )}
               {hookRuntime.state === 'degraded' && (
-                <div className="px-3 py-1.5 bg-amber-900/30 text-amber-300 text-xs shrink-0">
+                <div className="px-3 py-1.5 bg-warning/10 text-warning text-xs shrink-0">
                   Live status unavailable
                 </div>
               )}
               {cliStatus === 'cli-not-found' && !cliStatusDismissed && (
-                <div className="px-3 py-1.5 bg-red-900/30 text-red-300 text-xs shrink-0 flex items-center justify-between gap-2">
+                <div className="px-3 py-1.5 bg-danger/10 text-danger text-xs shrink-0 flex items-center justify-between gap-2">
                   <span>
                     {claudeDef.displayName} CLI not found.{' '}
                     <button
-                      className="underline hover:text-red-200 transition-colors"
+                      className="underline hover:text-text-primary transition-colors"
                       onClick={() => window.open(claudeDef.installHelpUrl ?? 'https://docs.anthropic.com/en/docs/claude-code/overview', '_blank')}
                     >
                       Install
                     </button>
                   </span>
-                  <button className="text-red-400 hover:text-red-200 transition-colors" onClick={dismissCliStatus}>
+                  <button className="text-danger hover:text-text-primary transition-colors" onClick={dismissCliStatus}>
                     &times;
                   </button>
                 </div>
               )}
               {cliStatus === 'not-authenticated' && !cliStatusDismissed && (
-                <div className="px-3 py-1.5 bg-amber-900/30 text-amber-300 text-xs shrink-0 flex items-center justify-between gap-2">
+                <div className="px-3 py-1.5 bg-warning/10 text-warning text-xs shrink-0 flex items-center justify-between gap-2">
                   <span>
                     Not signed in to {claudeDef.displayName}.{' '}
                     <button
-                      className="underline hover:text-amber-200 transition-colors"
+                      className="underline hover:text-text-primary transition-colors"
                       onClick={handleSignIn}
                     >
                       Sign in
                     </button>
                   </span>
-                  <button className="text-amber-400 hover:text-amber-200 transition-colors" onClick={dismissCliStatus}>
+                  <button className="text-warning hover:text-text-primary transition-colors" onClick={dismissCliStatus}>
                     &times;
                   </button>
                 </div>

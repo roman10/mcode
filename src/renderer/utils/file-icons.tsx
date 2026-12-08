@@ -10,6 +10,7 @@ import {
   Folder,
   type LucideIcon,
 } from 'lucide-react';
+import { SERIES_COLORS } from '../styles/chart-colors';
 
 interface IconDef {
   icon: LucideIcon;
@@ -22,22 +23,22 @@ function register(exts: string[], def: IconDef): void {
   for (const ext of exts) extMap[ext] = def;
 }
 
-register(['.ts', '.tsx'], { icon: FileCode, color: '#3178c6' });
-register(['.js', '.jsx', '.mjs', '.cjs'], { icon: FileCode, color: '#f0db4f' });
-register(['.json'], { icon: FileJson, color: '#a5d6a7' });
-register(['.css', '.scss', '.less'], { icon: FileType, color: '#56b6c2' });
-register(['.html', '.htm', '.xml', '.svg'], { icon: FileCode, color: '#e06c75' });
-register(['.md', '.mdx', '.txt', '.rst'], { icon: FileText, color: '#8b949e' });
-register(['.png', '.jpg', '.jpeg', '.gif', '.ico', '.webp'], { icon: FileImage, color: '#c678dd' });
-register(['.yml', '.yaml', '.toml'], { icon: FileCog, color: '#8b949e' });
-register(['.sh', '.bash', '.zsh', '.fish'], { icon: FileTerminal, color: '#7ee787' });
-register(['.sql'], { icon: FileSpreadsheet, color: '#58a6ff' });
+register(['.ts', '.tsx'], { icon: FileCode, color: SERIES_COLORS.blue });
+register(['.js', '.jsx', '.mjs', '.cjs'], { icon: FileCode, color: SERIES_COLORS.amber });
+register(['.json'], { icon: FileJson, color: SERIES_COLORS.green });
+register(['.css', '.scss', '.less'], { icon: FileType, color: SERIES_COLORS.teal });
+register(['.html', '.htm', '.xml', '.svg'], { icon: FileCode, color: SERIES_COLORS.rose });
+register(['.md', '.mdx', '.txt', '.rst'], { icon: FileText, color: SERIES_COLORS.grey });
+register(['.png', '.jpg', '.jpeg', '.gif', '.ico', '.webp'], { icon: FileImage, color: SERIES_COLORS.purple });
+register(['.yml', '.yaml', '.toml'], { icon: FileCog, color: SERIES_COLORS.grey });
+register(['.sh', '.bash', '.zsh', '.fish'], { icon: FileTerminal, color: SERIES_COLORS.emerald });
+register(['.sql'], { icon: FileSpreadsheet, color: SERIES_COLORS.sky });
 
-const defaultDef: IconDef = { icon: FileText, color: '#484f58' };
+const defaultDef: IconDef = { icon: FileText, color: 'var(--color-text-muted)' };
 
 export function getFileIcon(filename: string): React.JSX.Element {
   if (filename.endsWith('/')) {
-    return <Folder size={16} style={{ color: '#e8a838' }} className="shrink-0" />;
+    return <Folder size={16} style={{ color: SERIES_COLORS.amber }} className="shrink-0" />;
   }
   const dot = filename.lastIndexOf('.');
   const ext = dot >= 0 ? filename.slice(dot).toLowerCase() : '';

@@ -15,7 +15,7 @@ function UpdateBanner(): React.JSX.Element | null {
       </span>
       <button
         type="button"
-        className="px-2.5 py-0.5 rounded bg-accent text-bg-primary text-xs font-medium hover:bg-accent/80 transition-colors cursor-pointer"
+        className="px-2.5 py-0.5 rounded bg-accent text-text-inverse text-xs font-medium hover:bg-accent/80 transition-colors cursor-pointer"
         onClick={() => window.mcode.app.installUpdate()}
       >
         Restart to Update

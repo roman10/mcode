@@ -5,9 +5,9 @@ import { useSessionStore } from '../../stores/session-store';
 import type { TodoItem, TodoPriority } from '@shared/types';
 
 const PRIORITY_COLORS: Record<string, string> = {
-  high: 'bg-red-500',
-  medium: 'bg-yellow-500',
-  low: 'bg-blue-500',
+  high: 'bg-danger',
+  medium: 'bg-warning',
+  low: 'bg-info',
 };
 
 function repoName(cwd: string): string {
@@ -101,7 +101,7 @@ function TodoItemRow({ item, cwd }: { item: TodoItem; cwd: string }): React.JSX.
           <ArrowDown size={12} />
         </button>
         <button
-          className="p-0.5 text-text-muted hover:text-red-400"
+          className="p-0.5 text-text-muted hover:text-danger"
           onClick={() => removeTodo(cwd, item.index)}
           title="Delete"
         >

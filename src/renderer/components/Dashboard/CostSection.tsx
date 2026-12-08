@@ -13,6 +13,7 @@ import type {
 import type { AgentSessionType } from '@shared/session-agents';
 import { splitLabelIcon } from '../../utils/label-utils';
 import AgentIcon from '../shared/AgentIcon';
+import { MODEL_FAMILY_CHIP_CLASSES } from '../../utils/model-family-colors';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -40,19 +41,8 @@ function tokenTooltip(entry: TokenHeatmapEntry): string {
   return `${entry.date}: ${formatCost(entry.estimatedCostUsd)} · ${entry.messageCount} msgs`;
 }
 
-const modelFamilyColors: Record<string, string> = {
-  fable: 'bg-fuchsia-900/80 text-fuchsia-300',
-  mythos: 'bg-rose-900/80 text-rose-300',
-  opus: 'bg-purple-900/80 text-purple-300',
-  sonnet: 'bg-blue-900/80 text-blue-300',
-  haiku: 'bg-green-900/80 text-green-300',
-  gemini: 'bg-amber-900/80 text-amber-300',
-  gpt: 'bg-teal-900/80 text-teal-300',
-  unknown: 'bg-gray-700/80 text-gray-300',
-};
-
 function ModelPill({ model, totalCost }: { model: ModelUsageSummary; totalCost: number }): React.JSX.Element {
-  const color = modelFamilyColors[model.modelFamily] ?? modelFamilyColors.unknown;
+  const color = MODEL_FAMILY_CHIP_CLASSES[model.modelFamily] ?? MODEL_FAMILY_CHIP_CLASSES.unknown;
   const pct = totalCost > 0 ? ((model.estimatedCostUsd / totalCost) * 100).toFixed(0) : '0';
   return (
     <span className={`text-xs px-1.5 py-0.5 rounded ${color}`}>
@@ -71,7 +61,7 @@ function UsageQuotaBar({
   resetsAt: string | null;
 }): React.JSX.Element {
   const pct = Math.min(100, Math.max(0, utilization));
-  const fillColor = pct >= 95 ? 'bg-red-500' : pct >= 80 ? 'bg-amber-500' : 'bg-blue-500';
+  const fillColor = pct >= 95 ? 'bg-danger' : pct >= 80 ? 'bg-warning' : 'bg-accent';
   const timeStr = formatTimeUntil(resetsAt);
   return (
     <div className="flex items-center gap-2 text-xs">
@@ -235,8 +225,8 @@ function CostSection({
           {tokenHeatmap.length > 0 && (
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="text-[10px] text-text-muted uppercase tracking-wide">Tokens</span>
-                <span className="text-[10px] text-text-muted">
+                <span className="text-2xs text-text-muted uppercase tracking-wide">Tokens</span>
+                <span className="text-2xs text-text-muted">
                   7d: {formatTokens(tokenRollups.d7)} · 30d: {formatTokens(tokenRollups.d30)} · 90d: {formatTokens(tokenRollups.d90)}
                 </span>
               </div>
@@ -255,8 +245,8 @@ function CostSection({
           {tokenHeatmap.length > 0 && (
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="text-[10px] text-text-muted uppercase tracking-wide">Cost</span>
-                <span className="text-[10px] text-text-muted">
+                <span className="text-2xs text-text-muted uppercase tracking-wide">Cost</span>
+                <span className="text-2xs text-text-muted">
                   7d: {formatCost(costRollups.d7)} · 30d: {formatCost(costRollups.d30)} · 90d: {formatCost(costRollups.d90)}
                 </span>
               </div>

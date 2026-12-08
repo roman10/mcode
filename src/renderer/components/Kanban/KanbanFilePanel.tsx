@@ -65,14 +65,14 @@ function KanbanFilePanel(): React.JSX.Element {
               className={`flex items-center gap-1.5 h-full px-3 text-xs border-r border-border-default shrink-0 transition-colors ${
                 isActive
                   ? 'bg-bg-primary text-text-primary'
-                  : 'bg-bg-secondary text-text-muted hover:text-text-primary hover:bg-bg-tertiary'
+                  : 'bg-bg-secondary text-text-muted hover:text-text-primary hover:bg-bg-hover'
               }`}
               onClick={() => setKanbanActiveFile(filePath)}
               title={path}
             >
               <span className="truncate max-w-[160px]">{filenameFromPath(path)}{suffix && ` · ${suffix}`}</span>
               <span
-                className="text-text-muted hover:text-text-primary ml-0.5 rounded p-0.5 hover:bg-bg-tertiary"
+                className="text-text-muted hover:text-text-primary ml-0.5 rounded p-0.5 hover:bg-bg-hover"
                 onClick={(e) => handleCloseTab(e, filePath)}
                 role="button"
                 tabIndex={-1}

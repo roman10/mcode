@@ -49,10 +49,10 @@ function CliRow({
   const isNotConnected = !isOk && !isCliMissing;
 
   const dotColor = isCliMissing
-    ? 'bg-red-400'
+    ? 'bg-danger'
     : isOk
-      ? 'bg-green-400'
-      : 'bg-neutral-600';
+      ? 'bg-success'
+      : 'bg-text-muted';
 
   let statusText: string;
   if (isCliMissing) {
@@ -65,7 +65,7 @@ function CliRow({
   }
 
   const statusColor = isCliMissing
-    ? 'text-red-300'
+    ? 'text-danger'
     : isOk
       ? 'text-text-secondary'
       : 'text-text-muted';
@@ -88,7 +88,7 @@ function CliRow({
         )}
         {isCliMissing && provider.installHelpUrl && (
           <button
-            className="text-xs text-red-300 hover:text-red-200 underline transition-colors"
+            className="text-xs text-danger hover:text-text-primary underline transition-colors"
             onClick={() => window.open(provider.installHelpUrl, '_blank')}
           >
             Install
@@ -143,7 +143,7 @@ function ProfileCard({
           <span className="text-xs text-text-muted shrink-0">default · uses your system $HOME</span>
         ) : (
           <button
-            className="text-text-muted hover:text-red-400 transition-colors disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
+            className="text-text-muted hover:text-danger transition-colors disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
             onClick={onDelete}
             disabled={deletingId === account.accountId}
             title="Delete profile"
@@ -427,7 +427,7 @@ function AccountsDialog({ open, onOpenChange }: AccountsDialogProps): React.JSX.
           />
           <div className="flex gap-2">
             <button
-              className="flex-1 px-3 py-2 text-sm bg-accent text-white rounded hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed transition-opacity"
+              className="flex-1 px-3 py-2 text-sm bg-accent text-text-inverse rounded hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed transition-opacity"
               disabled={!renameName.trim()}
               onClick={handleRename}
             >
@@ -445,7 +445,7 @@ function AccountsDialog({ open, onOpenChange }: AccountsDialogProps): React.JSX.
 
       {/* Error */}
       {error && (
-        <div className="mb-4 px-3 py-2 bg-red-900/20 border border-red-700/30 rounded-md text-xs text-red-300">
+        <div className="mb-4 px-3 py-2 bg-danger/10 border border-danger/30 rounded-md text-xs text-danger">
           {error}
         </div>
       )}

@@ -351,7 +351,7 @@ function NewSessionDialog({
           <button
             type="submit"
             disabled={!cwd.trim() || isCreating}
-            className="inline-flex items-center px-4 py-2 text-sm bg-accent text-white rounded hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed transition-opacity"
+            className="inline-flex items-center px-4 py-2 text-sm bg-accent text-text-inverse rounded hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed transition-opacity"
           >
             {isCreating ? 'Creating...' : (
               <>

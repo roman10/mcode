@@ -20,13 +20,13 @@ function commitTooltip(entry: CommitHeatmapEntry): string {
 
 function TypePill({ type, count }: { type: string; count: number }): React.JSX.Element {
   const colors: Record<string, string> = {
-    feat: 'bg-green-900/80 text-green-300',
-    fix: 'bg-red-900/80 text-red-300',
-    refactor: 'bg-blue-900/80 text-blue-300',
-    docs: 'bg-purple-900/80 text-purple-300',
-    test: 'bg-amber-900/80 text-amber-300',
-    chore: 'bg-gray-700/80 text-gray-300',
-    other: 'bg-gray-700/80 text-gray-300',
+    feat: 'bg-series-green/15 text-series-green',
+    fix: 'bg-series-rose/15 text-series-rose',
+    refactor: 'bg-series-blue/15 text-series-blue',
+    docs: 'bg-series-purple/15 text-series-purple',
+    test: 'bg-series-amber/15 text-series-amber',
+    chore: 'bg-series-grey/15 text-series-grey',
+    other: 'bg-series-grey/15 text-series-grey',
   };
   const color = colors[type] ?? colors.other;
   return (
@@ -93,7 +93,7 @@ function OutputSection({
               )}
             </div>
             {streaks && streaks.current > 0 && (
-              <span className="text-xs text-amber-400 font-medium">
+              <span className="text-xs text-series-amber font-medium">
                 {streaks.current}d streak
                 {streaks.longest > streaks.current && (
                   <span className="text-text-muted font-normal"> · best {streaks.longest}d</span>
@@ -107,7 +107,7 @@ function OutputSection({
             <div className="text-xs text-text-secondary">
               {aiPct != null ? (
                 <>
-                  <span className="text-green-400 font-medium">{aiPct}%</span>
+                  <span className="text-series-green font-medium">{aiPct}%</span>
                   <span> AI-assisted</span>
                   {soloCount > 0 && (
                     <>
@@ -169,10 +169,10 @@ function OutputSection({
                     {repo.count} commit{repo.count !== 1 ? 's' : ''}
                   </span>
                   {repo.insertions > 0 && (
-                    <span className="text-green-400 shrink-0 ml-2 text-xs">+{formatNumber(repo.insertions)}</span>
+                    <span className="text-success shrink-0 ml-2 text-xs">+{formatNumber(repo.insertions)}</span>
                   )}
                   {repo.deletions > 0 && (
-                    <span className="text-red-400 shrink-0 ml-1 text-xs">-{formatNumber(repo.deletions)}</span>
+                    <span className="text-danger shrink-0 ml-1 text-xs">-{formatNumber(repo.deletions)}</span>
                   )}
                 </div>
               ))}
