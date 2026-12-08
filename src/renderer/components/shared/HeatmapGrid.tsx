@@ -6,10 +6,11 @@ const STEP = CELL_SIZE + GAP;
 
 const WEEKDAY_LABELS = ['M', '', 'W', '', 'F', '', ''];
 
+/** Level 0 = empty cell; levels 1-4 ramp a series hue by opacity. */
 const COLOR_SCALES: Record<string, string[]> = {
-  green: ['bg-bg-elevated', 'bg-green-900', 'bg-green-700', 'bg-green-500', 'bg-green-400'],
-  emerald: ['bg-bg-elevated', 'bg-emerald-900', 'bg-emerald-700', 'bg-emerald-500', 'bg-emerald-400'],
-  blue: ['bg-bg-elevated', 'bg-blue-900', 'bg-blue-700', 'bg-blue-500', 'bg-blue-400'],
+  green: ['bg-bg-elevated', 'bg-series-green/25', 'bg-series-green/45', 'bg-series-green/70', 'bg-series-green'],
+  emerald: ['bg-bg-elevated', 'bg-series-emerald/25', 'bg-series-emerald/45', 'bg-series-emerald/70', 'bg-series-emerald'],
+  blue: ['bg-bg-elevated', 'bg-series-blue/25', 'bg-series-blue/45', 'bg-series-blue/70', 'bg-series-blue'],
 };
 
 interface HeatmapGridProps<T extends { date: string }> {
@@ -94,7 +95,7 @@ function HeatmapGrid<T extends { date: string }>({
   return (
     <div className="flex flex-col gap-1">
       {/* Month labels */}
-      <div className="flex text-[11px] text-text-muted" style={{ marginLeft: labelWidth }}>
+      <div className="flex text-caption text-text-muted" style={{ marginLeft: labelWidth }}>
         {monthLabels.map((m) => (
           <span
             key={`${m.label}-${m.col}`}
@@ -118,7 +119,7 @@ function HeatmapGrid<T extends { date: string }>({
           }}
         >
           {WEEKDAY_LABELS.map((label, i) => (
-            <span key={i} className="text-[11px] text-text-muted leading-none flex items-center">
+            <span key={i} className="text-caption text-text-muted leading-none flex items-center">
               {label}
             </span>
           ))}
@@ -149,7 +150,7 @@ function HeatmapGrid<T extends { date: string }>({
             return (
               <div
                 key={entry.date}
-                className={`rounded-[2px] cursor-pointer ${bg} ${isSelected ? 'ring-1 ring-white/40' : ''}`}
+                className={`rounded-[2px] cursor-pointer ${bg} ${isSelected ? 'ring-1 ring-text-primary/40' : ''}`}
                 style={{ width: CELL_SIZE, height: CELL_SIZE }}
                 onClick={() => onSelect(entry.date)}
                 onMouseEnter={(e) => {

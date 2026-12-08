@@ -1,13 +1,14 @@
 import { useState, useCallback } from 'react';
+import { SERIES_COLORS } from '../../styles/chart-colors';
 
 const CHART_W = 600;
 const BAR_AREA_H = 80;
 
 const COLORS: Record<string, { bar: string }> = {
-  green:   { bar: '#4ade80' },
-  emerald: { bar: '#34d399' },
-  blue:    { bar: '#60a5fa' },
-  amber:   { bar: '#fbbf24' },
+  green:   { bar: SERIES_COLORS.green },
+  emerald: { bar: SERIES_COLORS.emerald },
+  blue:    { bar: SERIES_COLORS.blue },
+  amber:   { bar: SERIES_COLORS.amber },
 };
 
 export interface MonthlyEntry {
@@ -65,7 +66,7 @@ function MonthlyBarChart({
             i % labelStride === 0 && entry.value > 0 ? (
               <span
                 key={`v-${entry.month}`}
-                className="absolute text-[10px] -translate-x-1/2 bottom-0"
+                className="absolute text-2xs -translate-x-1/2 bottom-0"
                 style={{ left: `${((i + 0.5) / entries.length) * 100}%` }}
               >
                 {formatBarLabel(entry.value)}
@@ -100,7 +101,7 @@ function MonthlyBarChart({
                   y={barTop(v)}
                   width={barW}
                   height={h}
-                  fill={colors.bar}
+                  style={{ fill: colors.bar }}
                   fillOpacity={hovered?.index === i ? 1 : 0.6}
                   rx={1}
                 />
@@ -116,7 +117,7 @@ function MonthlyBarChart({
           i % labelStride === 0 ? (
             <span
               key={`l-${entry.month}`}
-              className="absolute text-[9px] -translate-x-1/2 mt-0.5"
+              className="absolute text-2xs -translate-x-1/2 mt-0.5"
               style={{ left: `${((i + 0.5) / entries.length) * 100}%` }}
             >
               {formatMonthLabel(entry.month)}

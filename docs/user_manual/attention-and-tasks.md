@@ -8,13 +8,14 @@ When a session needs your input — for example, a permission request or a compl
 
 | Level | Sidebar indicator | Meaning |
 |---|---|---|
-| Action | Red left border, pulsing ring | Immediate action needed (e.g., permission request) |
-| Info | Amber left border | Session completed a turn or sent a notification |
+| Action | Amber left border, pulsing amber ring | Immediate action needed (e.g., permission request) |
+| Info | Faded amber left border and ring | Session completed a turn or sent a notification |
 | None | No border | Nothing to act on |
 
 ### Other visual cues
 
-- **Tile toolbar** — a red inset glow appears on the toolbar when a session has action-level attention
+- **Tile toolbar** — an amber inset glow appears on the toolbar when a session has action-level attention
+- **Activity bar** — the Sessions icon shows an amber badge with the number of action-level attention sessions
 - **Dock badge** — the app icon shows a badge count of action-level attention sessions
 - **System notification** — a macOS notification is sent for action-level attention when the app is not focused
 
@@ -40,17 +41,17 @@ Press `Cmd+Shift+T` to open the New Task dialog. When at least one Claude sessio
 
 | Status | Color | Meaning |
 |---|---|---|
-| Queued | Amber | Waiting to be dispatched |
-| Running | Green | Currently being executed |
-| Done | Blue | Completed successfully |
+| Queued | Gray | Waiting to be dispatched |
+| Running | Blue | Currently being executed |
+| Done | Green | Completed successfully |
 | Failed | Red | Failed (hover the dot for the error) |
 
 ### Task panel in tiles
 
 When a session has pending or in-progress tasks, a collapsible **Tasks** bar appears at the top of its terminal tile (just below the toolbar). It shows how many tasks are queued, and expands to list them with their status:
 
-- **Amber dot** — Queued (waiting to be dispatched)
-- **Green dot** — Running (currently being dispatched)
+- **Gray dot** — Queued (waiting to be dispatched)
+- **Blue dot** — Running (currently being dispatched)
 
 For queued tasks you can hover to reveal:
 - **Up/down arrows** — reorder the task within the queue

@@ -22,7 +22,7 @@ const editorTheme = EditorView.theme({
     backgroundColor: 'transparent',
   },
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': {
-    backgroundColor: 'rgba(139, 148, 158, 0.2)',
+    backgroundColor: 'color-mix(in srgb, var(--color-accent) 22%, transparent)',
   },
 }, { dark: true });
 

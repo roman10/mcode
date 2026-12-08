@@ -1,11 +1,12 @@
 import { useState, useCallback } from 'react';
+import { CHART_COLORS } from '../../styles/chart-colors';
 
 const CHART_W = 600;
 const HALF_H = 40;
 const CHART_H = HALF_H * 2;
 
-const COLOR_INSERT = '#4ade80';
-const COLOR_DELETE = '#f87171';
+const COLOR_INSERT = CHART_COLORS.insert;
+const COLOR_DELETE = CHART_COLORS.delete;
 
 export interface DivergingMonthlyEntry {
   /** YYYY-MM */
@@ -63,11 +64,11 @@ function DivergingMonthlyBarChart({
           const net = entry.insertions - entry.deletions;
           if (net === 0) return null;
           const text = net >= 0 ? `+${formatValue(net)}` : `−${formatValue(-net)}`;
-          const color = net >= 0 ? 'text-green-400' : 'text-red-400';
+          const color = net >= 0 ? 'text-success' : 'text-danger';
           return (
             <span
               key={`v-${entry.month}`}
-              className={`absolute text-[10px] -translate-x-1/2 bottom-0 ${color}`}
+              className={`absolute text-2xs -translate-x-1/2 bottom-0 ${color}`}
               style={{ left: `${((i + 0.5) / entries.length) * 100}%` }}
             >
               {text}
@@ -105,7 +106,7 @@ function DivergingMonthlyBarChart({
                   y={HALF_H - insH}
                   width={barW}
                   height={insH}
-                  fill={COLOR_INSERT}
+                  style={{ fill: COLOR_INSERT }}
                   fillOpacity={isHovered ? 1 : 0.6}
                   rx={1}
                 />
@@ -116,7 +117,7 @@ function DivergingMonthlyBarChart({
                   y={HALF_H}
                   width={barW}
                   height={delH}
-                  fill={COLOR_DELETE}
+                  style={{ fill: COLOR_DELETE }}
                   fillOpacity={isHovered ? 1 : 0.6}
                   rx={1}
                 />
@@ -131,7 +132,7 @@ function DivergingMonthlyBarChart({
           i % labelStride === 0 ? (
             <span
               key={`l-${entry.month}`}
-              className="absolute text-[9px] -translate-x-1/2 mt-0.5"
+              className="absolute text-2xs -translate-x-1/2 mt-0.5"
               style={{ left: `${((i + 0.5) / entries.length) * 100}%` }}
             >
               {formatMonthLabel(entry.month)}
@@ -156,9 +157,9 @@ function DivergingMonthlyBarChart({
           >
             <div>{formatMonthLabel(e.month)}</div>
             <div className="text-text-secondary">
-              <span className="text-green-400">+{formatValue(e.insertions)}</span>
+              <span className="text-success">+{formatValue(e.insertions)}</span>
               {' / '}
-              <span className="text-red-400">−{formatValue(e.deletions)}</span>
+              <span className="text-danger">−{formatValue(e.deletions)}</span>
             </div>
             <div className="text-text-muted">net {netLabel}{unitSuffix}</div>
           </div>

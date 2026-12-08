@@ -227,7 +227,7 @@ const SessionCard = forwardRef<SessionCardHandle, SessionCardProps>(
             <Tooltip content="Kill session" side="top">
               <button
                 aria-label="Kill session"
-                className="text-text-secondary hover:text-red-400 p-0.5"
+                className="text-text-secondary hover:text-danger p-0.5"
                 onClick={(e) => {
                   e.stopPropagation();
                   onKill(session.sessionId);
@@ -240,7 +240,7 @@ const SessionCard = forwardRef<SessionCardHandle, SessionCardProps>(
             <Tooltip content="Delete session" side="top">
               <button
                 aria-label="Delete session"
-                className="text-text-secondary hover:text-red-400 p-0.5"
+                className="text-text-secondary hover:text-danger p-0.5"
                 onClick={(e) => {
                   e.stopPropagation();
                   onDelete(session.sessionId);

@@ -162,7 +162,7 @@ function StatsPanel(): React.JSX.Element {
         </Tooltip>
         <Tooltip content="Filter by CLI" side="bottom">
           <select
-            className="text-[10px] px-1 py-0.5 rounded bg-bg-elevated text-text-secondary border border-border-default cursor-pointer outline-none hover:text-text-primary transition-colors appearance-none"
+            className="text-2xs px-1 py-0.5 rounded bg-bg-elevated text-text-secondary border border-border-default cursor-pointer outline-none hover:text-text-primary transition-colors appearance-none"
             value={providerFilter ?? ''}
             onChange={(e) => setProviderFilter((e.target.value || null) as AgentSessionType | null)}
           >

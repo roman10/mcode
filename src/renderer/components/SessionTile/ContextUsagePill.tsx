@@ -14,8 +14,8 @@ function formatTokens(n: number): string {
 
 function colorFor(percent: number | null): string {
   if (percent == null) return 'bg-bg-primary text-text-muted';
-  if (percent >= 90) return 'bg-red-400/20 text-red-300';
-  if (percent >= 70) return 'bg-amber-400/20 text-amber-300';
+  if (percent >= 90) return 'bg-danger/15 text-danger';
+  if (percent >= 70) return 'bg-warning/15 text-warning';
   return 'bg-bg-primary text-text-muted';
 }
 

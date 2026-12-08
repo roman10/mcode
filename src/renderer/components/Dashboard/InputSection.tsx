@@ -76,7 +76,7 @@ function InputSection({
               )}
             </div>
             {msgsPerCommit != null && (
-              <span className="text-xs text-blue-400 font-medium">{msgsPerCommit} msgs/commit</span>
+              <span className="text-xs text-series-blue font-medium">{msgsPerCommit} msgs/commit</span>
             )}
           </div>
 

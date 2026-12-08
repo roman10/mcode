@@ -106,7 +106,7 @@ function ActionButton({
         onClick={onClick}
         className={`shrink-0 opacity-0 group-hover:opacity-100 text-text-muted
                     p-0.5 rounded hover:bg-bg-secondary transition-opacity cursor-pointer
-                    ${danger ? 'hover:text-red-400' : 'hover:text-text-primary'}`}
+                    ${danger ? 'hover:text-danger' : 'hover:text-text-primary'}`}
       >
         {children}
       </button>
@@ -116,7 +116,7 @@ function ActionButton({
 
 function SectionHeader({ label }: { label: string }): React.JSX.Element {
   return (
-    <div className="px-3 pt-2 pb-1 text-[11px] font-medium uppercase tracking-wider text-text-muted select-none">
+    <div className="px-3 pt-2 pb-1 text-caption font-medium uppercase tracking-wider text-text-muted select-none">
       {label}
     </div>
   );
@@ -183,7 +183,7 @@ function EditForm({
       />
 
       {noSession && (
-        <div className="mt-2 text-xs text-red-400">
+        <div className="mt-2 text-xs text-danger">
           No active session — select a session first.
         </div>
       )}
@@ -200,7 +200,7 @@ function EditForm({
         <button
           type="button"
           onClick={handleSubmit}
-          className="px-3 py-1.5 text-xs bg-accent text-white rounded
+          className="px-3 py-1.5 text-xs bg-accent text-text-inverse rounded
                      hover:opacity-90 cursor-pointer"
         >
           Insert ⌘⏎
@@ -283,7 +283,7 @@ function VariableForm({
       </div>
 
       {noSession && (
-        <div className="mt-2 text-xs text-red-400">
+        <div className="mt-2 text-xs text-danger">
           No active session — select a session first.
         </div>
       )}
@@ -300,7 +300,7 @@ function VariableForm({
         <button
           type="button"
           onClick={handleSubmit}
-          className="px-3 py-1.5 text-xs bg-accent text-white rounded
+          className="px-3 py-1.5 text-xs bg-accent text-text-inverse rounded
                      hover:opacity-90 cursor-pointer"
         >
           Insert ⏎
@@ -339,7 +339,7 @@ function DeleteConfirm({
         <button
           type="button"
           onClick={onConfirm}
-          className="px-3 py-1.5 text-xs bg-red-600 text-white rounded
+          className="px-3 py-1.5 text-xs bg-danger text-text-inverse rounded
                      hover:opacity-90 cursor-pointer"
         >
           Delete
@@ -683,7 +683,7 @@ export default function PromptLibraryItems({
                    text-text-primary data-[selected=true]:bg-accent/20"
       >
         {isPinned ? (
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-amber-400">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-series-amber">
             <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
           </svg>
         ) : ClockIcon}
@@ -731,7 +731,7 @@ export default function PromptLibraryItems({
     return (
       <>
         {noSession && (
-          <div className="px-3 py-1.5 text-xs text-red-400">
+          <div className="px-3 py-1.5 text-xs text-danger">
             No active session — select a session first.
           </div>
         )}
@@ -751,7 +751,7 @@ export default function PromptLibraryItems({
   return (
     <>
       {noSession && (
-        <div className="px-3 py-1.5 text-xs text-red-400">
+        <div className="px-3 py-1.5 text-xs text-danger">
           No active session — select a session first.
         </div>
       )}

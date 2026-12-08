@@ -262,23 +262,23 @@ function CreateTaskDialog({
                 {
                   value: 'auto-accept' as const,
                   label: 'Yes, auto-accept edits',
-                  active: 'border-green-500 bg-green-500/10 text-green-400',
-                  radio: 'border-green-500',
-                  dot: 'bg-green-500',
+                  active: 'border-success bg-success/10 text-success',
+                  radio: 'border-success',
+                  dot: 'bg-success',
                 },
                 {
                   value: 'manual-approve' as const,
                   label: 'Yes, manually approve edits',
-                  active: 'border-blue-500 bg-blue-500/10 text-blue-400',
-                  radio: 'border-blue-500',
-                  dot: 'bg-blue-500',
+                  active: 'border-info bg-info/10 text-info',
+                  radio: 'border-info',
+                  dot: 'bg-info',
                 },
                 {
                   value: 'revise' as const,
                   label: 'Tell Claude what to change',
-                  active: 'border-amber-500 bg-amber-500/10 text-amber-400',
-                  radio: 'border-amber-500',
-                  dot: 'bg-amber-500',
+                  active: 'border-warning bg-warning/10 text-warning',
+                  radio: 'border-warning',
+                  dot: 'bg-warning',
                 },
               ]).map(({ value, label, active, radio, dot }) => (
                 <label
@@ -410,7 +410,7 @@ function CreateTaskDialog({
           <button
             type="submit"
             disabled={(needsPrompt && !prompt.trim()) || !cwd.trim() || !targetSessionId || isCreating}
-            className="inline-flex items-center px-4 py-2 text-sm bg-accent text-white rounded hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed transition-opacity"
+            className="inline-flex items-center px-4 py-2 text-sm bg-accent text-text-inverse rounded hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed transition-opacity"
           >
             {isCreating ? (isEditMode ? 'Saving...' : 'Creating...') : (
               <>

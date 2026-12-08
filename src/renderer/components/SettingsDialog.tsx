@@ -97,7 +97,7 @@ function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.
             }`}
           >
             <span
-              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
+              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-text-primary shadow-sm transition-transform ${
                 preventSleep ? 'translate-x-4' : 'translate-x-0'
               }`}
             />
@@ -129,7 +129,7 @@ function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.
             }`}
           >
             <span
-              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
+              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-text-primary shadow-sm transition-transform ${
                 scanAllBranches ? 'translate-x-4' : 'translate-x-0'
               }`}
             />
@@ -161,7 +161,7 @@ function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.
             }`}
           >
             <span
-              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
+              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-text-primary shadow-sm transition-transform ${
                 vimEnabled ? 'translate-x-4' : 'translate-x-0'
               }`}
             />
@@ -194,7 +194,7 @@ function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.
             }`}
           >
             <span
-              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
+              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-text-primary shadow-sm transition-transform ${
                 preserveScrollback ? 'translate-x-4' : 'translate-x-0'
               }`}
             />
@@ -240,7 +240,7 @@ function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.
             }`}
           >
             <span
-              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
+              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-text-primary shadow-sm transition-transform ${
                 showActivityTab ? 'translate-x-4' : 'translate-x-0'
               }`}
             />
@@ -272,7 +272,7 @@ function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.
             }`}
           >
             <span
-              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
+              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-text-primary shadow-sm transition-transform ${
                 mcpServerEnabled ? 'translate-x-4' : 'translate-x-0'
               }`}
             />

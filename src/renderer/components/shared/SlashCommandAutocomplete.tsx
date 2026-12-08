@@ -95,7 +95,7 @@ function SlashCommandAutocomplete({
     >
       {agent && (
         <div className="px-3 pt-2 pb-2 border-b border-border-subtle">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
+          <div className="text-caption font-medium uppercase tracking-wider text-text-muted">
             {agent.displayName} commands
           </div>
           {helperText && (
@@ -106,7 +106,7 @@ function SlashCommandAutocomplete({
         </div>
       )}
       {unsupportedWarning && (
-        <div className="px-3 py-2 text-xs text-amber-300 border-b border-border-subtle bg-amber-400/5">
+        <div className="px-3 py-2 text-xs text-warning border-b border-border-subtle bg-warning/5">
           {unsupportedWarning}
         </div>
       )}
@@ -121,7 +121,7 @@ function SlashCommandAutocomplete({
         return (
           <div key={cmd.name}>
             {showHeader && (
-              <div className="px-3 pt-2 pb-1 text-[11px] font-medium uppercase tracking-wider text-text-muted">
+              <div className="px-3 pt-2 pb-1 text-caption font-medium uppercase tracking-wider text-text-muted">
                 {SOURCE_LABELS[cmd.source] ?? cmd.source}
               </div>
             )}

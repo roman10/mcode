@@ -1,4 +1,5 @@
 import type { CommitGraphRow } from '../../utils/lane-algorithm';
+import { CHART_COLORS } from '../../styles/chart-colors';
 
 const LANE_WIDTH = 16;
 const ROW_HEIGHT = 24;
@@ -43,7 +44,7 @@ function GraphLanes({ rows, maxColumn }: GraphLanesProps): React.JSX.Element {
           y1={nodeCy - ROW_HEIGHT / 2}
           x2={lx}
           y2={nodeCy + ROW_HEIGHT / 2}
-          stroke={lane.color}
+          style={{ stroke: lane.color }}
           strokeWidth={LINE_WIDTH}
           opacity={0.5}
         />,
@@ -67,7 +68,7 @@ function GraphLanes({ rows, maxColumn }: GraphLanesProps): React.JSX.Element {
             y1={fromY}
             x2={toX}
             y2={toY}
-            stroke={conn.color}
+            style={{ stroke: conn.color }}
             strokeWidth={LINE_WIDTH}
           />,
         );
@@ -78,7 +79,7 @@ function GraphLanes({ rows, maxColumn }: GraphLanesProps): React.JSX.Element {
           <path
             key={`conn-${i}-${c}`}
             d={`M ${fromX} ${fromY} C ${fromX} ${midY}, ${toX} ${midY}, ${toX} ${fromY + ROW_HEIGHT}`}
-            stroke={conn.color}
+            style={{ stroke: conn.color }}
             strokeWidth={LINE_WIDTH}
             fill="none"
           />,
@@ -92,7 +93,7 @@ function GraphLanes({ rows, maxColumn }: GraphLanesProps): React.JSX.Element {
               y1={fromY + ROW_HEIGHT}
               x2={toX}
               y2={toY}
-              stroke={conn.color}
+              style={{ stroke: conn.color }}
               strokeWidth={LINE_WIDTH}
             />,
           );
@@ -107,8 +108,7 @@ function GraphLanes({ rows, maxColumn }: GraphLanesProps): React.JSX.Element {
         cx={nodeCx}
         cy={nodeCy}
         r={NODE_RADIUS}
-        fill={row.color}
-        stroke="var(--color-bg-primary)"
+        style={{ fill: row.color, stroke: CHART_COLORS.nodeOutline }}
         strokeWidth={1.5}
       />,
     );

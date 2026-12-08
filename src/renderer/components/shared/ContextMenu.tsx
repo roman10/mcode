@@ -54,7 +54,7 @@ function SubMenu({ items, parentRect, onAction }: {
           key={item.action}
           data-action={item.action}
           disabled={item.enabled === false}
-          className="flex w-full cursor-default items-center px-3 py-1.5 text-left text-[13px] text-text-primary hover:bg-accent/15 disabled:text-text-muted disabled:hover:bg-transparent"
+          className="flex w-full cursor-default items-center px-3 py-1.5 text-left text-ui text-text-primary hover:bg-accent/15 disabled:text-text-muted disabled:hover:bg-transparent"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => {
             if (item.enabled !== false) onAction(item.action);
@@ -133,7 +133,7 @@ function ContextMenu({ items, position, onAction, onClose }: ContextMenuProps): 
         ) : item.children ? (
           <button
             key={item.action}
-            className="flex w-full cursor-default items-center justify-between px-3 py-1.5 text-left text-[13px] text-text-primary hover:bg-accent/15"
+            className="flex w-full cursor-default items-center justify-between px-3 py-1.5 text-left text-ui text-text-primary hover:bg-accent/15"
             onPointerEnter={(e) => {
               setOpenSub(item.action);
               setSubParentRect(e.currentTarget.getBoundingClientRect());
@@ -152,7 +152,7 @@ function ContextMenu({ items, position, onAction, onClose }: ContextMenuProps): 
             key={item.action}
             data-action={item.action}
             disabled={item.enabled === false}
-            className="flex w-full cursor-default items-center px-3 py-1.5 text-left text-[13px] text-text-primary hover:bg-accent/15 disabled:text-text-muted disabled:hover:bg-transparent"
+            className="flex w-full cursor-default items-center px-3 py-1.5 text-left text-ui text-text-primary hover:bg-accent/15 disabled:text-text-muted disabled:hover:bg-transparent"
             onPointerEnter={() => setOpenSub(null)}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => {

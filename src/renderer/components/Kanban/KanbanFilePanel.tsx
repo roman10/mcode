@@ -61,7 +61,7 @@ function KanbanFilePanel(): React.JSX.Element {
               className={`flex items-center gap-1 h-full px-2 text-xs border-r border-border-default shrink-0 transition-colors ${
                 isActive
                   ? 'bg-bg-primary text-text-primary'
-                  : 'bg-bg-secondary text-text-muted hover:text-text-primary hover:bg-bg-tertiary'
+                  : 'bg-bg-secondary text-text-muted hover:text-text-primary hover:bg-bg-hover'
               }`}
             >
               <button
@@ -77,7 +77,7 @@ function KanbanFilePanel(): React.JSX.Element {
               </button>
               <button
                 type="button"
-                className="text-text-muted hover:text-text-primary rounded p-0.5 hover:bg-bg-tertiary"
+                className="text-text-muted hover:text-text-primary rounded p-0.5 hover:bg-bg-hover"
                 aria-label={`Close ${label}`}
                 onClick={() => closeKanbanFile(filePath)}
               >

@@ -47,7 +47,7 @@ export default function TerminalPanelToolbar(): React.JSX.Element {
           <Tooltip content={`Kill terminal (${formatKeys('Shift+W', true)})`} side="top">
             <button
               type="button"
-              className="px-1.5 py-0.5 text-xs text-text-muted hover:text-red-400 cursor-pointer"
+              className="px-1.5 py-0.5 text-xs text-text-muted hover:text-danger cursor-pointer"
               onClick={handleKill}
             >
               <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor">

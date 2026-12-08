@@ -150,7 +150,7 @@ function HandoffDialog({ open, sourceSession, onOpenChange }: HandoffDialogProps
                 type="button"
                 className={`px-3 py-1.5 text-sm rounded border transition-colors ${
                   effectiveTarget === c.value
-                    ? 'bg-accent text-white border-accent'
+                    ? 'bg-accent text-text-inverse border-accent'
                     : 'bg-bg-primary text-text-primary border-border-default hover:bg-bg-elevated'
                 }`}
                 onClick={() => setTargetCli(c.value)}
@@ -227,7 +227,7 @@ function HandoffDialog({ open, sourceSession, onOpenChange }: HandoffDialogProps
         )}
 
         {error && (
-          <div className="text-xs text-red-400">{error}</div>
+          <div className="text-xs text-danger">{error}</div>
         )}
       </div>
 
@@ -245,7 +245,7 @@ function HandoffDialog({ open, sourceSession, onOpenChange }: HandoffDialogProps
         <button
           type="button"
           disabled={busy !== 'idle'}
-          className="inline-flex items-center px-4 py-2 text-sm bg-accent text-white rounded hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed transition-opacity"
+          className="inline-flex items-center px-4 py-2 text-sm bg-accent text-text-inverse rounded hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed transition-opacity"
           onClick={handleConfirm}
         >
           {busy === 'forking' ? 'Handing off…' : (

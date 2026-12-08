@@ -7,10 +7,10 @@ import { useLayoutStore } from '../../stores/layout-store';
 const ROW_HEIGHT = 24;
 
 const FILE_STATUS_COLORS: Record<string, string> = {
-  M: 'text-yellow-400',
-  A: 'text-green-400',
-  D: 'text-red-400',
-  R: 'text-blue-400',
+  M: 'text-warning',
+  A: 'text-success',
+  D: 'text-danger',
+  R: 'text-info',
 };
 
 function relativeTime(iso: string): string {
@@ -61,10 +61,10 @@ function CommitFileRow({
         )}
       </span>
       {file.insertions > 0 && (
-        <span className="text-xs text-green-400 shrink-0">+{file.insertions}</span>
+        <span className="text-xs text-success shrink-0">+{file.insertions}</span>
       )}
       {file.deletions > 0 && (
-        <span className="text-xs text-red-400 shrink-0">-{file.deletions}</span>
+        <span className="text-xs text-danger shrink-0">-{file.deletions}</span>
       )}
     </button>
   );
@@ -124,7 +124,7 @@ function CommitRow({
           </span>
         ))}
         {row.node.isClaudeAssisted && (
-          <span className="text-xs text-purple-400 shrink-0">●</span>
+          <span className="text-xs text-series-purple shrink-0">●</span>
         )}
         <span className="text-xs text-text-muted shrink-0">{relativeTime(row.node.committedAt)}</span>
       </button>

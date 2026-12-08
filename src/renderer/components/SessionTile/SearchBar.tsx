@@ -74,7 +74,7 @@ function SearchBar({
         value={query}
         onChange={handleChange}
         placeholder="Find…"
-        className="w-48 bg-transparent text-[13px] text-text-primary placeholder:text-text-muted outline-none"
+        className="w-48 bg-transparent text-ui text-text-primary placeholder:text-text-muted outline-none"
       />
       {query && (
         <span className="text-xs text-text-secondary tabular-nums whitespace-nowrap">

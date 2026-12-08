@@ -1,14 +1,15 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { todayStr, shiftDate } from '../../utils/date-nav';
+import { CHART_COLORS, SERIES_COLORS, lighten } from '../../styles/chart-colors';
 
 const CHART_W = 600;
 const BAR_AREA_H = 48;
 
 const COLORS: Record<string, { bar: string; avg: string }> = {
-  green:   { bar: '#4ade80', avg: '#86efac' },
-  emerald: { bar: '#34d399', avg: '#6ee7b7' },
-  blue:    { bar: '#60a5fa', avg: '#93c5fd' },
-  amber:   { bar: '#fbbf24', avg: '#fcd34d' },
+  green:   { bar: SERIES_COLORS.green, avg: lighten(SERIES_COLORS.green) },
+  emerald: { bar: SERIES_COLORS.emerald, avg: lighten(SERIES_COLORS.emerald) },
+  blue:    { bar: SERIES_COLORS.blue, avg: lighten(SERIES_COLORS.blue) },
+  amber:   { bar: SERIES_COLORS.amber, avg: lighten(SERIES_COLORS.amber) },
 };
 
 interface DailyBarChartProps<T extends { date: string }> {
@@ -205,7 +206,7 @@ function DailyBarChart<T extends { date: string }>({
         {avg30Y != null && (
           <line
             x1={0} y1={avg30Y} x2={CHART_W} y2={avg30Y}
-            stroke="#6b7280" strokeOpacity={0.4} strokeDasharray="3 2" strokeWidth={0.8}
+            style={{ stroke: CHART_COLORS.reference }} strokeOpacity={0.4} strokeDasharray="3 2" strokeWidth={0.8}
           />
         )}
 
@@ -220,14 +221,14 @@ function DailyBarChart<T extends { date: string }>({
                   y={bar.y}
                   width={barW}
                   height={bar.height}
-                  fill={colors.bar}
+                  style={{ fill: colors.bar }}
                   fillOpacity={isSelected ? 1 : 0.35}
                   rx={0.5}
                 />
               )}
               {/* Selected date indicator at bottom (visible even for zero-value days) */}
               {isSelected && (
-                <rect x={bar.x} y={BAR_AREA_H - 2} width={barW} height={2} fill={colors.bar} fillOpacity={0.9} rx={0.5} />
+                <rect x={bar.x} y={BAR_AREA_H - 2} width={barW} height={2} style={{ fill: colors.bar }} fillOpacity={0.9} rx={0.5} />
               )}
             </g>
           );
@@ -237,7 +238,7 @@ function DailyBarChart<T extends { date: string }>({
         <polyline
           points={avgPoints}
           fill="none"
-          stroke={colors.avg}
+          style={{ stroke: colors.avg }}
           strokeWidth={1}
           strokeOpacity={0.85}
           strokeLinejoin="round"

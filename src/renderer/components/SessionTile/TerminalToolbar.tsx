@@ -13,7 +13,7 @@ import AccountPill from '../shared/AccountPill';
 import ContextUsagePill from './ContextUsagePill';
 import { canSessionQueueTasks } from '@shared/session-capabilities';
 import type { SessionStatus } from '@shared/types';
-import { STATUS_COLORS } from '../../utils/status-colors';
+import { ACTION_ATTENTION_GLOW, STATUS_COLORS } from '../../utils/status-colors';
 import { useSlashCommandWarningStore } from '../../stores/slash-command-warning-store';
 
 interface TerminalToolbarProps {
@@ -100,10 +100,7 @@ function TerminalToolbar({
     }
   };
 
-  const actionAttentionGlow =
-    attentionLevel === 'action'
-      ? 'shadow-[inset_0_-1px_0_0_rgba(248,113,113,0.5)]'
-      : '';
+  const actionAttentionGlow = attentionLevel === 'action' ? ACTION_ATTENTION_GLOW : '';
 
   return (
     <div
@@ -156,13 +153,13 @@ function TerminalToolbar({
 
       {/* Task count badge */}
       {pendingTaskCount > 0 && (
-        <span className="text-xs bg-amber-400/20 text-amber-300 px-1.5 rounded ml-1 shrink-0">
+        <span className="text-xs bg-info/15 text-info px-1.5 rounded ml-1 shrink-0">
           {pendingTaskCount} {pendingTaskCount === 1 ? 'task' : 'tasks'}
         </span>
       )}
       {slashWarning && (
         <Tooltip content={slashWarning} side="bottom">
-          <span className="text-xs bg-amber-400/20 text-amber-300 px-1.5 rounded ml-1 shrink-0 cursor-help">
+          <span className="text-xs bg-warning/15 text-warning px-1.5 rounded ml-1 shrink-0 cursor-help">
             Slash warning
           </span>
         </Tooltip>
@@ -221,7 +218,7 @@ function TerminalToolbar({
           <Tooltip content="Kill session (⌘⇧W)" side="bottom">
             <button
               aria-label="Kill session"
-              className="text-text-muted hover:text-red-400 text-xs px-1 transition-colors"
+              className="text-text-muted hover:text-danger text-xs px-1 transition-colors"
               onClick={handleKill}
             >
               <Square size={14} strokeWidth={1.5} />

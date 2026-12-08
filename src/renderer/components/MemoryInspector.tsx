@@ -65,7 +65,7 @@ function MemoryInspector({ open, onOpenChange }: MemoryInspectorProps): React.JS
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title="Memory Inspector" width="w-[720px]">
       <div className="text-text-primary text-sm space-y-4 max-h-[70vh] overflow-y-auto">
-        {error && <div className="text-red-400">Error: {error}</div>}
+        {error && <div className="text-danger">Error: {error}</div>}
         {!snapshot && !error && <div className="text-text-muted">Loading…</div>}
 
         {snapshot && (
@@ -153,7 +153,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return (
     <div>
       <div className="text-text-muted text-xs uppercase tracking-wide mb-1">{title}</div>
-      <div className="bg-bg-default/40 border border-border-default/40 rounded p-2">{children}</div>
+      <div className="bg-bg-primary/40 border border-border-default/40 rounded p-2">{children}</div>
     </div>
   );
 }

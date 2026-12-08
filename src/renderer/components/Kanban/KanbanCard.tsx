@@ -90,7 +90,7 @@ function KanbanCard({
           {session.status !== 'ended' ? (
             <Tooltip content="Kill session" side="top">
               <button
-                className="text-xs text-text-secondary hover:text-red-400 px-1"
+                className="text-xs text-text-secondary hover:text-danger px-1"
                 onClick={(e) => {
                   e.stopPropagation();
                   onKill(session.sessionId);
@@ -102,7 +102,7 @@ function KanbanCard({
           ) : (
             <Tooltip content="Delete session" side="top">
               <button
-                className="text-xs text-text-secondary hover:text-red-400 px-1"
+                className="text-xs text-text-secondary hover:text-danger px-1"
                 onClick={(e) => {
                   e.stopPropagation();
                   onDelete(session.sessionId);

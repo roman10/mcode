@@ -21,11 +21,11 @@ interface DiffViewerTileProps {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  modified: 'text-yellow-400',
-  added: 'text-green-400',
-  deleted: 'text-red-400',
+  modified: 'text-warning',
+  added: 'text-success',
+  deleted: 'text-danger',
   untracked: 'text-text-muted',
-  renamed: 'text-blue-400',
+  renamed: 'text-info',
 };
 
 function DiffViewerTile({ absolutePath, tileId, comparison, repoRoot, oldPath }: DiffViewerTileProps): React.JSX.Element {
@@ -151,7 +151,7 @@ function DiffViewerTile({ absolutePath, tileId, comparison, repoRoot, oldPath }:
           comparison={comparison}
           onClose={handleClose}
         />
-        <div className="flex-1 flex items-center justify-center text-red-400 text-sm px-4 text-center">
+        <div className="flex-1 flex items-center justify-center text-danger text-sm px-4 text-center">
           {error}
         </div>
       </div>
@@ -216,7 +216,7 @@ function DiffViewerTile({ absolutePath, tileId, comparison, repoRoot, oldPath }:
             highlightActiveLine: false,
             highlightSelectionMatches: false,
           }}
-          className="h-full text-[13px] [&_.cm-editor]:h-full"
+          className="h-full text-ui [&_.cm-editor]:h-full"
         />
       </div>
     </div>

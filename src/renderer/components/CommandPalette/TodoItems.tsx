@@ -8,9 +8,9 @@ import type { TodoItem, TodoPriority } from '@shared/types';
 const uf = new uFuzzy({ intraMode: 1 });
 
 const PRIORITY_DOTS: Record<string, string> = {
-  high: 'bg-red-500',
-  medium: 'bg-yellow-500',
-  low: 'bg-blue-500',
+  high: 'bg-danger',
+  medium: 'bg-warning',
+  low: 'bg-info',
 };
 
 const repoName = (cwd: string): string => cwd.split('/').at(-1) ?? cwd;
@@ -164,7 +164,7 @@ export default function TodoItems({ query, onClose }: TodoItemsProps): React.JSX
             <span className="ml-auto text-text-muted text-xs shrink-0">
               {targetCwd
                 ? `→ ${repoName(targetCwd)}`
-                : <span className="text-red-400">@{parsedRepoToken ?? '?'} not found</span>}
+                : <span className="text-danger">@{parsedRepoToken ?? '?'} not found</span>}
             </span>
           )}
         </Command.Item>
@@ -190,9 +190,9 @@ export default function TodoItems({ query, onClose }: TodoItemsProps): React.JSX
           className="flex items-center gap-2 px-4 py-2 text-sm cursor-pointer
                      data-[selected=true]:bg-bg-secondary"
         >
-          <span className={`shrink-0 w-4 h-4 flex items-center justify-center rounded border text-[10px] ${
+          <span className={`shrink-0 w-4 h-4 flex items-center justify-center rounded border text-2xs ${
             item.completed
-              ? 'bg-accent border-accent text-white'
+              ? 'bg-accent border-accent text-text-inverse'
               : 'border-border-default text-transparent'
           }`}>
             {item.completed ? '✓' : ''}

@@ -3,7 +3,13 @@ import Tooltip from '../shared/Tooltip';
 import { formatKeys } from '../../utils/format-shortcut';
 import type { SidebarTab } from '@shared/types';
 
-function ActivityBarButton({ icon, tab, active, panelCollapsed, onSelect, tooltip, badge }: {
+/** Badge fill per meaning: attention counts use the "needs you" colour. */
+const BADGE_TONE_CLASSES = {
+  accent: 'bg-accent',
+  attention: 'bg-status-attention',
+} as const;
+
+function ActivityBarButton({ icon, tab, active, panelCollapsed, onSelect, tooltip, badge, badgeTone = 'accent' }: {
   icon: React.ReactNode;
   tab: SidebarTab;
   active: SidebarTab;
@@ -11,6 +17,7 @@ function ActivityBarButton({ icon, tab, active, panelCollapsed, onSelect, toolti
   onSelect: (tab: SidebarTab) => void;
   tooltip: string;
   badge?: number;
+  badgeTone?: keyof typeof BADGE_TONE_CLASSES;
 }): React.JSX.Element {
   const isActive = active === tab && !panelCollapsed;
   return (
@@ -25,7 +32,7 @@ function ActivityBarButton({ icon, tab, active, panelCollapsed, onSelect, toolti
       >
         {icon}
         {badge != null && badge > 0 && (
-          <span className="absolute top-1.5 right-2 min-w-[16px] h-4 flex items-center justify-center rounded-full bg-accent text-xs font-medium text-bg-primary px-1">
+          <span className={`absolute top-1.5 right-2 min-w-[16px] h-4 flex items-center justify-center rounded-full ${BADGE_TONE_CLASSES[badgeTone]} text-xs font-medium text-text-inverse px-1`}>
             {badge > 99 ? '99+' : badge}
           </span>
         )}
@@ -58,6 +65,7 @@ function ActivityBar({ activeTab, panelCollapsed, onTabSelect, onSettingsClick, 
           onSelect={onTabSelect}
           tooltip={`Sessions (${formatKeys('Shift+O', true)})`}
           badge={attentionCount}
+          badgeTone="attention"
         />
         <ActivityBarButton
           icon={<Search size={20} strokeWidth={1.5} />}

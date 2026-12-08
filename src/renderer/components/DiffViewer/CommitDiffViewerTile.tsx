@@ -13,9 +13,9 @@ import { mcodeEditorExtension, hideCursorExtension, diffTheme } from '../../styl
 import type { GitDiffContent } from '@shared/types';
 
 const STATUS_COLORS: Record<string, string> = {
-  modified: 'text-yellow-400',
-  added: 'text-green-400',
-  deleted: 'text-red-400',
+  modified: 'text-warning',
+  added: 'text-success',
+  deleted: 'text-danger',
 };
 
 interface CommitDiffViewerTileProps {
@@ -163,7 +163,7 @@ function CommitDiffViewerTile({ absolutePath, commitHash, tileId, repoRoot }: Co
     return (
       <div className="flex flex-col h-full bg-bg-primary">
         {toolbar}
-        <div className="flex-1 flex items-center justify-center text-red-400 text-sm px-4 text-center">
+        <div className="flex-1 flex items-center justify-center text-danger text-sm px-4 text-center">
           {error}
         </div>
       </div>
@@ -196,7 +196,7 @@ function CommitDiffViewerTile({ absolutePath, commitHash, tileId, repoRoot }: Co
             highlightActiveLine: false,
             highlightSelectionMatches: false,
           }}
-          className="h-full text-[13px] [&_.cm-editor]:h-full"
+          className="h-full text-ui [&_.cm-editor]:h-full"
         />
       </div>
     </div>

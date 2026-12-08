@@ -239,8 +239,8 @@ it('collapses the hover action row to zero height with padding inside the clippe
 });
 
 it.each([
-  ['action', 'border-l-red-400'],
-  ['info', 'border-l-amber-400'],
+  ['action', 'border-l-status-attention'],
+  ['info', 'border-l-status-attention/40'],
 ] as const)('renders the %s attention border', (attentionLevel, cls) => {
   const session = makeSession({ attentionLevel });
   useSessionStore.getState().setSessions([session]);

@@ -1,4 +1,5 @@
 import type { CommitGraphNode } from '@shared/types';
+import { LANE_COLORS } from '../styles/chart-colors';
 
 /** Visual connection between two rows in the graph. */
 export interface LaneConnection {
@@ -19,15 +20,6 @@ export interface CommitGraphRow {
   activeLanes: { column: number; color: string }[];
 }
 
-const LANE_COLORS = [
-  '#58a6ff', // blue (accent)
-  '#3fb950', // green
-  '#bc8cff', // purple
-  '#f0883e', // orange
-  '#f778ba', // pink
-  '#79c0ff', // light blue
-  '#d29922', // gold
-];
 
 const MAX_LANES = 4;
 

@@ -82,10 +82,10 @@ function SessionEndedPrompt({ sessionId }: SessionEndedPromptProps): React.JSX.E
       </div>
 
       {exitCode === 127 && installHelp && (
-        <div className="max-w-sm px-4 py-2.5 bg-red-900/20 border border-red-700/30 rounded-md text-xs text-red-300 text-center">
-          The <code className="bg-red-900/30 px-1 rounded">{installHelp.command}</code> command was not found.{' '}
+        <div className="max-w-sm px-4 py-2.5 bg-danger/10 border border-danger/30 rounded-md text-xs text-danger text-center">
+          The <code className="bg-danger/15 px-1 rounded">{installHelp.command}</code> command was not found.{' '}
           <button
-            className="underline hover:text-red-200 transition-colors"
+            className="underline hover:text-text-primary transition-colors"
             onClick={() => window.open(installHelp.url, '_blank')}
           >
             Install {installHelp.displayName}
@@ -114,7 +114,7 @@ function SessionEndedPrompt({ sessionId }: SessionEndedPromptProps): React.JSX.E
       <div className="flex flex-row gap-3">
         {canResume && (
           <button
-            className="px-4 py-2 text-sm bg-bg-elevated hover:bg-bg-tertiary text-text-primary rounded-md transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            className="px-4 py-2 text-sm bg-bg-elevated hover:bg-bg-hover text-text-primary rounded-md transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             onClick={handleResume}
             disabled={busy}
           >
@@ -122,7 +122,7 @@ function SessionEndedPrompt({ sessionId }: SessionEndedPromptProps): React.JSX.E
           </button>
         )}
         <button
-          className="px-4 py-2 text-sm bg-bg-elevated hover:bg-bg-tertiary text-text-primary rounded-md transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+          className="px-4 py-2 text-sm bg-bg-elevated hover:bg-bg-hover text-text-primary rounded-md transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           onClick={handleStartNew}
           disabled={busy}
         >
@@ -130,7 +130,7 @@ function SessionEndedPrompt({ sessionId }: SessionEndedPromptProps): React.JSX.E
         </button>
         {canHandoff && (
           <button
-            className="px-4 py-2 text-sm bg-bg-elevated hover:bg-bg-tertiary text-text-primary rounded-md transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            className="px-4 py-2 text-sm bg-bg-elevated hover:bg-bg-hover text-text-primary rounded-md transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             onClick={() => setHandoffOpen(true)}
             disabled={busy}
           >
@@ -154,7 +154,7 @@ function SessionEndedPrompt({ sessionId }: SessionEndedPromptProps): React.JSX.E
       )}
 
       {error && (
-        <div className="text-xs text-red-400 max-w-xs text-center">{error}</div>
+        <div className="text-xs text-danger max-w-xs text-center">{error}</div>
       )}
     </div>
   );
