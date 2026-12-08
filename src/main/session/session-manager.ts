@@ -83,6 +83,7 @@ import {
   settleToolActivity,
   summarizeToolActivity,
 } from '../../shared/tool-activity';
+import { untruncatedToolInput } from '../hooks/hook-utils';
 import {
   DEFAULT_COLS,
   DEFAULT_ROWS,
@@ -190,7 +191,7 @@ function resolveActivityUpdate(
       const cwd = typeof event.payload.cwd === 'string' ? event.payload.cwd : row.cwd;
       return serializeToolActivity(summarizeToolActivity({
         toolName: event.toolName,
-        toolInput: event.toolInput,
+        toolInput: untruncatedToolInput(event),
         state: action.state,
         cwd,
         homeDir: homedir(),

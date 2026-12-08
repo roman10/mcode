@@ -434,6 +434,15 @@ describe('SessionManager activity line from hooks', () => {
     expect(manager.get('act')!.lastActivity!.target).toBe('src/b.ts');
   });
 
+  it('still names the file when the hook server truncated an oversized tool input', () => {
+    // hook-server replaces inputs above HOOK_TOOL_INPUT_MAX_BYTES with a stub;
+    // the payload keeps what the agent sent, and big edits are the common case.
+    const fullInput = { file_path: '/repo/src/big.ts', old_string: 'a'.repeat(5000), new_string: 'b'.repeat(5000) };
+    hook('PreToolUse', 'Edit', { _truncated: true, _originalLength: 10_060 }, { tool_input: fullInput });
+    expect(manager.get('act')!.lastActivity).toEqual({ verb: 'Edit', target: 'src/big.ts', state: 'running' });
+    expect(storedActivity()).not.toContain('aaaa');
+  });
+
   it('clears on a new user prompt', () => {
     hook('PreToolUse', 'Bash', { command: 'ls' });
     hook('UserPromptSubmit');
