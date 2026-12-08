@@ -69,6 +69,15 @@ export function getKanbanColumn(session: SessionInfo): KanbanColumnId {
   return 'ready';
 }
 
+/**
+ * Whether a session belongs on the kanban board. Plain terminal sessions have
+ * no agent status to track (they live in the bottom panel), so they are hidden
+ * unless the user opts in via the "Show terminal sessions" setting.
+ */
+export function isKanbanSession(session: SessionInfo, showTerminals: boolean): boolean {
+  return showTerminals || session.sessionType !== 'terminal';
+}
+
 const attentionOrder: Record<string, number> = {
   action: 0,
   info:   1,

@@ -3,10 +3,19 @@ import {
   KANBAN_COLUMNS,
   getKanbanColumn,
   groupSessionsByColumn,
+  isKanbanSession,
 } from '../../../../src/renderer/components/Kanban/kanban-utils';
 import { makeSession } from '../../test-factories';
 
 describe('kanban-utils', () => {
+  it('keeps terminal sessions off the board unless shown', () => {
+    const terminal = makeSession({ sessionType: 'terminal' });
+    const agent = makeSession({ sessionType: 'codex' });
+    expect(isKanbanSession(terminal, false)).toBe(false);
+    expect(isKanbanSession(terminal, true)).toBe(true);
+    expect(isKanbanSession(agent, false)).toBe(true);
+  });
+
   it('keeps the four columns in board order', () => {
     expect(KANBAN_COLUMNS.map((c) => c.id)).toEqual(['needs-attention', 'working', 'ready', 'completed']);
   });

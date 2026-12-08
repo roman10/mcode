@@ -132,7 +132,11 @@ it('filters the board and scopes completed deletion to visible ended sessions', 
   fireEvent.click(screen.getByRole('button', { name: /1 need attention/ }));
   expect(screen.getByText('Waiting elsewhere')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
-  expect(deleteAllEnded).toHaveBeenCalledOnce();
+  // Terminals are hidden by default, so All Sessions deletes only the ended
+  // sessions the board shows (deleteAllEnded would also take hidden terminals).
+  expect(deleteBatch).toHaveBeenLastCalledWith(expect.arrayContaining(['ended-here', 'ended-elsewhere']), undefined);
+  expect(deleteBatch.mock.lastCall?.[0]).toHaveLength(2);
+  expect(deleteAllEnded).not.toHaveBeenCalled();
 });
 
 it('switches project tabs by click and keyboard while preserving the project across switcher styles', () => {

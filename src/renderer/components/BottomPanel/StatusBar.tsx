@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useSessionStore } from '../../stores/session-store';
-import { getKanbanColumn } from '../Kanban/kanban-utils';
+import { useLayoutStore } from '../../stores/layout-store';
+import { getKanbanColumn, isKanbanSession } from '../Kanban/kanban-utils';
 import { executeAppCommand } from '../../utils/app-commands';
 import { useTerminalPanelStore } from '../../stores/terminal-panel-store';
 import { useUpdateStore } from '../../stores/update-store';
@@ -132,8 +133,9 @@ export interface FleetCounts {
   ready: number;
 }
 
-/** Fleet counts using the same grouping as the Kanban board. */
+/** Fleet counts using the same grouping (and terminal setting) as the Kanban board. */
 export function useFleetCounts(): FleetCounts {
+  const showTerminals = useLayoutStore((s) => s.kanbanShowTerminals);
   // Selecting a primitive tuple with useShallow: the bar only re-renders when a count changes.
   const [needsYou, working, ready] = useSessionStore(
     useShallow((s) => {
@@ -141,6 +143,7 @@ export function useFleetCounts(): FleetCounts {
       let w = 0;
       let r = 0;
       for (const session of Object.values(s.sessions)) {
+        if (!isKanbanSession(session, showTerminals)) continue;
         const col = getKanbanColumn(session);
         if (col === 'needs-attention') n++;
         else if (col === 'working') w++;

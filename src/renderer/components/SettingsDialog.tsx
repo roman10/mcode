@@ -21,6 +21,8 @@ function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.
   const setShowActivityTab = useLayoutStore((s) => s.setShowActivityTab);
   const kanbanProjectSwitcher = useLayoutStore((s) => s.kanbanProjectSwitcher);
   const setKanbanProjectSwitcher = useLayoutStore((s) => s.setKanbanProjectSwitcher);
+  const kanbanShowTerminals = useLayoutStore((s) => s.kanbanShowTerminals);
+  const setKanbanShowTerminals = useLayoutStore((s) => s.setKanbanShowTerminals);
 
   useEffect(() => {
     if (!open) return;
@@ -214,6 +216,31 @@ function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.
             <option value="dropdown">Dropdown</option>
             <option value="tabs">Tabs</option>
           </select>
+        </label>
+
+        <label className="mt-3 flex items-center justify-between cursor-pointer group">
+          <div className="flex-1 mr-3">
+            <div className="text-sm text-text-primary">Show terminal sessions</div>
+            <div className="text-xs text-text-muted mt-0.5">
+              Include plain shell terminals on the board. Off by default: terminals have no agent
+              status to track and already live in the bottom panel.
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={kanbanShowTerminals}
+            onClick={() => setKanbanShowTerminals(!kanbanShowTerminals)}
+            className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors ${
+              kanbanShowTerminals ? 'bg-accent' : 'bg-bg-primary'
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-text-primary shadow-sm transition-transform ${
+                kanbanShowTerminals ? 'translate-x-4' : 'translate-x-0'
+              }`}
+            />
+          </button>
         </label>
       </div>
 

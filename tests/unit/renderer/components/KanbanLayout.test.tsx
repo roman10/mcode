@@ -15,7 +15,11 @@ const set = vi.fn().mockResolvedValue(undefined);
 
 beforeEach(() => {
   vi.stubGlobal('mcode', { preferences: { set, get: vi.fn().mockResolvedValue(null) },
-    sessions: { clearAttention: vi.fn().mockResolvedValue(undefined) },
+    sessions: {
+      clearAttention: vi.fn().mockResolvedValue(undefined),
+      deleteAllEnded: vi.fn().mockResolvedValue([]),
+      deleteBatch: vi.fn().mockResolvedValue([]),
+    },
   });
   useLayoutStore.setState({ kanbanCompletedCollapsed: true });
 });
@@ -27,7 +31,7 @@ afterEach(() => {
   useSessionStore.setState({ selectedSessionId: null });
   useLayoutStore.setState({
     kanbanExpandedSessionId: null, kanbanProject: null, kanbanProjectSwitcher: 'dropdown',
-    kanbanCompletedCollapsed: true, selectedTileId: null,
+    kanbanCompletedCollapsed: true, kanbanShowTerminals: false, selectedTileId: null,
   });
   vi.unstubAllGlobals();
 });
@@ -148,5 +152,56 @@ describe('column layout', () => {
     expect(attention.getAttribute('data-empty')).toBe('false');
     expect(attention.className).toContain('flex-[1.3]');
     expect(working.className).toContain('flex-1');
+  });
+});
+
+describe('terminal sessions', () => {
+  const mixed = () => [
+    makeSession({ sessionId: 'c', label: 'Agent', status: 'idle' }),
+    makeSession({ sessionId: 't', label: 'Shell', status: 'idle', sessionType: 'terminal' }),
+    makeSession({ sessionId: 'te', label: 'Old shell', status: 'ended', sessionType: 'terminal' }),
+    makeSession({ sessionId: 'ce', label: 'Old agent', status: 'ended' }),
+  ];
+
+  it('are hidden by default and left out of the session count', () => {
+    renderBoard(mixed());
+    expect(screen.getByText('Agent')).toBeTruthy();
+    expect(screen.queryByText('Shell')).toBeNull();
+    expect(screen.getByText('2 sessions')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Expand Completed, 1 session' })).toBeTruthy();
+  });
+
+  it('shows the empty state when only terminals are open', () => {
+    renderBoard([makeSession({ sessionId: 't', label: 'Shell', status: 'idle', sessionType: 'terminal' })]);
+    expect(screen.getByText('No sessions open. Click + in the sidebar to create one.')).toBeTruthy();
+  });
+
+  it('appear when the setting is on', () => {
+    useLayoutStore.setState({ kanbanShowTerminals: true });
+    renderBoard(mixed());
+    expect(screen.getByText('Shell')).toBeTruthy();
+    expect(screen.getByText('4 sessions')).toBeTruthy();
+  });
+
+  it('Clear all deletes only the visible ended sessions while terminals are hidden', async () => {
+    const confirm = vi.fn().mockReturnValue(true);
+    vi.stubGlobal('confirm', confirm);
+    useLayoutStore.setState({ kanbanCompletedCollapsed: false });
+    renderBoard(mixed());
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(confirm).toHaveBeenCalledWith('Delete 1 completed session? This cannot be undone.');
+    await waitFor(() => expect(window.mcode.sessions.deleteBatch).toHaveBeenCalledWith(['ce'], undefined));
+    expect(window.mcode.sessions.deleteAllEnded).not.toHaveBeenCalled();
+  });
+
+  it('Clear all deletes every ended session when terminals are shown', async () => {
+    const confirm = vi.fn().mockReturnValue(true);
+    vi.stubGlobal('confirm', confirm);
+    useLayoutStore.setState({ kanbanCompletedCollapsed: false, kanbanShowTerminals: true });
+    renderBoard(mixed());
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(confirm).toHaveBeenCalledWith('Delete all ended sessions? This cannot be undone.');
+    await waitFor(() => expect(window.mcode.sessions.deleteAllEnded).toHaveBeenCalled());
+    expect(window.mcode.sessions.deleteBatch).not.toHaveBeenCalled();
   });
 });
