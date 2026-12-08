@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Dialog from '../shared/Dialog';
+import { useDialogSubmission } from '../../hooks/useDialogSubmission';
 import { AGENT_SESSION_TYPES, getAgentDefinition, type AgentSessionType } from '@shared/session-agents';
 import type { AccountProfileWithProviders, SessionCreateInput } from '@shared/types';
 import { AGENT_PERMISSION_MODES, DEFAULT_AGENT_PERMISSION_MODE, EFFORT_LEVELS, PERMISSION_MODE_LABELS, type EffortLevel, type PermissionMode } from '@shared/constants';
@@ -10,7 +11,7 @@ interface NewSessionDialogProps {
   open: boolean;
   initialSessionType?: AgentSessionType;
   onOpenChange(open: boolean): void;
-  onCreate(input: SessionCreateInput): void;
+  onCreate(input: SessionCreateInput): Promise<void>;
 }
 
 function NewSessionDialog({
@@ -27,7 +28,7 @@ function NewSessionDialog({
   const [enableAutoMode, setEnableAutoMode] = useState(false);
   const [useWorktree, setUseWorktree] = useState(false);
   const [worktreeName, setWorktreeName] = useState('');
-  const [isCreating, setIsCreating] = useState(false);
+  const { run: submit, changeOpen, isSubmitting: isCreating, error: submitError } = useDialogSubmission(onOpenChange);
   const [accounts, setAccounts] = useState<AccountProfileWithProviders[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState<string>('');
   const agentDefinition = getAgentDefinition(sessionType);
@@ -45,7 +46,6 @@ function NewSessionDialog({
       setEnableAutoMode(false);
       setUseWorktree(false);
       setWorktreeName('');
-      setIsCreating(false);
       const agentType = initialSessionType ?? 'claude';
       Promise.all([
         window.mcode.sessions.getLastDefaults(agentType),
@@ -110,34 +110,27 @@ function NewSessionDialog({
     e?.preventDefault();
     if (!cwd.trim() || isCreating) return;
 
-    setIsCreating(true);
-
     // Compute accountId for any agent with account profile support
     const defaultAccount = accounts.find((a) => a.isDefault);
     const isDefaultSelected = !selectedAccountId || selectedAccountId === defaultAccount?.accountId;
     const accountId = agentDefinition?.supportsAccountProfiles && !isDefaultSelected
       ? selectedAccountId : undefined;
 
-    if (isClaude) {
-      onCreate({
-        cwd: cwd.trim(),
-        label: label.trim() || undefined,
-        permissionMode: permissionMode || undefined,
-        effort: effort || undefined,
-        enableAutoMode: enableAutoMode,
-        worktree: useWorktree ? (worktreeName.trim() || '') : undefined,
-        accountId,
-        sessionType: 'claude',
-      });
-    } else {
-      onCreate({
+    void submit(
+      () => onCreate({
         cwd: cwd.trim(),
         label: label.trim() || undefined,
         permissionMode: permissionMode || undefined,
         accountId,
         sessionType,
-      });
-    }
+        ...(isClaude && {
+          effort: effort || undefined,
+          enableAutoMode,
+          worktree: useWorktree ? worktreeName.trim() : undefined,
+        }),
+      }),
+      'Could not create the session. Try again.',
+    );
   };
 
   // Cmd+Enter to submit — use ref to avoid stale closure
@@ -160,12 +153,12 @@ function NewSessionDialog({
   return (
     <Dialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={changeOpen}
       closeOnOverlayClick={false}
       title="New Session"
     >
       <form onSubmit={handleSubmit}>
-        <div className="space-y-4">
+        <fieldset className="space-y-4" disabled={isCreating}>
           {/* Agent type */}
           <div>
             <label className="block text-sm text-text-secondary mb-1">
@@ -336,14 +329,19 @@ function NewSessionDialog({
               </div>
             </>
           )}
-        </div>
+        </fieldset>
+
+        {submitError && (
+          <p className="mt-3 break-words text-sm text-danger" role="alert">{submitError}</p>
+        )}
 
         {/* Actions */}
         <div className="flex justify-end gap-3 mt-6">
           <button
             type="button"
             className="inline-flex items-center px-4 py-2 text-sm text-text-secondary hover:text-text-primary transition-colors"
-            onClick={() => onOpenChange(false)}
+            disabled={isCreating}
+            onClick={() => changeOpen(false)}
           >
             Cancel
             <kbd className="ml-2 text-xs opacity-70 font-mono">Esc</kbd>

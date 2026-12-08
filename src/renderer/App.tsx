@@ -35,7 +35,7 @@ import { useUpdateStore } from './stores/update-store';
 import UpdateBanner from './components/UpdateBanner';
 import { canSessionBeDefaultTaskTarget } from '@shared/session-capabilities';
 import { isAgentSessionType } from '@shared/session-agents';
-import type { CreateTaskInput, SessionCreateInput, SidebarTab } from '@shared/types';
+import type { SessionCreateInput, SidebarTab } from '@shared/types';
 
 function App(): React.JSX.Element {
   const { loading, error } = useAppInitialization();
@@ -171,36 +171,29 @@ function App(): React.JSX.Element {
   const addSession = useSessionStore((s) => s.addSession);
 
   const handleCreateSession = async (input: SessionCreateInput): Promise<void> => {
-    try {
-      // Warm the slash-command cache in parallel with PTY cold-start so the
-      // tile-mount path can read it synchronously instead of issuing its own scan.
-      const sessionType = input.sessionType ?? 'claude';
-      if (isAgentSessionType(sessionType)) {
-        ensureSlashCommandsScan(sessionType, input.cwd);
-      }
-
-      const session = await window.mcode.sessions.create(input);
-      // First mount of this session can skip the initial pty:replay-since(0)
-      // round-trip — the broker ring buffer is empty by construction.
-      markFresh(session.sessionId);
-      addSession(session);
-
-      if (splitIntent) {
-        addTileAdjacent(splitIntent.anchorSessionId, session.sessionId, splitIntent.direction);
-        setSplitIntent(null);
-      } else {
-        addTile(session.sessionId);
-      }
-
-      persistLayout();
-      useLayoutStore.getState().focusTile(`session:${session.sessionId}`);
-      autoExpandInKanban(session.sessionId);
-      setShowNewSessionDialog(false);
-    } catch (err) {
-      console.error('Failed to create session:', err);
-      setShowNewSessionDialog(false);
-      setSplitIntent(null);
+    // Warm the slash-command cache in parallel with PTY cold-start so the
+    // tile-mount path can read it synchronously instead of issuing its own scan.
+    const sessionType = input.sessionType ?? 'claude';
+    if (isAgentSessionType(sessionType)) {
+      ensureSlashCommandsScan(sessionType, input.cwd);
     }
+
+    const session = await window.mcode.sessions.create(input);
+    // First mount of this session can skip the initial pty:replay-since(0)
+    // round-trip — the broker ring buffer is empty by construction.
+    markFresh(session.sessionId);
+    addSession(session);
+
+    if (splitIntent) {
+      addTileAdjacent(splitIntent.anchorSessionId, session.sessionId, splitIntent.direction);
+      setSplitIntent(null);
+    } else {
+      addTile(session.sessionId);
+    }
+
+    persistLayout();
+    useLayoutStore.getState().focusTile(`session:${session.sessionId}`);
+    autoExpandInKanban(session.sessionId);
   };
 
   const handleNewSessionDialogOpenChange = (open: boolean): void => {
@@ -299,22 +292,8 @@ function App(): React.JSX.Element {
       <CreateTaskDialog
         open={showCreateTaskDialog}
         onOpenChange={setShowCreateTaskDialog}
-        onCreate={async (input: CreateTaskInput) => {
-          try {
-            await addTask(input);
-          } catch (err) {
-            console.error('Failed to create task:', err);
-          }
-          setShowCreateTaskDialog(false);
-        }}
-        onEdit={async (taskId, input) => {
-          try {
-            await updateTask(taskId, input);
-          } catch (err) {
-            console.error('Failed to update task:', err);
-          }
-          setShowCreateTaskDialog(false);
-        }}
+        onCreate={addTask}
+        onEdit={updateTask}
         editTask={createTaskDefaults?.editTask}
         defaultTargetSessionId={
           createTaskDefaults?.targetSessionId

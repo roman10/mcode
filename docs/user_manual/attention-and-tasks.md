@@ -44,7 +44,7 @@ Press `Cmd+Shift+T` to open the New Task dialog. When at least one Claude sessio
 | Queued | Gray | Waiting to be dispatched |
 | Running | Blue | Currently being executed |
 | Done | Green | Completed successfully |
-| Failed | Red | Failed (hover the dot for the error) |
+| Failed | Red | Open Failed tasks in the status bar to see the reason |
 
 ### Task panel in tiles
 
@@ -58,7 +58,7 @@ For queued tasks you can hover to reveal:
 - **Pencil icon** — open the Edit Task dialog; `Cmd+Enter` to save, `Escape` to cancel
 - **× icon** — cancel the task
 
-Click the Tasks bar header to collapse or expand the panel.
+Click the Tasks bar header to collapse or expand the panel. Failed tasks stay available in the status bar after their session closes. Open **Failed tasks** to read the error and copy the prompt.
 
 ## Plan Mode Response
 

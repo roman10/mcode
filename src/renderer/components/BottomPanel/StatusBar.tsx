@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useSessionStore } from '../../stores/session-store';
 import { getKanbanColumn } from '../Kanban/kanban-utils';
@@ -6,6 +7,8 @@ import { useTerminalPanelStore } from '../../stores/terminal-panel-store';
 import { useUpdateStore } from '../../stores/update-store';
 import type { UpdatePhase } from '../../stores/update-store';
 import Tooltip from '../shared/Tooltip';
+import { useTaskStore } from '../../stores/task-store';
+import FailedTasksDialog from './FailedTasksDialog';
 import { formatKeys } from '../../utils/format-shortcut';
 
 /** Inline SVG: downward arrow into tray (download icon) */
@@ -199,6 +202,8 @@ export default function StatusBar(): React.JSX.Element {
     );
 
   const terminalCount = Object.keys(terminals).length;
+  const failedTaskCount = useTaskStore((s) => Object.values(s.tasks).filter((task) => task.status === 'failed').length);
+  const [showFailedTasks, setShowFailedTasks] = useState(false);
 
   return (
     <div className="h-6 shrink-0 flex items-center gap-1 px-2 bg-bg-secondary border-t border-border-subtle text-xs overflow-x-auto" data-testid="status-bar">
@@ -216,6 +221,17 @@ export default function StatusBar(): React.JSX.Element {
         </Tooltip>
       )}
 
+      {failedTaskCount > 0 && (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          className="shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-xs text-danger hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-border-focus"
+          onClick={() => setShowFailedTasks(true)}
+        >
+          {failedTaskCount} failed {failedTaskCount === 1 ? 'task' : 'tasks'}
+        </button>
+      )}
+      {showFailedTasks && <FailedTasksDialog open={showFailedTasks} onOpenChange={setShowFailedTasks} />}
       {showUpdate && (
         <UpdatePill
           phase={phase as Exclude<UpdatePhase, 'idle'>}

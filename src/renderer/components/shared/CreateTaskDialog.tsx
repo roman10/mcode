@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSessionStore } from '../../stores/session-store';
 import { formatShortTime } from '../../hooks/useRelativeTime';
+import { useDialogSubmission } from '../../hooks/useDialogSubmission';
 import { useTextInsertTarget } from '../../hooks/useTextInsertTarget';
 import Dialog from './Dialog';
 import SlashCommandAutocomplete from './SlashCommandAutocomplete';
@@ -17,8 +18,8 @@ type TaskType = 'prompt' | 'planResponse';
 interface CreateTaskDialogProps {
   open: boolean;
   onOpenChange(open: boolean): void;
-  onCreate(input: CreateTaskInput): void;
-  onEdit?(taskId: number, input: UpdateTaskInput): void;
+  onCreate(input: CreateTaskInput): Promise<unknown>;
+  onEdit?(taskId: number, input: UpdateTaskInput): Promise<unknown>;
   editTask?: Task;
   defaultTargetSessionId?: string;
   defaultCwd?: string;
@@ -42,11 +43,11 @@ function CreateTaskDialog({
   const [targetSessionId, setTargetSessionId] = useState(defaultTargetSessionId ?? '');
   const [permissionMode, setPermissionMode] = useState<TaskPermissionMode | ''>('');
   const [planAction, setPlanAction] = useState<PlanModeActionType>('auto-accept');
-  const [isCreating, setIsCreating] = useState(false);
+  const { run: submit, changeOpen, isSubmitting: isCreating, error: submitError } = useDialogSubmission(onOpenChange);
   const [cursorPos, setCursorPos] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  useTextInsertTarget(open, textareaRef, setPrompt, setCursorPos);
+  useTextInsertTarget(open && !isCreating, textareaRef, setPrompt, setCursorPos);
 
   const sessions = useSessionStore((s) => s.sessions);
 
@@ -88,17 +89,13 @@ function CreateTaskDialog({
 
   // When target session changes and doesn't support plan mode, reset taskType
   useEffect(() => {
-    if (taskType === 'planResponse' && targetSessionId && !supportsPlanMode) {
+    if (taskType === 'planResponse' && selectedSession && !supportsPlanMode) {
       setTaskType('prompt');
     }
-  }, [taskType, targetSessionId, supportsPlanMode]);
+  }, [taskType, selectedSession, supportsPlanMode]);
 
-  // Clear target if it's no longer in the filtered list (e.g., switching task type)
-  useEffect(() => {
-    if (targetSessionId && !defaultTargetSessionId && !targetableSessions.some((s) => s.sessionId === targetSessionId)) {
-      setTargetSessionId('');
-    }
-  }, [targetSessionId, defaultTargetSessionId, targetableSessions]);
+  const targetIsAvailable = targetableSessions.some((s) => s.sessionId === targetSessionId);
+  const targetIsLocked = isEditMode || (targetIsAvailable && targetSessionId === defaultTargetSessionId);
 
   // Reset form and load defaults when dialog opens
   const prevOpenRef = useRef(false);
@@ -128,7 +125,6 @@ function CreateTaskDialog({
           });
         }
       }
-      setIsCreating(false);
       setCursorPos(0);
     }
     prevOpenRef.current = open;
@@ -151,11 +147,9 @@ function CreateTaskDialog({
 
   const handleSubmit = (e?: React.FormEvent): void => {
     e?.preventDefault();
-    if ((needsPrompt && !prompt.trim()) || !cwd.trim() || !targetSessionId || isCreating) return;
+    if ((needsPrompt && !prompt.trim()) || !cwd.trim() || (!isEditMode && !targetIsAvailable) || isCreating) return;
 
     const finalPrompt = needsPrompt ? prompt.trim() : 'Proceed';
-
-    setIsCreating(true);
 
     if (isEditMode && onEdit) {
       // Edit mode: only send changed fields
@@ -166,15 +160,15 @@ function CreateTaskDialog({
       if (newPlanAction?.action !== oldPlanAction?.action) {
         updates.planModeAction = newPlanAction;
       }
-      onEdit(editTask.id, updates);
+      void submit(() => onEdit(editTask.id, updates), 'Could not save the task. Try again.');
     } else {
-      onCreate({
+      void submit(() => onCreate({
         prompt: finalPrompt,
         cwd: cwd.trim(),
         targetSessionId,
         ...(taskType === 'prompt' && permissionMode ? { permissionMode } : {}),
         ...(taskType === 'planResponse' ? { planModeAction: { action: planAction } } : {}),
-      });
+      }), 'Could not create the task. Try again.');
     }
   };
 
@@ -198,7 +192,7 @@ function CreateTaskDialog({
   return (
     <Dialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={changeOpen}
       closeOnOverlayClick={false}
       title={isEditMode
         ? (isPlanResponse ? 'Edit Plan Mode Response' : 'Edit Task')
@@ -206,7 +200,7 @@ function CreateTaskDialog({
       }
     >
       <form onSubmit={handleSubmit}>
-        <div className="space-y-4">
+        <fieldset className="space-y-4" disabled={isCreating}>
           {/* Target session — placed first so task type toggle can react to it */}
           <div>
             <label className="block text-sm text-text-secondary mb-1">
@@ -216,9 +210,12 @@ function CreateTaskDialog({
               className="w-full bg-bg-primary text-text-primary text-sm px-3 py-2 border border-border-default rounded focus:border-border-focus outline-none disabled:opacity-60"
               value={targetSessionId}
               onChange={(e) => setTargetSessionId(e.target.value)}
-              disabled={isEditMode || !!defaultTargetSessionId}
+              disabled={targetIsLocked}
             >
               <option value="" disabled>Select a session...</option>
+              {!!targetSessionId && !targetIsAvailable && (
+                <option value={targetSessionId} disabled>{selectedSession?.label || 'Selected session'} (unavailable)</option>
+              )}
               {targetableSessions.map((s) => (
                 <option key={s.sessionId} value={s.sessionId}>
                   {s.label || s.sessionId.slice(0, 8)} — {s.status} · {formatShortTime(s.startedAt)}
@@ -288,7 +285,7 @@ function CreateTaskDialog({
                       ? active
                       : 'border-transparent text-text-secondary hover:bg-bg-elevated'
                   }`}
-                  onClick={() => setPlanAction(value)}
+                  onClick={() => { if (!isCreating) setPlanAction(value); }}
                 >
                   <span className={`shrink-0 w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center ${
                     planAction === value ? radio : 'border-text-muted'
@@ -395,21 +392,26 @@ function CreateTaskDialog({
               </select>
             </div>
           )}
-        </div>
+        </fieldset>
+
+        {submitError && (
+          <p className="mt-3 break-words text-sm text-danger" role="alert">{submitError}</p>
+        )}
 
         {/* Actions */}
         <div className="flex justify-end gap-3 mt-6">
           <button
             type="button"
             className="inline-flex items-center px-4 py-2 text-sm text-text-secondary hover:text-text-primary transition-colors"
-            onClick={() => onOpenChange(false)}
+            disabled={isCreating}
+            onClick={() => changeOpen(false)}
           >
             Cancel
             <kbd className="ml-2 text-xs opacity-70 font-mono">Esc</kbd>
           </button>
           <button
             type="submit"
-            disabled={(needsPrompt && !prompt.trim()) || !cwd.trim() || !targetSessionId || isCreating}
+            disabled={(needsPrompt && !prompt.trim()) || !cwd.trim() || (!isEditMode && !targetIsAvailable) || isCreating}
             className="inline-flex items-center px-4 py-2 text-sm bg-accent text-text-inverse rounded hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed transition-opacity"
           >
             {isCreating ? (isEditMode ? 'Saving...' : 'Creating...') : (
