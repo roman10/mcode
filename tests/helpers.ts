@@ -509,7 +509,22 @@ export interface KanbanColumnEntry {
 
 export interface KanbanState {
   expandedSessionId: string | null;
+  completedCollapsed: boolean;
   columns: Record<string, KanbanColumnEntry[]>;
+}
+
+export interface KanbanCompletedRailState {
+  collapsed: boolean;
+  railRendered: boolean;
+  columnRendered: boolean;
+}
+
+export async function getKanbanCompletedCollapsed(client: McpTestClient): Promise<KanbanCompletedRailState> {
+  return client.callToolJson<KanbanCompletedRailState>('kanban_get_completed_collapsed');
+}
+
+export async function setKanbanCompletedCollapsed(client: McpTestClient, collapsed: boolean): Promise<void> {
+  await client.callTool('kanban_set_completed_collapsed', { collapsed });
 }
 
 export async function getViewMode(client: McpTestClient): Promise<string> {

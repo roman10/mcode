@@ -292,6 +292,9 @@ export function initDevtoolsBridge(): void {
         const layoutState = useLayoutStore.getState();
         result = {
           expandedSessionId: layoutState.kanbanExpandedSessionId,
+          // Columns always come from the store, so Completed sessions are
+          // reported even while that column is drawn as a collapsed rail.
+          completedCollapsed: layoutState.kanbanCompletedCollapsed,
           openFiles: layoutState.kanbanOpenFiles,
           activeFile: layoutState.kanbanActiveFile,
           columns: Object.fromEntries(
@@ -308,6 +311,23 @@ export function initDevtoolsBridge(): void {
         const { useLayoutStore } = await import('../stores/layout-store');
         useLayoutStore.getState().expandKanbanSession(sessionId);
         result = { expanded: sessionId };
+        break;
+      }
+      case 'kanban-get-completed-collapsed': {
+        const { useLayoutStore } = await import('../stores/layout-store');
+        result = {
+          collapsed: useLayoutStore.getState().kanbanCompletedCollapsed,
+          // DOM check so tests can verify what is drawn (only meaningful while the board is visible).
+          railRendered: document.querySelector('[data-kanban-rail]') !== null,
+          columnRendered: document.querySelector('[data-kanban-column="completed"]') !== null,
+        };
+        break;
+      }
+      case 'kanban-set-completed-collapsed': {
+        const { collapsed } = params as { collapsed: boolean };
+        const { useLayoutStore } = await import('../stores/layout-store');
+        useLayoutStore.getState().setKanbanCompletedCollapsed(collapsed);
+        result = { collapsed: useLayoutStore.getState().kanbanCompletedCollapsed };
         break;
       }
       case 'kanban-collapse': {
