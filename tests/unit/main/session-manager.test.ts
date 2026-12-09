@@ -481,11 +481,45 @@ describe('SessionManager activity line from hooks', () => {
     expect(manager.get('act')).toMatchObject({ status: 'active', attentionLevel: 'none' });
   });
 
+  it.each(['single', 'all'] as const)('keeps a detected choice menu after clearing %s attention', (scope) => {
+    manager.updateStatusWithAttention('act', 'waiting', 'action', USER_CHOICE_MENU_REASON);
+    if (scope === 'single') manager.clearAttention('act');
+    else manager.clearAllAttention();
+
+    expect(manager.get('act')).toMatchObject({ status: 'waiting', attentionLevel: 'none' });
+    hook('Notification');
+    hook('PreToolUse', 'Bash', { command: 'ls' }, { agent_id: 'background-agent' });
+    expect(manager.get('act')).toMatchObject({
+      status: 'waiting', attentionLevel: 'none', attentionReason: USER_CHOICE_MENU_REASON,
+    });
+
+    hook('PostToolUse', 'AskUserQuestion');
+    expect(manager.get('act')).toMatchObject({ status: 'active', attentionLevel: 'none' });
+    expect(manager.get('act')?.attentionReason).toBeNull();
+  });
+
   it('clears a waiting question when Claude reports its failure', () => {
     hook('PreToolUse', 'AskUserQuestion');
     hook('PermissionRequest', 'AskUserQuestion');
     hook('PostToolUseFailure', 'AskUserQuestion');
     expect(manager.get('act')).toMatchObject({ status: 'active', attentionLevel: 'none' });
+    hook('Stop');
+    expect(manager.get('act')).toMatchObject({ status: 'idle', attentionReason: 'Finished — awaiting input' });
+  });
+
+  it('finishes the turn when a question tool fails before the menu opens', () => {
+    hook('PreToolUse', 'AskUserQuestion');
+    hook('PostToolUseFailure', 'AskUserQuestion');
+    hook('Stop');
+    expect(manager.get('act')).toMatchObject({ status: 'idle', attentionReason: 'Finished — awaiting input' });
+  });
+
+  it('clears the choice when a queued response marks the session active before the completion hook', () => {
+    manager.updateStatusWithAttention('act', 'waiting', 'action', USER_CHOICE_MENU_REASON);
+    manager.clearAttention('act');
+    manager.updateStatus('act', 'active');
+    hook('PostToolUse', 'ExitPlanMode');
+    expect(manager.get('act')).toMatchObject({ status: 'active', attentionLevel: 'none', attentionReason: null });
     hook('Stop');
     expect(manager.get('act')).toMatchObject({ status: 'idle', attentionReason: 'Finished — awaiting input' });
   });

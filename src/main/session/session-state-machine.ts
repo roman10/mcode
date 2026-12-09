@@ -105,16 +105,18 @@ export function computeTransition(
       }
 
       const failed = event === 'PostToolUseFailure';
-      const choiceResolved = waiting && event !== 'PreToolUse' && ctx.toolName !== null &&
-        USER_CHOICE_TOOLS.has(ctx.toolName) && (ctx.toolName === ctx.lastTool || choiceMenu);
-      const resumes = choiceResolved || (!failed && (waiting || effectiveStatus === 'idle'));
+      const finishedChoiceTool = event !== 'PreToolUse' && ctx.toolName !== null && USER_CHOICE_TOOLS.has(ctx.toolName);
+      const choiceResolved = finishedChoiceTool && (choiceMenu || ((waiting || failed) && ctx.toolName === ctx.lastTool));
+      const resumes = (waiting && choiceResolved) || (!failed && (waiting || effectiveStatus === 'idle'));
+      const clearsChoiceReason = choiceMenu && (resumes || choiceResolved);
       const toolUpdate: LastToolAction = !failed && ctx.toolName
         ? { type: 'set', toolName: ctx.toolName }
         : { type: 'preserve' };
       const activityState = failed ? 'failed' : event === 'PreToolUse' ? 'running' : 'done';
       return {
         status: resumes ? 'active' : effectiveStatus,
-        attention: resumes ? { type: 'clear-if-action' } : { type: 'preserve' },
+        attention: clearsChoiceReason ? { type: 'clear' }
+          : resumes ? { type: 'clear-if-action' } : { type: 'preserve' },
         // A following Stop must not treat the resolved choice as a new menu.
         lastTool: choiceResolved ? { type: 'clear' } : toolUpdate,
         activity: ctx.toolName
@@ -143,7 +145,7 @@ export function computeTransition(
     case 'Notification':
       return {
         status: effectiveStatus,
-        attention: { type: 'set-info-if-not-action', reason: 'Notification' },
+        attention: waitingForChoice ? { type: 'preserve' } : { type: 'set-info-if-not-action', reason: 'Notification' },
         lastTool: { type: 'preserve' },
         activity: { type: 'preserve' },
         selfHealed,
@@ -153,7 +155,7 @@ export function computeTransition(
       const resumes = effectiveStatus === 'idle' || waiting;
       return {
         status: resumes ? 'active' : effectiveStatus,
-        attention: resumes ? { type: 'clear-if-action' } : { type: 'preserve' },
+        attention: choiceMenu ? { type: 'clear' } : resumes ? { type: 'clear-if-action' } : { type: 'preserve' },
         lastTool: { type: 'clear' },
         activity: { type: 'clear' },
         selfHealed,

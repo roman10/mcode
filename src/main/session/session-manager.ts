@@ -40,6 +40,7 @@ import {
   markAllEnded,
   markAllDetached,
   markTerminalSessionsEnded,
+  clearSessionAttention,
   clearAllAttention as repoClearAllAttention,
   clearTestAttention as repoClearTestAttention,
   getSessionIdByCopilotSessionId,
@@ -1005,7 +1006,7 @@ export class SessionManager {
       }
     }
 
-    if (newAttention !== currentAttention) {
+    if (newAttention !== currentAttention || result.attention.type === 'clear') {
       fields.attentionLevel = newAttention;
       fields.attentionReason = attentionReason;
     } else if (attentionReason !== null) {
@@ -1319,7 +1320,7 @@ export class SessionManager {
   }
 
   clearAttention(sessionId: string): void {
-    updateSession(sessionId, { attentionLevel: 'none', attentionReason: null });
+    clearSessionAttention(sessionId);
     this.broadcastSessionUpdate(sessionId);
   }
 

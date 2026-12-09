@@ -1,4 +1,5 @@
 import { getDb } from '../db';
+import { USER_CHOICE_MENU_REASON } from '../../shared/constants';
 import type {
   SessionInfo,
   SessionStatus,
@@ -552,6 +553,17 @@ export function markTerminalSessionsEnded(): string[] {
   return rows.map((r) => r.session_id);
 }
 
+// Acknowledging attention silences the badge. A visible choice menu still
+// needs an answer, and terminal detection may be its only source.
+const CLEAR_ATTENTION = `attention_level = 'none', attention_reason = CASE
+  WHEN session_type = 'claude' AND status = 'waiting' AND attention_reason = ? THEN attention_reason
+  ELSE NULL END`;
+
+export function clearSessionAttention(sessionId: string): void {
+  getDb().prepare(`UPDATE sessions SET ${CLEAR_ATTENTION} WHERE session_id = ?`)
+    .run(USER_CHOICE_MENU_REASON, sessionId);
+}
+
 export function clearAllAttention(): string[] {
   const db = getDb();
   const rows = db
@@ -559,8 +571,8 @@ export function clearAllAttention(): string[] {
     .all() as { session_id: string }[];
   if (rows.length === 0) return [];
   db.prepare(
-    `UPDATE sessions SET attention_level = 'none', attention_reason = NULL WHERE attention_level != 'none'`,
-  ).run();
+    `UPDATE sessions SET ${CLEAR_ATTENTION} WHERE attention_level != 'none'`,
+  ).run(USER_CHOICE_MENU_REASON);
   return rows.map((r) => r.session_id);
 }
 
@@ -571,7 +583,7 @@ export function clearTestAttention(): string[] {
     .all() as { session_id: string }[];
   if (rows.length === 0) return [];
   db.prepare(
-    `UPDATE sessions SET attention_level = 'none', attention_reason = NULL WHERE is_test = 1 AND attention_level != 'none'`,
-  ).run();
+    `UPDATE sessions SET ${CLEAR_ATTENTION} WHERE is_test = 1 AND attention_level != 'none'`,
+  ).run(USER_CHOICE_MENU_REASON);
   return rows.map((r) => r.session_id);
 }
