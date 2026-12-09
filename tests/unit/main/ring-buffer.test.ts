@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { RingBuffer } from '../../../src/main/pty/ring-buffer';
+import { TerminalModeTracker } from '../../../src/main/pty/terminal-mode-tracker';
 
 describe('RingBuffer', () => {
   describe('append + read', () => {
@@ -96,7 +97,9 @@ describe('RingBuffer', () => {
       const r = rb.readSince(0);
       expect(r.dataStartOffset).toBe(8);
       expect(r.currentOffset).toBe(16);
-      expect(r.data).toBe('ijklmnop');
+      // Window data, prefixed with the (non-stream) terminal-mode preamble.
+      expect(r.data).toBe(rb.modePreamble() + 'ijklmnop');
+      expect(r.data.endsWith('ijklmnop')).toBe(true);
       expect(r.dataStartOffset).toBeGreaterThan(0);
     });
 
@@ -190,5 +193,118 @@ describe('RingBuffer', () => {
       expect(rb.byteLength()).toBe(1024);
       expect(rb.read().length).toBe(1024);
     });
+  });
+});
+
+describe('RingBuffer terminal-mode preamble', () => {
+  const MODES = '\x1b[?1049h\x1b[?1000h\x1b[?1006h\x1b[?1004h';
+
+  it('is empty while nothing has been dropped', () => {
+    const rb = new RingBuffer(64);
+    rb.append(MODES);
+    rb.append('abc');
+    expect(rb.modePreamble()).toBe('');
+    expect(rb.readWithModes()).toBe(rb.read());
+  });
+
+  it('restores modes whose bytes fell out of the window', () => {
+    const rb = new RingBuffer(64);
+    rb.append(MODES);
+    rb.append('a'.repeat(200)); // oversized chunk path
+    expect(rb.read()).not.toContain('1049');
+    const p = rb.modePreamble();
+    expect(p.startsWith('\x1b[?1049h')).toBe(true);
+    expect(p).toContain('\x1b[?1000h');
+    expect(p).toContain('\x1b[?1006h');
+    expect(p).toContain('\x1b[?1004h');
+    expect(rb.readWithModes()).toBe(p + rb.read());
+  });
+
+  it('tracks state across many compactions with small chunks', () => {
+    const rb = new RingBuffer(32);
+    rb.append(MODES);
+    for (let i = 0; i < 100; i++) rb.append('xxxxx');
+    rb.append('\x1b[?1000l'); // still in window — must NOT be in the head state
+    for (let i = 0; i < 3; i++) rb.append('yy');
+    expect(rb.modePreamble()).toContain('\x1b[?1000h');
+    // Now push the reset out of the window too.
+    for (let i = 0; i < 100; i++) rb.append('zzzzz');
+    expect(rb.modePreamble()).toContain('\x1b[?1000l');
+    expect(rb.modePreamble()).toContain('\x1b[?1049h');
+  });
+
+  it('head state corresponds exactly to the first byte of the window (every boundary)', () => {
+    // Slide the window start across a set and a reset, comparing against a
+    // reference tracker fed the exact dropped prefix.
+    const stream = 'pre\x1b[?1049hmid\x1b[?1003;1006hmore\x1b[?1049lend' + '.'.repeat(40);
+    const cap = 24;
+    for (const chunk of [1, 3, 5, 7]) {
+      for (let total = cap + 1; total <= stream.length; total++) {
+        // Uneven chunks exercise both compaction and the lazy window-start
+        // path (bytes between physical start and len - capacity).
+        const rb = new RingBuffer(cap);
+        const s = stream.slice(0, total);
+        for (let i = 0; i < s.length; i += chunk) rb.append(s.slice(i, i + chunk));
+        expect(rb.read()).toBe(s.slice(total - cap));
+
+        // Reference: feed the dropped prefix; if it ends inside a sequence,
+        // complete it from the window like modePreamble does.
+        const ref = new TerminalModeTracker();
+        ref.feed(Buffer.from(s.slice(0, total - cap)));
+        const win = s.slice(total - cap);
+        for (let k = 0; k < win.length && ref.hasPending(); k++) ref.feed(Buffer.from(win[k]));
+        expect(rb.modePreamble(), `chunk=${chunk} total=${total}`).toBe(ref.preamble());
+      }
+    }
+  });
+
+  it('resolves a mode sequence cut by the window start', () => {
+    const rb = new RingBuffer(16);
+    rb.append('x'.repeat(10));
+    rb.append('\x1b[?1049h' + 'y'.repeat(10));
+    // window = last 16 bytes: '?1049h' + 10 'y' → ESC and '[' were dropped
+    expect(rb.read().startsWith('?1049h')).toBe(true);
+    expect(rb.modePreamble().startsWith('\x1b[?1049h')).toBe(true);
+  });
+
+  it('readSince: wrapped fallback is prefixed with the preamble; offsets exclude it', () => {
+    const rb = new RingBuffer(64);
+    rb.append(MODES);
+    rb.append('a'.repeat(100));
+    rb.append('b'.repeat(10));
+    const r = rb.readSince(0);
+    const p = rb.modePreamble();
+    expect(p).not.toBe('');
+    expect(r.data).toBe(p + rb.read());
+    expect(r.dataStartOffset).toBe(rb.earliestOffset());
+    expect(r.currentOffset).toBe(rb.currentOffset());
+    expect(r.currentOffset - r.dataStartOffset).toBe(64);
+  });
+
+  it('readSince: in-window delta has no preamble', () => {
+    const rb = new RingBuffer(64);
+    rb.append(MODES);
+    rb.append('a'.repeat(100));
+    const mid = rb.currentOffset();
+    rb.append('delta');
+    const r = rb.readSince(mid);
+    expect(r.data).toBe('delta');
+    expect(r.dataStartOffset).toBe(mid);
+  });
+
+  it('readSince(0) without drops returns the raw stream (no preamble)', () => {
+    const rb = new RingBuffer(64);
+    rb.append(MODES);
+    expect(rb.readSince(0).data).toBe(MODES);
+  });
+
+  it('a reseeded buffer (broker replay on reconnect) carries the modes forward', () => {
+    const broker = new RingBuffer(64);
+    broker.append(MODES);
+    broker.append('a'.repeat(300));
+    const local = new RingBuffer(64);
+    local.append(broker.readWithModes()); // > capacity: preamble falls out of the window
+    expect(local.read()).toBe(broker.read());
+    expect(local.modePreamble()).toBe(broker.modePreamble());
   });
 });

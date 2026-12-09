@@ -200,7 +200,7 @@ export function runBroker(socketPath: string): Promise<void> {
           }
 
           case 'pty.replay': {
-            respond(ptyManager.getReplayData(params.id as string));
+            respond(ptyManager.getReplayDataWithModes(params.id as string));
             break;
           }
 

@@ -177,6 +177,35 @@ export function registerTerminalTools(
     };
   });
 
+  server.registerTool('terminal_get_modes', {
+    description: 'Return the terminal modes of the mounted xterm for a session: activeBuffer ("normal" | "alternate"), mouseTrackingMode ("none" | "x10" | "vt200" | "drag" | "any"), sendFocusMode, bracketedPasteMode, applicationCursorKeysMode. Use to verify a remounted/replayed terminal restored the modes a TUI set (e.g. alt screen + mouse tracking for wheel scrolling).',
+    inputSchema: {
+      sessionId: z.string().describe('The PTY session ID'),
+    },
+    annotations: { readOnlyHint: true },
+  }, async ({ sessionId }) => {
+    if (!ctx.ptyManager.getInfo(sessionId)) {
+      return {
+        content: [{ type: 'text', text: `Session ${sessionId} not found` }],
+        isError: true,
+      };
+    }
+    const modes = await queryRenderer<Record<string, unknown> | null>(
+      ctx.mainWindow,
+      'terminal-modes',
+      { sessionId },
+    );
+    if (!modes) {
+      return {
+        content: [{ type: 'text', text: 'Terminal not mounted in renderer' }],
+        isError: true,
+      };
+    }
+    return {
+      content: [{ type: 'text', text: JSON.stringify(modes) }],
+    };
+  });
+
   server.registerTool('terminal_resize', {
     description: 'Resize a terminal PTY to the specified dimensions',
     inputSchema: {
