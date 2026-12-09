@@ -104,6 +104,10 @@ The expanded view adapts based on what's open:
 - **Files only** — if no session is expanded but files are open (e.g., via Quick Open), the file panel fills the area
 - **Split view** — if a session is expanded and files are open, the terminal appears on the left and the file panel on the right; drag the divider to adjust the ratio
 
+### Scrolling Claude Code history
+
+In Claude Code’s fullscreen renderer, Claude handles the mouse wheel itself. When you expand a session, mcode restores the terminal modes Claude set at startup (alternate screen, mouse tracking, focus reporting), even for long-running sessions whose early output has been trimmed, so wheel scrolling works right away. If you prefer mcode’s native terminal scrollback, run `/tui default` at the Claude Code prompt to switch to its classic renderer. [Claude Code scrolling guidance](https://code.claude.com/docs/en/troubleshooting#mouse-wheel-scrolls-one-line-at-a-time-in-fullscreen-rendering)
+
 ### File panel
 
 The file panel shows:
