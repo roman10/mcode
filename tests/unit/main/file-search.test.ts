@@ -1,7 +1,23 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Lets a test pretend the OS account's home directory is a fixture dir while
+// $HOME (os.homedir()) points elsewhere — as it does when mcode is launched
+// from a session whose HOME is overridden for multi-account support.
+const osOverride = vi.hoisted(() => ({ accountHome: null as string | null }));
+vi.mock('node:os', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:os')>();
+  return {
+    ...actual,
+    userInfo: ((...args: Parameters<typeof actual.userInfo>) => {
+      const info = actual.userInfo(...args);
+      return osOverride.accountHome ? { ...info, homedir: osOverride.accountHome } : info;
+    }) as typeof actual.userInfo,
+  };
+});
+
 import { FileSearch } from '../../../src/main/file-search';
 import type { SearchEvent } from '../../../src/shared/types';
 
@@ -61,6 +77,19 @@ describe('FileSearch ripgrep exit status', () => {
       expect(events.map((event) => event.type)).toEqual(['progress', 'complete']);
     } finally {
       dispose();
+    }
+  });
+
+  it('skips the OS account home directory even when $HOME is overridden', async () => {
+    // The fixture dir stands in for the real home: searching it would mean a
+    // recursive ripgrep over the user's entire home folder.
+    osOverride.accountHome = cwd;
+    try {
+      expect(await searchRegex('hello')).toEqual([
+        expect.objectContaining({ type: 'complete', totalMatches: 0, totalFiles: 0 }),
+      ]);
+    } finally {
+      osOverride.accountHome = null;
     }
   });
 });

@@ -22,22 +22,37 @@ export function installAtlasRecoveryListeners(): () => void {
   // concern: each terminal now has a private texture atlas
   // (atlasIsolatedFontFamily), so there is no cross-terminal staleness to
   // sweep for. Only the dead-context failure mode remains, handled here.
+  //
+  // A wake that arrives while the window is hidden (minimized, Cmd-H, or
+  // fully occluded by other apps — Chromium reports all of these as
+  // document.hidden) is deferred, not dropped: the contexts are just as dead,
+  // so the recreate runs on the next reveal instead of doing GL work for a
+  // window nobody can see.
+  let recoveryPending = false;
   let pendingWake = 0;
-  const onWake = (): void => {
-    if (document.hidden) return;  // visibility effect heals on next reveal
+  const scheduleRecovery = (): void => {
+    if (!recoveryPending || document.hidden) return;
     if (pendingWake) window.clearTimeout(pendingWake);
     pendingWake = window.setTimeout(() => {
       pendingWake = 0;
+      if (document.hidden) return;  // hidden mid-debounce — wait for reveal
+      recoveryPending = false;
       requestRecreateAllWebgl();
       // One-liner naming the trigger: makes the otherwise-invisible recovery
       // observable (and assertable in tests — see wake-recovery.test.ts).
       console.log('[atlas-recovery] wake — recreated WebGL contexts');
     }, WAKE_DEBOUNCE_MS);
   };
+  const onWake = (): void => {
+    recoveryPending = true;
+    scheduleRecovery();
+  };
   const unsubWake = window.mcode?.app?.onWake?.(onWake);
+  document.addEventListener('visibilitychange', scheduleRecovery);
 
   return () => {
     if (pendingWake) window.clearTimeout(pendingWake);
+    document.removeEventListener('visibilitychange', scheduleRecovery);
     unsubWake?.();
   };
 }
@@ -56,6 +71,7 @@ export function installAtlasRecoveryListeners(): () => void {
  *
  * Trigger: `app:wake` (powerMonitor unlock-screen / resume), debounced 100ms,
  * which fans out a recreate request each TerminalInstance handles for itself.
+ * A wake received while the window is hidden runs on the next reveal.
  *
  * Mount once at the App level.
  */
