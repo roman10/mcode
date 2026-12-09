@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import Dialog from '../shared/Dialog';
 import { useDialogSubmission } from '../../hooks/useDialogSubmission';
-import { AGENT_SESSION_TYPES, getAgentDefinition, type AgentSessionType } from '@shared/session-agents';
+import { AGENT_SESSION_TYPES, isAgentSessionType, getAgentDefinition, type AgentSessionType } from '@shared/session-agents';
 import type { AccountProfileWithProviders, SessionCreateInput } from '@shared/types';
 import { AGENT_PERMISSION_MODES, EFFORT_LEVELS, PERMISSION_MODE_LABELS, type EffortLevel, type PermissionMode } from '@shared/constants';
 
 import { pickDialogPermissionMode, rememberedPermissionModeKey } from '../../utils/new-session-permission-mode';
 
+const lastAgentKey = 'newSessionLastAgent';
 const isMac = navigator.userAgent.includes('Mac');
 
 /** The dialog's own last permission choice for an agent (null when never chosen). */
@@ -28,6 +29,8 @@ function NewSessionDialog({
   onCreate,
 }: NewSessionDialogProps): React.JSX.Element {
   const [sessionType, setSessionType] = useState<AgentSessionType>(initialSessionType ?? 'claude');
+  const [defaultsReady, setDefaultsReady] = useState(false);
+  const [agentReady, setAgentReady] = useState(false);
   const [cwd, setCwd] = useState('');
   const [label, setLabel] = useState('');
   const [permissionMode, setPermissionMode] = useState<PermissionMode | ''>('');
@@ -42,60 +45,46 @@ function NewSessionDialog({
   const isClaude = agentDefinition?.dialogMode === 'full';
   const agentModes = AGENT_PERMISSION_MODES[sessionType] as readonly PermissionMode[] | undefined;
 
-  // Reset form and load defaults when dialog opens
-  const prevOpenRef = useRef(false);
-  const justOpenedRef = useRef(false);
   useEffect(() => {
-    if (open && !prevOpenRef.current) {
-      justOpenedRef.current = true;
-      setSessionType(initialSessionType ?? 'claude');
-      setLabel('');
-      setEnableAutoMode(false);
-      setUseWorktree(false);
-      setWorktreeName('');
-      const agentType = initialSessionType ?? 'claude';
-      Promise.all([
-        window.mcode.sessions.getLastDefaults(agentType),
-        window.mcode.accounts.list(),
-        loadRememberedPermissionMode(agentType),
-      ]).then(([defaults, list, rememberedMode]) => {
-        justOpenedRef.current = false;
-        setAccounts(list);
-        const defaultAccount = list.find((a) => a.isDefault);
-        const rememberedAccountId = defaults?.accountId;
-        if (rememberedAccountId && list.some((a) => a.accountId === rememberedAccountId)) {
-          setSelectedAccountId(rememberedAccountId);
-        } else {
-          setSelectedAccountId(defaultAccount?.accountId ?? '');
-        }
-        setPermissionMode(pickDialogPermissionMode(agentType, rememberedMode, defaults?.permissionMode));
-        if (defaults) {
-          setCwd(defaults.cwd);
-          if (defaults.effort) setEffort(defaults.effort);
-          setEnableAutoMode(defaults.enableAutoMode === true);
-        }
-      });
+    setAgentReady(false);
+    setDefaultsReady(false);
+    if (!open) return;
+    let active = true;
+    setLabel('');
+    setCwd('');
+    setUseWorktree(false);
+    setWorktreeName('');
+    async function selectInitialAgent(): Promise<void> {
+      const agent = initialSessionType ?? await window.mcode.preferences.get(lastAgentKey).catch(() => null);
+      if (!active) return;
+      setSessionType(agent && isAgentSessionType(agent) ? agent : 'claude');
+      setAgentReady(true);
     }
-    prevOpenRef.current = open;
+    void selectInitialAgent();
+    return () => { active = false; };
   }, [open, initialSessionType]);
 
-  // Re-fetch last-used defaults when switching agent types.
-  // `open` is intentionally omitted: the dialog-open effect above handles the open→true transition.
   useEffect(() => {
-    if (!open) return;
-    if (justOpenedRef.current) {
-      justOpenedRef.current = false;
-      return; // Skip — dialog-open effect already loaded defaults for this agent
-    }
+    if (!open || !agentReady) return;
+    let active = true;
+    setDefaultsReady(false);
     Promise.all([
-      window.mcode.sessions.getLastDefaults(sessionType),
+      window.mcode.sessions.getLastDefaults(sessionType).catch(() => null),
+      window.mcode.accounts.list().catch(() => []),
       loadRememberedPermissionMode(sessionType),
-    ]).then(([defaults, rememberedMode]) => {
+    ]).then(([defaults, list, rememberedMode]) => {
+      if (!active) return;
+      setAccounts(list);
+      const account = list.find((a) => a.accountId === defaults?.accountId) ?? list.find((a) => a.isDefault);
+      setSelectedAccountId(account?.accountId ?? '');
       setPermissionMode(pickDialogPermissionMode(sessionType, rememberedMode, defaults?.permissionMode));
       if (defaults?.cwd) setCwd(defaults.cwd);
+      setEffort(defaults?.effort ?? '');
+      setEnableAutoMode(defaults?.enableAutoMode === true);
+      setDefaultsReady(true);
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionType]);
+    return () => { active = false; };
+  }, [open, agentReady, sessionType]);
 
   const handleBrowse = async (): Promise<void> => {
     const dir = await window.mcode.app.selectDirectory();
@@ -104,7 +93,7 @@ function NewSessionDialog({
 
   const handleSubmit = (e?: React.FormEvent): void => {
     e?.preventDefault();
-    if (!cwd.trim() || isCreating) return;
+    if (!defaultsReady || !cwd.trim() || isCreating) return;
 
     // Compute accountId for any agent with account profile support
     const defaultAccount = accounts.find((a) => a.isDefault);
@@ -126,6 +115,7 @@ function NewSessionDialog({
             worktree: useWorktree ? worktreeName.trim() : undefined,
           }),
         });
+        await window.mcode.preferences.set(lastAgentKey, sessionType).catch(() => {});
         // Remember this agent's permission choice (including "CLI setting") for next time.
         if (agentModes) {
           window.mcode.preferences
@@ -162,14 +152,15 @@ function NewSessionDialog({
       title="New Session"
     >
       <form onSubmit={handleSubmit}>
-        <fieldset className="space-y-4" disabled={isCreating}>
+        <fieldset className="space-y-4" disabled={isCreating || !defaultsReady}>
           {/* Agent type */}
           <div>
-            <label className="block text-sm text-text-secondary mb-1">
+            <label htmlFor="new-session-agent" className="block text-sm text-text-secondary mb-1">
               Agent
             </label>
             <select
               className="w-full bg-bg-primary text-text-primary text-sm px-3 py-2 border border-border-default rounded focus:border-border-focus outline-none"
+              id="new-session-agent"
               value={sessionType}
               onChange={(e) => setSessionType(e.target.value as AgentSessionType)}
             >

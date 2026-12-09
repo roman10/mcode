@@ -12,7 +12,7 @@ export interface CreateTaskDefaults {
 
 interface DialogState {
   showNewSessionDialog: boolean;
-  newSessionDialogType: AgentSessionType;
+  newSessionDialogType?: AgentSessionType;
   showKeyboardShortcuts: boolean;
   showSettings: boolean;
   showAccountsDialog: boolean;
@@ -25,8 +25,7 @@ interface DialogState {
   /** When set, snippet insertion targets this callback instead of the PTY. */
   textInsertTarget: ((text: string) => void) | null;
 
-  setShowNewSessionDialog(show: boolean): void;
-  setNewSessionDialogType(type: AgentSessionType): void;
+  setShowNewSessionDialog(show: boolean, sessionType?: AgentSessionType): void;
   setShowKeyboardShortcuts(show: boolean): void;
   setShowSettings(show: boolean): void;
   setShowAccountsDialog(show: boolean): void;
@@ -41,7 +40,6 @@ interface DialogState {
 
 export const useDialogStore = create<DialogState>((set) => ({
   showNewSessionDialog: false,
-  newSessionDialogType: 'claude' as const,
   showKeyboardShortcuts: false,
   showSettings: false,
   showAccountsDialog: false,
@@ -53,8 +51,7 @@ export const useDialogStore = create<DialogState>((set) => ({
   quickOpenInitialMode: 'files' as const,
   textInsertTarget: null,
 
-  setShowNewSessionDialog: (show) => set({ showNewSessionDialog: show }),
-  setNewSessionDialogType: (type) => set({ newSessionDialogType: type }),
+  setShowNewSessionDialog: (show, sessionType) => set({ showNewSessionDialog: show, newSessionDialogType: sessionType }),
   setShowKeyboardShortcuts: (show) => set({ showKeyboardShortcuts: show }),
   setShowSettings: (show) => set({ showSettings: show }),
   setShowAccountsDialog: (show) => set({ showAccountsDialog: show }),

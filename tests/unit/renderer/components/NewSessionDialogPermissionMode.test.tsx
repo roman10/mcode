@@ -67,3 +67,27 @@ it('a failed create does not remember the choice', async () => {
   await act(async () => fireEvent.click(screen.getByRole('button', { name: /^Create Session/ })));
   expect(prefs['newSessionPermissionMode.claude']).toBeUndefined();
 });
+
+it('reopens with the last successfully created agent and honors explicit shortcuts', async () => {
+  await openDialog();
+  const agent = () => screen.getByLabelText<HTMLSelectElement>('Agent');
+  expect(agent().value).toBe('claude');
+  await act(async () => fireEvent.change(agent(), { target: { value: 'codex' } }));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: /^Create Session/ })));
+  cleanup();
+
+  await act(async () => {
+    render(<NewSessionDialog open initialSessionType="copilot" onCreate={vi.fn()} onOpenChange={vi.fn()} />);
+  });
+  expect(agent().value).toBe('copilot');
+  cleanup();
+
+  await openDialog();
+  expect(agent().value).toBe('codex');
+});
+
+it('falls back to Claude for a retired agent', async () => {
+  prefs.newSessionLastAgent = 'gemini';
+  await openDialog();
+  expect(screen.getByLabelText<HTMLSelectElement>('Agent').value).toBe('claude');
+});

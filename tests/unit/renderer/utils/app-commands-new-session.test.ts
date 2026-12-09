@@ -14,11 +14,11 @@ describe('new-session app commands', () => {
     });
   });
 
-  it('opens the dialog in Claude mode by default', () => {
+  it('opens the generic dialog without an agent override', () => {
     executeAppCommand({ command: 'new-session' });
     const state = useDialogStore.getState();
     expect(state.showNewSessionDialog).toBe(true);
-    expect(state.newSessionDialogType).toBe('claude');
+    expect(state.newSessionDialogType).toBeUndefined();
   });
 
   it('opens the dialog in Codex mode when requested', () => {

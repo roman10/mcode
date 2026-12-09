@@ -31,8 +31,7 @@ function getNavigableSessions(): SessionInfo[] {
 export function executeAppCommand(command: AppCommand): void {
   switch (command.command) {
     case 'new-session':
-      useDialogStore.getState().setNewSessionDialogType(command.sessionType ?? 'claude');
-      useDialogStore.getState().setShowNewSessionDialog(true);
+      useDialogStore.getState().setShowNewSessionDialog(true, command.sessionType);
       break;
 
     case 'new-terminal':
