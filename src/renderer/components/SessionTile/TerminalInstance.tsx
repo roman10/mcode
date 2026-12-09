@@ -5,6 +5,8 @@ import { FitAddon } from '@xterm/addon-fit';
 import { useShallow } from 'zustand/react/shallow';
 import { attachWebgl, onWebglRecreateRequested } from '../../utils/webgl-lifecycle';
 import { WebLinksAddon } from '@xterm/addon-web-links';
+import { terminalLinkLabel } from '../../utils/terminal-link-label';
+import { externalTerminalLink } from '@shared/terminal-link';
 import { darkTheme } from '../../styles/theme';
 import {
   atlasIsolatedFontFamily,
@@ -97,7 +99,7 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
   // trip the hide/reveal effect. True during initial replay, while hidden,
   // and mid-catch-up; cleared once writes can flow into xterm directly.
   const dropLiveWritesRef = useRef<boolean>(true);
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; link?: string | null } | null>(null);
   const [currentScrollback, setCurrentScrollback] = useState(scrollbackLines);
   const currentScrollbackRef = useRef(currentScrollback);
   currentScrollbackRef.current = currentScrollback;
@@ -314,7 +316,22 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
     // xterm's cursor stays out of the way until the CLI sends \e[?25h.
     const isAgent = !!getAgentDefinition(sessionType);
     const hideCursorInitially = shouldHideTerminalCursor(sessionType);
+    const isMac = window.mcode.app.getPlatform() === 'darwin';
+    const isLinkClick = (event: MouseEvent): boolean =>
+      event.button === 0 && !(isMac && event.ctrlKey) && !term.hasSelection();
+    let hoveredLink: string | undefined;
+    const linkHandler = {
+      allowNonHttpProtocols: true,
+      hover: (_event: MouseEvent, link: string) => { hoveredLink = link; },
+      leave: () => { hoveredLink = undefined; },
+      activate: (event: MouseEvent, link: string) => {
+        if (isLinkClick(event)) {
+          setContextMenu({ x: event.clientX, y: event.clientY, link });
+        }
+      },
+    };
     const term = new Terminal({
+      linkHandler,
       cursorBlink: !isAgent,
       cursorStyle: isAgent ? 'bar' : undefined,
       cursorInactiveStyle: isAgent ? 'none' : undefined,
@@ -332,7 +349,11 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
     const fitAddon = new FitAddon();
     fitAddonRef.current = fitAddon;
     setTerminalFitAddon(sessionId, fitAddon);
-    const webLinksAddon = new WebLinksAddon();
+    const webLinksAddon = new WebLinksAddon((event, url) => {
+      if (isLinkClick(event)) {
+        window.open(url, '_blank', 'noopener');
+      }
+    }, linkHandler);
     term.loadAddon(fitAddon);
     term.loadAddon(webLinksAddon);
     const detachSearch = search.attach(term);
@@ -370,7 +391,6 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
     terminalRegistry.set(sessionId, term);
 
     // Intercept OS-level shortcuts before xterm sends them to the PTY
-    const isMac = window.mcode.app.getPlatform() === 'darwin';
     term.attachCustomKeyEventHandler((event: KeyboardEvent): boolean => {
       const mod = isMac ? event.metaKey : event.ctrlKey;
       if (!mod || event.type !== 'keydown') return true;
@@ -638,7 +658,16 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
     // Context menu
     const handleContextMenu = (e: MouseEvent): void => {
       e.preventDefault();
-      setContextMenu({ x: e.clientX, y: e.clientY });
+      const label = !hoveredLink && sessionType === 'codex' ? terminalLinkLabel(term, e) : undefined;
+      // Reserve the link actions while resolving the Codex label. Inserting
+      // rows after the menu opens can move a different action under the mouse.
+      const menu = { x: e.clientX, y: e.clientY, link: hoveredLink ?? (label ? null : undefined) };
+      setContextMenu(menu);
+      if (label) {
+        window.mcode.sessions.resolveTerminalLink(sessionId, label).then(link => {
+          if (link) setContextMenu(current => current === menu ? { ...menu, link } : current);
+        }).catch(error => console.warn('Could not resolve Codex link', error));
+      }
     };
     container.addEventListener('contextmenu', handleContextMenu);
 
@@ -704,6 +733,16 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
     }
 
     switch (action) {
+      case 'copyLink':
+        if (contextMenu?.link) navigator.clipboard.writeText(contextMenu.link).catch(() => {
+          window.alert('Could not copy the link.');
+        });
+        break;
+      case 'openLink':
+        if (contextMenu?.link) window.mcode.app.openTerminalLink(contextMenu.link).catch((error) => {
+          window.alert(`Could not open the link. ${String(error)}`);
+        });
+        break;
       case 'copy': {
         const selection = term.getSelection();
         if (selection) navigator.clipboard.writeText(selection);
@@ -721,7 +760,7 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
         term.clear();
         break;
     }
-  }, [sessionId]);
+  }, [sessionId, contextMenu]);
 
   const handleContextClose = useCallback(() => {
     setContextMenu(null);
@@ -734,6 +773,11 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
   const effectiveScrollback = currentScrollback ?? settingsScrollback;
   const contextMenuItems: MenuItem[] = contextMenu
     ? [
+      ...(contextMenu.link !== undefined ? [
+        { label: 'Open Link Externally', action: 'openLink', enabled: !!contextMenu.link && !!externalTerminalLink(contextMenu.link) },
+        { label: 'Copy Link', action: 'copyLink', enabled: !!contextMenu.link },
+        { label: '', action: 'linkSeparator', separator: true },
+      ] : []),
       { label: 'Copy', action: 'copy', enabled: !!termInstanceRef.current?.hasSelection() },
       { label: 'Paste', action: 'paste' },
       { label: 'Select All', action: 'selectAll' },

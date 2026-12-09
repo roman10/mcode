@@ -49,7 +49,8 @@ import { extractLatestModel } from '../trackers/jsonl-usage-parser';
 import { normalizeModelVersion, normalizeCopilotModel } from '../trackers/token-cost';
 import { isAgentSession, AGENT_SESSION_TYPES, getAgentDefinition, type AgentSessionType } from '../../shared/session-agents';
 import { getTranscriptPath } from './transcript-path';
-import { readSessionTranscript, codexSessionsDirFromEnv } from './transcript-reader';
+import { resolveCodexLabel } from './codex-terminal-link';
+import { readCodexTurns, readSessionTranscript, codexSessionsDirFromEnv } from './transcript-reader';
 import { compact } from './compactor';
 import {
   buildSessionLabel,
@@ -1230,6 +1231,15 @@ export class SessionManager {
   /** Count active sessions broken down by type (single query). */
   activeSessionCounts(): { agent: number; terminal: number } {
     return repoCountActiveSessions();
+  }
+
+  async resolveTerminalLink(sessionId: string, label: string): Promise<string | null> {
+    const session = getSessionRecord(sessionId);
+    if (session?.session_type !== 'codex' || !session.codex_thread_id || !label.trim()) return null;
+    const env = this.accountManager.getSessionEnv(session.account_id ?? undefined, 'codex');
+    const turns = await readCodexTurns(codexSessionsDirFromEnv(env), session.codex_thread_id);
+    const messages = turns.filter(turn => turn.role === 'Assistant').map(turn => turn.text);
+    return resolveCodexLabel(messages, label, session.cwd);
   }
 
   getLastDefaults(sessionType?: string) {

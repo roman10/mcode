@@ -108,22 +108,17 @@ async function findCodexRolloutFile(sessionsDir: string, threadId: string): Prom
   return null;
 }
 
-/** Read a Codex rollout JSONL and flatten it into "Role: text" turns. Codex
- *  records human prompts as `event_msg`/`user_message` and assistant replies as
- *  `event_msg`/`agent_message`; everything else (reasoning, tool calls, token
- *  counts) is dropped as handoff noise. Returns '' if no rollout file is found.
- *
- *  Reads at most the trailing MAX_TRANSCRIPT_BYTES so a very long session stays
- *  bounded; the partial first line is discarded and the most recent turns kept. */
-export async function readCodexTranscript(sessionsDir: string, threadId: string): Promise<string> {
+type CodexTurn = { role: 'User' | 'Assistant' | 'system'; text: string };
+
+export async function readCodexTurns(sessionsDir: string, threadId: string): Promise<CodexTurn[]> {
   const path = await findCodexRolloutFile(sessionsDir, threadId);
-  if (!path) return '';
+  if (!path) return [];
 
   let fh: FileHandle;
   try {
     fh = await fsOpen(path, 'r');
   } catch {
-    return '';
+    return [];
   }
 
   try {
@@ -138,7 +133,7 @@ export async function readCodexTranscript(sessionsDir: string, threadId: string)
     const firstNewline = raw.indexOf('\n');
     const chunk = isPartial && firstNewline >= 0 ? raw.slice(firstNewline + 1) : raw;
 
-    const turns: string[] = [];
+    const turns: CodexTurn[] = [];
     for (const line of chunk.split('\n')) {
       if (!line.trim()) continue;
       let obj: CodexJsonlLine;
@@ -153,16 +148,28 @@ export async function readCodexTranscript(sessionsDir: string, threadId: string)
       const text = typeof obj.payload?.message === 'string' ? obj.payload.message.trim() : '';
       if (!text) continue;
       const label = ptype === 'user_message' ? 'User' : 'Assistant';
-      turns.push(`${label}: ${text}`);
+      turns.push({ role: label, text });
     }
 
     if (isPartial && turns.length > 0) {
-      turns.unshift('[earlier turns omitted]');
+      turns.unshift({ role: 'system', text: '[earlier turns omitted]' });
     }
-    return turns.join('\n\n');
+    return turns;
   } finally {
     await fh.close();
   }
+}
+
+/** Read a Codex rollout JSONL and flatten it into "Role: text" turns. Codex
+ *  records human prompts as `event_msg`/`user_message` and assistant replies as
+ *  `event_msg`/`agent_message`; everything else (reasoning, tool calls, token
+ *  counts) is dropped as handoff noise. Returns '' if no rollout file is found.
+ *
+ *  Reads at most the trailing MAX_TRANSCRIPT_BYTES so a very long session stays
+ *  bounded; the partial first line is discarded and the most recent turns kept. */
+export async function readCodexTranscript(sessionsDir: string, threadId: string): Promise<string> {
+  const turns = await readCodexTurns(sessionsDir, threadId);
+  return turns.map(({ role, text }) => role === 'system' ? text : `${role}: ${text}`).join('\n\n');
 }
 
 /** Resolve a codex `sessions` dir from an account's session env. Falls back to

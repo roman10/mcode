@@ -19,6 +19,7 @@ export interface SessionInvokeContract {
   'session:delete':                     { params: [sessionId: string]; result: void };
   'session:delete-all-ended':           { params: []; result: string[] };
   'session:delete-batch':               { params: [sessionIds: string[], projectPath?: string]; result: string[] };
+  'session:resolve-terminal-link':      { params: [sessionId: string, label: string]; result: string | null };
   'session:get-last-defaults':          { params: [sessionType?: string]; result: SessionDefaults | null };
   'session:set-label':                  { params: [sessionId: string, label: string]; result: void };
   'session:set-auto-label':             { params: [sessionId: string, label: string]; result: void };

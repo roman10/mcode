@@ -34,6 +34,8 @@ export function registerSessionIpc(sessionManager: SessionManager): void {
     return sessionManager.deleteBatch(sessionIds, projectPath);
   });
 
+  typedHandle('session:resolve-terminal-link', (sessionId, label) => sessionManager.resolveTerminalLink(sessionId, label));
+
   typedHandle('session:get-last-defaults', (sessionType) => {
     return sessionManager.getLastDefaults(sessionType);
   });

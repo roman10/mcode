@@ -1,4 +1,7 @@
-import { app, dialog, type BrowserWindow } from 'electron';
+import { realpath, stat } from 'node:fs/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { externalTerminalLink } from '../../shared/terminal-link';
+import { app, dialog, shell, type BrowserWindow } from 'electron';
 import { typedHandle } from '../ipc-helpers';
 import { captureMemorySnapshot } from '../diagnostics';
 import type { AutoUpdater } from '../auto-updater';
@@ -26,6 +29,19 @@ export function registerAppIpc(deps: {
     });
     if (result.canceled || result.filePaths.length === 0) return null;
     return result.filePaths[0];
+  });
+
+  typedHandle('app:open-terminal-link', async (target) => {
+    const url = externalTerminalLink(target);
+    if (!url) throw new Error('Unsupported terminal link');
+    if (url.protocol === 'file:') {
+      const resolved = await realpath(fileURLToPath(url));
+      if (!/\.html?$/i.test(resolved) || !(await stat(resolved)).isFile()) {
+        throw new Error('The link must point to an HTML file.');
+      }
+      url.pathname = pathToFileURL(resolved).pathname;
+    }
+    await shell.openExternal(url.href);
   });
 
   typedHandle('app:check-for-update', () => appUpdater.checkManual());

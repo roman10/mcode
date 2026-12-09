@@ -199,6 +199,9 @@ contextBridge.exposeInMainWorld('mcode', {
     onCreated: (cb: (session: SessionInfo) => void): (() => void) =>
       typedListen('session:created', cb),
 
+    resolveTerminalLink: (sessionId: string, label: string): Promise<string | null> =>
+      typedInvoke('session:resolve-terminal-link', sessionId, label),
+
     getLastDefaults: (sessionType?: string): Promise<SessionDefaults | null> =>
       typedInvoke('session:get-last-defaults', sessionType),
 
@@ -256,6 +259,8 @@ contextBridge.exposeInMainWorld('mcode', {
 
   app: {
     getVersion: (): Promise<string> => typedInvoke('app:get-version'),
+
+    openTerminalLink: (target: string): Promise<void> => typedInvoke('app:open-terminal-link', target),
 
     getPlatform: (): string => process.platform,
 

@@ -28,6 +28,7 @@ export interface AppInvokeContract {
   'app:install-update':                 { params: []; result: void };
   'app:get-memory-snapshot':            { params: []; result: MemorySnapshot };
   'app:get-mcp-server-status':         { params: []; result: McpServerStatus };
+  'app:open-terminal-link':             { params: [target: string]; result: void };
   'app:relaunch':                       { params: []; result: void };
 
   // --- Tasks ---
