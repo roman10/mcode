@@ -176,6 +176,17 @@ export class PtyManager implements IPtyManager {
     return handle?.ringBuffer.read() ?? '';
   }
 
+  /**
+   * `getReplayData` prefixed with the terminal-mode preamble for the bytes
+   * that fell out of the window (see `RingBuffer.modePreamble`). Served over
+   * the broker's `pty.replay` so a reconnecting main process seeds its local
+   * ring buffer with the modes the TUI set long ago.
+   */
+  getReplayDataWithModes(id: string): string {
+    const handle = this.ptys.get(id);
+    return handle?.ringBuffer.readWithModes() ?? '';
+  }
+
   getReplayDataTail(id: string, bytes: number): string {
     const handle = this.ptys.get(id);
     return handle?.ringBuffer.readTail(bytes) ?? '';

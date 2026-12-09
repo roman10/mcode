@@ -489,6 +489,25 @@ export function initDevtoolsBridge(): void {
         result = stamped.__mcodeInstanceToken;
         break;
       }
+      case 'terminal-modes': {
+        // Live xterm mode state — lets tests assert that a remounted terminal
+        // restored alt screen / mouse tracking from the replay.
+        const { sessionId } = params as { sessionId: string };
+        const term = terminalRegistry.get(sessionId);
+        if (!term) {
+          result = null;
+          break;
+        }
+        const m = term.modes;
+        result = {
+          activeBuffer: term.buffer.active.type,
+          mouseTrackingMode: m.mouseTrackingMode,
+          sendFocusMode: m.sendFocusMode,
+          bracketedPasteMode: m.bracketedPasteMode,
+          applicationCursorKeysMode: m.applicationCursorKeysMode,
+        };
+        break;
+      }
       case 'terminal-action': {
         const { sessionId, action } = params as { sessionId: string; action: string };
         const term = terminalRegistry.get(sessionId);
