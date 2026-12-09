@@ -1,5 +1,9 @@
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
-import { resetDbForTest } from '../../../src/main/db';
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { getDb, resetDbForTest } from '../../../src/main/db';
 import {
   detectAIAssisted,
   detectAIProvider,
@@ -209,5 +213,106 @@ describe('CommitTracker scanning', () => {
       setPreference('commitScanAllBranches', 'false');
       expect(scan).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('CommitTracker branch scope', () => {
+  let repo: string;
+
+  function git(...args: string[]): string {
+    return execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim();
+  }
+  function commit(subject: string): void {
+    writeFileSync(join(repo, `${subject}.txt`), subject);
+    git('add', '.');
+    git('commit', '-q', '-m', subject);
+  }
+  async function setup() {
+    const { CommitTracker } = await import('../../../src/main/trackers/commit-tracker');
+    const { setAppSetting } = await import('../../../src/main/preferences');
+    // No start(): avoid timers and the preference listener; scans are driven explicitly.
+    const tracker = new CommitTracker({} as never, () => null);
+    const setScope = (all: boolean) => setAppSetting('commitScanAllBranches', all);
+    const todayTotal = () => tracker.getDailyStats().total;
+    return { tracker, setScope, todayTotal };
+  }
+
+  beforeEach(() => {
+    resetDbForTest();
+    // The unit-test SQLite instance outlives resetDbForTest: clear what we touch.
+    getDb().exec(`DELETE FROM commits; DELETE FROM tracked_repos;
+      DELETE FROM preferences WHERE key = 'commitScanAllBranches';`);
+    repo = realpathSync(mkdtempSync(join(tmpdir(), 'mcode-commit-scope-')));
+    git('init', '-q', '-b', 'main');
+    git('config', 'user.email', 'test@example.com');
+    git('config', 'user.name', 'Test');
+    git('config', 'commit.gpgsign', 'false');
+    commit('on-main');
+    git('checkout', '-q', '-b', 'feature');
+    commit('on-feature');
+    git('checkout', '-q', 'main');
+  });
+
+  afterEach(() => {
+    rmSync(repo, { recursive: true, force: true });
+    getDb().exec(`DELETE FROM commits; DELETE FROM tracked_repos;
+      DELETE FROM preferences WHERE key = 'commitScanAllBranches';`);
+    resetDbForTest();
+  });
+
+  it('counts other branches after switching to all branches, and drops them after switching back', async () => {
+    const { tracker, setScope, todayTotal } = await setup();
+
+    setScope(false);
+    await tracker.scanRepo(repo);
+    expect(todayTotal()).toBe(1);
+
+    // HEAD has not moved, but the scope did: the branch commit must now count.
+    setScope(true);
+    await tracker.scanRepo(repo);
+    expect(todayTotal()).toBe(2);
+
+    // Back to the main branch only: the feature commit stays stored but is not counted.
+    setScope(false);
+    expect(todayTotal()).toBe(1);
+    await tracker.scanRepo(repo);
+    expect(todayTotal()).toBe(1);
+    expect(tracker.getHeatmap(tracker.getDailyStats().date, tracker.getDailyStats().date)[0].count).toBe(1);
+  });
+
+  it('picks up a new commit on another branch in all-branches mode while HEAD stays put', async () => {
+    const { tracker, setScope, todayTotal } = await setup();
+    setScope(true);
+    await tracker.scanRepo(repo);
+    expect(todayTotal()).toBe(2);
+
+    git('checkout', '-q', 'feature');
+    commit('second-feature');
+    git('checkout', '-q', 'main');
+
+    await tracker.scanRepo(repo);
+    expect(todayTotal()).toBe(3);
+  });
+
+  it('reclassifies commits stored before scopes were tracked on the next main-branch scan', async () => {
+    const { tracker, setScope, todayTotal } = await setup();
+    setScope(true);
+    await tracker.scanRepo(repo);
+    // Simulate a pre-upgrade row: flagged as on the default branch, no scan mode recorded.
+    getDb().prepare('UPDATE commits SET on_default_branch = 1').run();
+    getDb().prepare('UPDATE tracked_repos SET scan_mode = NULL').run();
+
+    setScope(false);
+    await tracker.scanRepo(repo);
+    expect(todayTotal()).toBe(1);
+  });
+
+  it('does not rescan an unchanged repo in the same scope', async () => {
+    const { tracker, setScope } = await setup();
+    setScope(true);
+    expect(await tracker.scanRepo(repo)).toBe(2);
+    const log = vi.spyOn(tracker as unknown as { gitLog: (...a: unknown[]) => unknown }, 'gitLog');
+    expect(await tracker.scanRepo(repo)).toBe(0);
+    expect(log).not.toHaveBeenCalled();
   });
 });

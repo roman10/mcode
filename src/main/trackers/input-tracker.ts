@@ -2,6 +2,7 @@ import { readQuery } from '../read-queries';
 import { SQL_NORMALIZED_PROMPT } from './prompt-history';
 import { getDb } from '../db';
 import { localDateStr, enumerateDates } from './date-utils';
+import { commitScopeClause } from './commit-tracker';
 import type {
   DailyInputStats,
   InputHeatmapEntry,
@@ -105,7 +106,7 @@ export class InputTracker {
     let messagesPerCommit: number | null = null;
     if (row.message_count > 0) {
       const commitRow = db.prepare(
-        'SELECT COUNT(*) as cnt FROM commits WHERE date = ?',
+        `SELECT COUNT(*) as cnt FROM commits WHERE date = ?${commitScopeClause()}`,
       ).get(targetDate) as { cnt: number } | undefined;
       const commitCount = commitRow?.cnt ?? 0;
       if (commitCount > 0) {

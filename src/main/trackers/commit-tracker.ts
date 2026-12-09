@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import type { WebContents } from 'electron';
 import type { SessionManager } from '../session/session-manager';
@@ -24,6 +25,13 @@ const execFileAsync = promisify(execFile);
 const BACKGROUND_POLL_MS = 5 * 60 * 1000; // 5 minutes
 const COMMIT_BACKFILL_DAYS = 90;
 const GIT_COMMAND_TIMEOUT_MS = 10_000;
+// Incremental scans re-read this much history before the last scan start, so a
+// commit landing mid-scan (git dates have 1 s resolution) is never skipped.
+// INSERT OR IGNORE makes the overlap free of duplicates.
+const SCAN_OVERLAP_MS = 60_000;
+
+/** Which commits count (Settings > "Commits counted"). */
+type CommitScanMode = 'main' | 'all';
 
 // Hook event tool_input keywords that indicate a potential commit
 const GIT_COMMIT_KEYWORDS = ['commit', 'merge', 'cherry-pick', 'rebase'];
@@ -47,7 +55,8 @@ const COMMIT_TYPE_PREFIXES: Record<string, string> = {
 interface TrackedRepoRecord {
   repo_path: string;
   last_scanned_at: string;
-  last_head: string | null;
+  scan_key: string | null;
+  scan_mode: CommitScanMode | null;
   author_email: string | null;
   discovered_from: string | null;
 }
@@ -158,11 +167,24 @@ export function matchSessionForCommit(
   return matching[0].session_type;
 }
 
-/** Build optional provider WHERE clause fragment for commits. */
-function commitProviderFilter(provider?: string): { clause: string; params: unknown[] } {
+function currentScanMode(): CommitScanMode {
+  return getAppSetting('commitScanAllBranches') ? 'all' : 'main';
+}
+
+/**
+ * WHERE fragment limiting `commits` to the selected scope. Commits from other
+ * branches stay stored, so switching scope only changes what is counted.
+ */
+export function commitScopeClause(): string {
+  return currentScanMode() === 'main' ? ' AND on_default_branch = 1' : '';
+}
+
+/** Build the scope + optional provider WHERE clause fragment for commits. */
+function commitFilter(provider?: string): { clause: string; params: unknown[] } {
+  const scope = commitScopeClause();
   return provider
-    ? { clause: ' AND detected_provider = ?', params: [provider] }
-    : { clause: '', params: [] };
+    ? { clause: `${scope} AND detected_provider = ?`, params: [provider] }
+    : { clause: scope, params: [] };
 }
 
 /** Parse git log output into structured commits. */
@@ -261,11 +283,16 @@ export class CommitTracker {
       });
     }, BACKGROUND_POLL_MS);
 
-    // Commit scope (main branch vs all branches) is read per git log; rescan
+    // Commit scope (main branch vs all branches) is read per repo scan; rescan
     // so the stats follow a change made from Settings or the devtools tools.
     this.offScopeChange = onPreferenceChange((key) => {
       if (key !== APP_SETTINGS.commitScanAllBranches.key) return;
-      this.scanAll().catch((err) => {
+      // A scan already in flight may have read the old scope for some repos:
+      // run another one after it rather than joining it.
+      const rescan = this.scanInFlight
+        ? this.scanInFlight.catch(() => {}).then(() => this.scanAll())
+        : this.scanAll();
+      rescan.catch((err) => {
         logger.warn('commits', 'Scope-change scan failed', { error: String(err) });
       });
     });
@@ -387,19 +414,32 @@ export class CommitTracker {
   async scanRepo(repoPath: string): Promise<number> {
     const db = getDb();
 
+    // Read the scope once so the skip key, git log and classification agree.
+    const mode = currentScanMode();
+
     // Get current watermark
     const tracked = db
       .prepare('SELECT * FROM tracked_repos WHERE repo_path = ?')
       .get(repoPath) as TrackedRepoRecord | undefined;
 
-    // Quick check: has HEAD changed?
-    const currentHead = await this.gitRevParseHead(repoPath);
-    if (currentHead && tracked?.last_head === currentHead) {
-      return 0; // Nothing changed on current branch
+    // Quick check: have the scanned refs moved? The key covers the refs the
+    // scope reads (not the checked-out HEAD), and a scope change always rescans
+    // because the new scope covers different commits.
+    const defaultBranch = await this.getDefaultBranch(repoPath);
+    const scanKey = await this.gitScanKey(repoPath, mode, defaultBranch);
+    const sameScope = tracked?.scan_mode === mode;
+    if (sameScope && scanKey && tracked.scan_key === scanKey) {
+      return 0;
     }
 
-    // Determine the --after timestamp
-    const afterTimestamp = tracked?.last_scanned_at ?? nDaysAgoStart(COMMIT_BACKFILL_DAYS);
+    // First scan or scope change: (re)read the whole backfill window, since the
+    // newly included commits can be older than the last scan. Otherwise read
+    // only what is new since the last scan started.
+    const windowStart = nDaysAgoStart(COMMIT_BACKFILL_DAYS);
+    const afterTimestamp = sameScope
+      ? new Date(Date.parse(tracked.last_scanned_at) - SCAN_OVERLAP_MS).toISOString()
+      : windowStart;
+    const scanStartedAt = new Date().toISOString();
 
     // Detect user's git email for this repo (cache in tracked_repos)
     let authorEmail = tracked?.author_email ?? null;
@@ -407,16 +447,31 @@ export class CommitTracker {
       authorEmail = await this.gitConfigEmail(repoPath);
     }
 
-    // Run git log
-    const commits = await this.gitLog(repoPath, afterTimestamp);
+    // Run git log; on main-branch scope, everything it returns is on the
+    // default branch, otherwise ask git which of the commits are.
+    const commits = await this.gitLog(
+      repoPath, afterTimestamp, mode === 'all' ? ['--all'] : [defaultBranch],
+    );
+    if (!commits) return 0; // leave the watermark so the next scan retries
+    const onDefaultBranch = mode === 'main'
+      ? new Set(commits.map((c) => c.hash))
+      : await this.gitRevList(repoPath, afterTimestamp, defaultBranch);
+    if (!onDefaultBranch) return 0;
 
     // Insert new commits
     const insertStmt = db.prepare(`
       INSERT OR IGNORE INTO commits
         (repo_path, commit_hash, commit_message, commit_type, author_name, author_email,
          is_ai_assisted, committed_at, date, files_changed, insertions, deletions,
-         parent_hashes, refs, detected_provider, attribution_source)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         parent_hashes, refs, detected_provider, attribution_source, on_default_branch)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    // Keep the scope flag of already-stored commits current (e.g. a branch
+    // commit that has since been merged into the default branch).
+    const scopeStmt = db.prepare(`
+      UPDATE commits SET on_default_branch = ?
+      WHERE repo_path = ? AND commit_hash = ? AND on_default_branch != ?
     `);
 
     // Backfill parent_hashes/refs for existing commits that lack them
@@ -437,7 +492,18 @@ export class CommitTracker {
 
     let newCount = 0;
     const insertAll = db.transaction(() => {
+      if (!sameScope) {
+        // Stored rows inside the window may come from another scope (or predate
+        // scope tracking): clear their flag and let this scan set it again.
+        // Strictly after the window's first day, so time-zone skew at the
+        // boundary never clears a row git log did not re-read.
+        db.prepare(`
+          UPDATE commits SET on_default_branch = 0 WHERE repo_path = ? AND date > ?
+        `).run(repoPath, windowStart.slice(0, 10));
+      }
+
       for (const commit of commits) {
+        const isOnDefaultBranch = onDefaultBranch.has(commit.hash) ? 1 : 0;
         const date = commit.committedAt.slice(0, 10); // "2026-03-18"
         const commitType = classifyCommitType(commit.subject);
         let detectedProvider = detectAIProvider(commit.coAuthor);
@@ -472,8 +538,10 @@ export class CommitTracker {
           commit.refs || null,
           detectedProvider,
           attributionSource,
+          isOnDefaultBranch,
         );
         if (result.changes > 0) newCount++;
+        else scopeStmt.run(isOnDefaultBranch, repoPath, commit.hash, isOnDefaultBranch);
 
         // Backfill parent_hashes for pre-existing commits
         if (result.changes === 0 && commit.parentHashes) {
@@ -494,18 +562,22 @@ export class CommitTracker {
     insertAll();
 
     // Update watermark
-    const now = new Date().toISOString();
     db.prepare(`
-      INSERT INTO tracked_repos (repo_path, last_scanned_at, last_head, author_email, discovered_from)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO tracked_repos
+        (repo_path, last_scanned_at, scan_key, scan_mode, author_email, discovered_from)
+      VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(repo_path) DO UPDATE SET
         last_scanned_at = excluded.last_scanned_at,
-        last_head = excluded.last_head,
+        scan_key = excluded.scan_key,
+        scan_mode = excluded.scan_mode,
         author_email = COALESCE(excluded.author_email, tracked_repos.author_email)
-    `).run(repoPath, now, currentHead, authorEmail, repoPath);
+    `).run(repoPath, scanStartedAt, scanKey, mode, authorEmail, repoPath);
 
     if (newCount > 0) {
       logger.info('commits', `Found ${newCount} new commits`, { repoPath });
+    }
+    // A scope change can change the counts without adding rows.
+    if (newCount > 0 || (tracked && !sameScope)) {
       this.broadcastUpdate();
     }
 
@@ -517,7 +589,7 @@ export class CommitTracker {
   getDailyStats(date?: string, provider?: string): DailyCommitStats {
     const db = getDb();
     const targetDate = date ?? todayDate();
-    const pf = commitProviderFilter(provider);
+    const pf = commitFilter(provider);
 
     // Overall totals
     const totals = db.prepare(`
@@ -579,7 +651,7 @@ export class CommitTracker {
     fillEmptyDays = true,
   ): CommitHeatmapEntry[] {
     const db = getDb();
-    const pf = commitProviderFilter(provider);
+    const pf = commitFilter(provider);
 
     const rows = db.prepare(`
       SELECT date, COUNT(*) as count,
@@ -604,7 +676,7 @@ export class CommitTracker {
 
   getStreaks(provider?: string): CommitStreakInfo {
     const db = getDb();
-    const pf = commitProviderFilter(provider);
+    const pf = commitFilter(provider);
 
     // Get all distinct dates with commits, ordered
     const dates = db.prepare(`
@@ -660,7 +732,7 @@ export class CommitTracker {
   getCadence(date?: string, provider?: string): CommitCadenceInfo {
     const db = getDb();
     const targetDate = date ?? todayDate();
-    const pf = commitProviderFilter(provider);
+    const pf = commitFilter(provider);
 
     const commits = db.prepare(`
       SELECT committed_at FROM commits
@@ -703,7 +775,7 @@ export class CommitTracker {
 
   getWeeklyTrend(provider?: string): CommitWeeklyTrend {
     const db = getDb();
-    const pf = commitProviderFilter(provider);
+    const pf = commitFilter(provider);
 
     const thisWeek = db.prepare(`
       SELECT COUNT(*) as count FROM commits
@@ -779,15 +851,40 @@ export class CommitTracker {
     return [...repoRoots];
   }
 
-  /** Quick check: get HEAD commit hash. */
-  private async gitRevParseHead(repoPath: string): Promise<string | null> {
+  /**
+   * Cheap change detector for the refs a scope reads: the default-branch tip,
+   * or a digest of every ref tip (plus HEAD) when scanning all branches, so a
+   * commit on a branch that is not checked out still triggers a scan.
+   */
+  private async gitScanKey(
+    repoPath: string,
+    mode: CommitScanMode,
+    defaultBranch: string,
+  ): Promise<string | null> {
+    try {
+      const args = mode === 'all' ? ['show-ref', '--head'] : ['rev-parse', defaultBranch];
+      const { stdout } = await execFileAsync('git', args, {
+        cwd: repoPath,
+        timeout: GIT_COMMAND_TIMEOUT_MS,
+        maxBuffer: 10 * 1024 * 1024,
+      });
+      const out = stdout.trim();
+      if (!out) return null;
+      return mode === 'all' ? createHash('sha1').update(out).digest('hex') : out;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Hashes reachable from `rev` committed after `after`, or null on git failure. */
+  private async gitRevList(repoPath: string, after: string, rev: string): Promise<Set<string> | null> {
     try {
       const { stdout } = await execFileAsync(
         'git',
-        ['rev-parse', 'HEAD'],
-        { cwd: repoPath, timeout: GIT_COMMAND_TIMEOUT_MS },
+        ['rev-list', `--after=${after}`, rev],
+        { cwd: repoPath, timeout: GIT_COMMAND_TIMEOUT_MS, maxBuffer: 10 * 1024 * 1024 },
       );
-      return stdout.trim() || null;
+      return new Set(stdout.split('\n').filter(Boolean));
     } catch {
       return null;
     }
@@ -844,23 +941,16 @@ export class CommitTracker {
     return 'HEAD';
   }
 
-  /** Run git log and parse output. */
-  private async gitLog(repoPath: string, after: string): Promise<ParsedCommit[]> {
+  /** Run git log over `revs` and parse output, or null on git failure. */
+  private async gitLog(repoPath: string, after: string, revs: string[]): Promise<ParsedCommit[] | null> {
     try {
-      const scanAll = getAppSetting('commitScanAllBranches');
-
       const args = [
         'log',
         `--format=COMMIT_START%n%H%n%P%n%d%n%s%n%an%n%ae%n%aI%n%(trailers:key=Co-authored-by,valueonly)`,
         '--shortstat',
         `--after=${after}`,
+        ...revs,
       ];
-
-      if (scanAll) {
-        args.push('--all');
-      } else {
-        args.push(await this.getDefaultBranch(repoPath));
-      }
 
       const { stdout } = await execFileAsync(
         'git',
@@ -869,7 +959,7 @@ export class CommitTracker {
       );
       return parseGitLogOutput(stdout);
     } catch {
-      return [];
+      return null;
     }
   }
 
