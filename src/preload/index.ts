@@ -40,6 +40,7 @@ import type {
   AccountProfileWithProviders,
   AuthStatusResult,
   CliAuthStatus,
+  McpServerStatus,
   MemorySnapshot,
   QuotaSnapshot,
   SlashCommandEntry,
@@ -300,6 +301,11 @@ contextBridge.exposeInMainWorld('mcode', {
 
     getMemorySnapshot: (): Promise<MemorySnapshot> =>
       typedInvoke('app:get-memory-snapshot'),
+
+    getMcpServerStatus: (): Promise<McpServerStatus> =>
+      typedInvoke('app:get-mcp-server-status'),
+
+    relaunch: (): Promise<void> => typedInvoke('app:relaunch'),
   },
 
   tasks: {

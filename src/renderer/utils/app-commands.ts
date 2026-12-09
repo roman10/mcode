@@ -1,6 +1,7 @@
 import type { AppCommand, SessionInfo } from '@shared/types';
 import { getLeaves } from 'react-mosaic-component';
 import { useLayoutStore } from '../stores/layout-store';
+import { useSettingsStore } from '../stores/settings-store';
 import { useDialogStore } from '../stores/dialog-store';
 import { sessionIdFromTileId } from './tile-id';
 import { useSessionStore } from '../stores/session-store';
@@ -140,8 +141,8 @@ export function executeAppCommand(command: AppCommand): void {
     case 'switch-sidebar-tab': {
       const store = useLayoutStore.getState();
       // If switching to the activity tab while it's hidden, make it visible first
-      if (command.tab === 'activity' && !store.showActivityTab) {
-        store.setShowActivityTab(true);
+      if (command.tab === 'activity' && !useSettingsStore.getState().settings.showActivityTab) {
+        useSettingsStore.getState().set('showActivityTab', true);
       }
       if (store.sidebarCollapsed) {
         // Panel collapsed: expand to the requested tab

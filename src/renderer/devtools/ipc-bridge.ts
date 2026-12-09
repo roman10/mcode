@@ -1,3 +1,4 @@
+import type { AppSettingName } from '@shared/app-settings';
 import {
   terminalRegistry,
   forceDisposeHiddenTile,
@@ -474,15 +475,31 @@ export function initDevtoolsBridge(): void {
         result = { ok: forceDisposeHiddenTile(sessionId) };
         break;
       }
+      case 'app-get-settings': {
+        const { useSettingsStore } = await import('../stores/settings-store');
+        // Re-read so settings main wrote directly (commits_set_scan_mode) are current.
+        await useSettingsStore.getState().load();
+        result = useSettingsStore.getState().settings;
+        break;
+      }
+      case 'app-set-setting': {
+        const { name, value } = params as { name: AppSettingName; value: unknown };
+        const { useSettingsStore } = await import('../stores/settings-store');
+        const stored = useSettingsStore.getState().set(name, value);
+        result = stored === null
+          ? { error: `Invalid value for ${name}: ${JSON.stringify(value)}` }
+          : useSettingsStore.getState().settings;
+        break;
+      }
       case 'terminal-get-preserve-scrollback': {
-        const { useTerminalStore } = await import('../stores/terminal-store');
-        result = { enabled: useTerminalStore.getState().preserveScrollback };
+        const { useSettingsStore } = await import('../stores/settings-store');
+        result = { enabled: useSettingsStore.getState().settings.terminalPreserveScrollback };
         break;
       }
       case 'terminal-set-preserve-scrollback': {
         const { enabled } = params as { enabled: boolean };
-        const { useTerminalStore } = await import('../stores/terminal-store');
-        useTerminalStore.getState().setPreserveScrollback(enabled);
+        const { useSettingsStore } = await import('../stores/settings-store');
+        useSettingsStore.getState().set('terminalPreserveScrollback', enabled);
         result = { enabled };
         break;
       }

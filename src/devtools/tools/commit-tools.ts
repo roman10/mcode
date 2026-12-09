@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getPreferenceBool, setPreferenceBool } from '../../main/preferences';
+import { getAppSetting, setAppSetting } from '../../main/preferences';
 import { localDateStr } from '../../main/trackers/date-utils';
 import type { McpServerContext } from '../types';
 
@@ -97,7 +97,7 @@ export function registerCommitTools(
     description: 'Get the current branch scan mode. Returns whether all branches are scanned (true) or only the default/main branch (false).',
     annotations: { readOnlyHint: true },
   }, async () => {
-    const scanAllBranches = getPreferenceBool('commitScanAllBranches', false);
+    const scanAllBranches = getAppSetting('commitScanAllBranches');
     return {
       content: [{ type: 'text', text: JSON.stringify({ scanAllBranches }, null, 2) }],
     };
@@ -110,7 +110,9 @@ export function registerCommitTools(
     },
     annotations: { readOnlyHint: false },
   }, async ({ scanAllBranches }) => {
-    setPreferenceBool('commitScanAllBranches', scanAllBranches);
+    // The commit tracker rescans on this preference change; awaiting scanAll
+    // joins that scan so the returned total reflects the new scope.
+    setAppSetting('commitScanAllBranches', scanAllBranches);
     await ctx.commitTracker.scanAll();
     const stats = ctx.commitTracker.getDailyStats();
     return {

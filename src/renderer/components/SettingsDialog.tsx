@@ -1,8 +1,16 @@
 import { useEffect, useState } from 'react';
-import { useEditorStore } from '../stores/editor-store';
-import { useLayoutStore } from '../stores/layout-store';
-import { useTerminalStore } from '../stores/terminal-store';
+import { SCROLLBACK_PRESETS } from '@shared/constants';
+import { TERMINAL_FONT_SIZE_MAX, TERMINAL_FONT_SIZE_MIN } from '@shared/app-settings';
+import type { McpServerStatus } from '@shared/types';
+import { useSettingsStore } from '../stores/settings-store';
 import Dialog from './shared/Dialog';
+import SegmentedControl from './shared/SegmentedControl';
+import Switch from './shared/Switch';
+import McpServerStatusLine from './Settings/McpServerStatusLine';
+import SettingRow from './Settings/SettingRow';
+import SettingsSection from './Settings/SettingsSection';
+import StatusChip from './Settings/StatusChip';
+import UpdateStatus from './Settings/UpdateStatus';
 
 interface SettingsDialogProps {
   open: boolean;
@@ -11,304 +19,238 @@ interface SettingsDialogProps {
 
 function SettingsDialog({ open, onOpenChange }: SettingsDialogProps): React.JSX.Element {
   const [preventSleep, setPreventSleep] = useState(true);
-  const [scanAllBranches, setScanAllBranches] = useState(false);
-  const [mcpServerEnabled, setMcpServerEnabled] = useState(false);
-  const vimEnabled = useEditorStore((s) => s.vimEnabled);
-  const setVimEnabled = useEditorStore((s) => s.setVimEnabled);
-  const preserveScrollback = useTerminalStore((s) => s.preserveScrollback);
-  const setPreserveScrollback = useTerminalStore((s) => s.setPreserveScrollback);
-  const showActivityTab = useLayoutStore((s) => s.showActivityTab);
-  const setShowActivityTab = useLayoutStore((s) => s.setShowActivityTab);
-  const kanbanProjectSwitcher = useLayoutStore((s) => s.kanbanProjectSwitcher);
-  const setKanbanProjectSwitcher = useLayoutStore((s) => s.setKanbanProjectSwitcher);
-  const kanbanShowTerminals = useLayoutStore((s) => s.kanbanShowTerminals);
-  const setKanbanShowTerminals = useLayoutStore((s) => s.setKanbanShowTerminals);
+  const [sleepBlocking, setSleepBlocking] = useState(false);
+  const [mcpStatus, setMcpStatus] = useState<McpServerStatus | null>(null);
+  const [version, setVersion] = useState('');
+
+  const settings = useSettingsStore((s) => s.settings);
+  const setSetting = useSettingsStore((s) => s.set);
 
   useEffect(() => {
     if (!open) return;
-    window.mcode.preferences
+    const { preferences, app } = window.mcode;
+    // Main writes some settings directly (e.g. commits_set_scan_mode), so
+    // re-read the stored values rather than trust the startup snapshot.
+    useSettingsStore.getState().load().catch(() => {});
+    preferences
       .getSleepStatus()
-      .then((status) => setPreventSleep(status.enabled))
+      .then((status) => {
+        setPreventSleep(status.enabled);
+        setSleepBlocking(status.blocking);
+      })
       .catch(() => {});
-    window.mcode.preferences
-      .get('commitScanAllBranches')
-      .then((val) => setScanAllBranches(val === 'true'))
-      .catch(() => {});
-    window.mcode.preferences
-      .get('mcpServerEnabled')
-      .then((val) => setMcpServerEnabled(val === 'true'))
-      .catch(() => {});
+    app.getMcpServerStatus().then(setMcpStatus).catch(() => {});
+    app.getVersion().then(setVersion).catch(() => {});
   }, [open]);
 
-  const handleToggle = (): void => {
-    const newValue = !preventSleep;
-    setPreventSleep(newValue);
-    window.mcode.preferences.setPreventSleep(newValue).catch(() => {
-      setPreventSleep(!newValue);
-    });
+  const handlePreventSleep = (next: boolean): void => {
+    setPreventSleep(next);
+    window.mcode.preferences
+      .setPreventSleep(next)
+      .then(() => window.mcode.preferences.getSleepStatus())
+      .then((status) => setSleepBlocking(status.blocking))
+      .catch(() => setPreventSleep(!next));
   };
 
-  const handleMcpServerToggle = (): void => {
-    const newValue = !mcpServerEnabled;
-    setMcpServerEnabled(newValue);
-    window.mcode.preferences
-      .set('mcpServerEnabled', String(newValue))
-      .catch(() => setMcpServerEnabled(!newValue));
-  };
-
-  const handleScanAllBranchesToggle = (): void => {
-    const newValue = !scanAllBranches;
-    setScanAllBranches(newValue);
-    window.mcode.preferences
-      .set('commitScanAllBranches', String(newValue))
-      .then(() => window.mcode.commits.refresh())
-      .catch(() => setScanAllBranches(!newValue));
-  };
+  const fontSize = settings.terminalFontSize;
 
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title="Settings"
-      width="w-[380px]"
+      width="w-[600px]"
       className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
     >
-      {/* General */}
-      <div>
-        <h3 className="text-text-secondary text-xs font-medium uppercase tracking-wide mb-3">
-          General
-        </h3>
-
-        <label className="flex items-center justify-between cursor-pointer group">
-          <div className="flex-1 mr-3">
-            <div className="text-sm text-text-primary">
-              Prevent sleep while sessions are active
-            </div>
-            <div className="text-xs text-text-muted mt-0.5">
-              Keeps your computer awake while Claude sessions are running. Screen dimming is
-              unaffected.
-            </div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={preventSleep}
-            onClick={handleToggle}
-            className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors ${
-              preventSleep ? 'bg-accent' : 'bg-bg-primary'
-            }`}
-          >
-            <span
-              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-text-primary shadow-sm transition-transform ${
-                preventSleep ? 'translate-x-4' : 'translate-x-0'
-              }`}
+      <SettingsSection title="Sessions">
+        <SettingRow
+          title="Prevent sleep while agents are running"
+          description="Keeps your Mac awake while any agent session is working. The screen can still dim."
+          control={(id) => <Switch id={id} checked={preventSleep} onChange={handlePreventSleep} />}
+        >
+          {preventSleep && (
+            <StatusChip tone={sleepBlocking ? 'ok' : 'idle'}>
+              {sleepBlocking ? 'Keeping your Mac awake now' : 'Idle — no agent is working'}
+            </StatusChip>
+          )}
+        </SettingRow>
+        <SettingRow
+          title="Ask before closing with running sessions"
+          description="Closing the window leaves agent sessions running in the background; this asks first."
+          control={(id) => (
+            <Switch
+              id={id}
+              checked={settings.confirmCloseWithSessions}
+              onChange={(v) => setSetting('confirmCloseWithSessions', v)}
             />
-          </button>
-        </label>
-      </div>
+          )}
+        />
+      </SettingsSection>
 
-      {/* Commit Tracking */}
-      <div className="mt-4">
-        <h3 className="text-text-secondary text-xs font-medium uppercase tracking-wide mb-3">
-          Commit Tracking
-        </h3>
-
-        <label className="flex items-center justify-between cursor-pointer group">
-          <div className="flex-1 mr-3">
-            <div className="text-sm text-text-primary">Scan all branches</div>
-            <div className="text-xs text-text-muted mt-0.5">
-              When off, only commits on the main branch are tracked. Turn on to include commits
-              from all branches.
-            </div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={scanAllBranches}
-            onClick={handleScanAllBranchesToggle}
-            className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors ${
-              scanAllBranches ? 'bg-accent' : 'bg-bg-primary'
-            }`}
-          >
-            <span
-              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-text-primary shadow-sm transition-transform ${
-                scanAllBranches ? 'translate-x-4' : 'translate-x-0'
-              }`}
+      <SettingsSection title="Notifications">
+        <SettingRow
+          title="Notify when a session needs you"
+          description="Shows a macOS notification when an agent waits for a permission, plan or answer while mcode is in the background."
+          control={(id) => (
+            <Switch
+              id={id}
+              checked={settings.notifyOnAttention}
+              onChange={(v) => setSetting('notifyOnAttention', v)}
             />
-          </button>
-        </label>
-      </div>
+          )}
+        />
+        <SettingRow
+          title="Show count on Dock icon"
+          description="Number of sessions waiting for you."
+          control={(id) => (
+            <Switch id={id} checked={settings.dockBadge} onChange={(v) => setSetting('dockBadge', v)} />
+          )}
+        />
+      </SettingsSection>
 
-      {/* Editor */}
-      <div className="mt-4">
-        <h3 className="text-text-secondary text-xs font-medium uppercase tracking-wide mb-3">
-          Editor
-        </h3>
-
-        <label className="flex items-center justify-between cursor-pointer group">
-          <div className="flex-1 mr-3">
-            <div className="text-sm text-text-primary">Vim keybindings</div>
-            <div className="text-xs text-text-muted mt-0.5">
-              Enable vim keybindings in the file viewer with full editing support. Use :w to save
-              and :q to close.
+      <SettingsSection title="Terminal">
+        <SettingRow
+          title="Font size"
+          description="For every terminal. ⌘+ and ⌘− zoom one terminal; ⌘0 resets it to this size."
+          control={(id) => (
+            <div className="inline-flex items-center rounded-md border border-border-default bg-bg-primary text-sm">
+              <button
+                type="button"
+                aria-label="Decrease font size"
+                disabled={fontSize <= TERMINAL_FONT_SIZE_MIN}
+                onClick={() => setSetting('terminalFontSize', fontSize - 1)}
+                className="px-2.5 py-0.5 text-text-secondary hover:text-text-primary disabled:opacity-40"
+              >
+                −
+              </button>
+              <output
+                id={id}
+                aria-live="polite"
+                className="min-w-[52px] border-x border-border-default px-2 py-0.5 text-center text-text-primary tabular-nums"
+              >
+                {fontSize} px
+              </output>
+              <button
+                type="button"
+                aria-label="Increase font size"
+                disabled={fontSize >= TERMINAL_FONT_SIZE_MAX}
+                onClick={() => setSetting('terminalFontSize', fontSize + 1)}
+                className="px-2.5 py-0.5 text-text-secondary hover:text-text-primary disabled:opacity-40"
+              >
+                +
+              </button>
             </div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={vimEnabled}
-            onClick={() => setVimEnabled(!vimEnabled)}
-            className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors ${
-              vimEnabled ? 'bg-accent' : 'bg-bg-primary'
-            }`}
-          >
-            <span
-              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-text-primary shadow-sm transition-transform ${
-                vimEnabled ? 'translate-x-4' : 'translate-x-0'
-              }`}
+          )}
+        />
+        <SettingRow
+          title="Default scrollback"
+          description="Lines each terminal keeps. Override one session from its right-click menu."
+          control={(id) => (
+            <select
+              id={id}
+              className="rounded border border-border-default bg-bg-primary px-2 py-1 text-sm text-text-primary"
+              value={settings.defaultScrollbackLines}
+              onChange={(e) => setSetting('defaultScrollbackLines', Number(e.target.value))}
+            >
+              {SCROLLBACK_PRESETS.map((v) => (
+                <option key={v} value={v}>
+                  {v.toLocaleString()} lines
+                </option>
+              ))}
+            </select>
+          )}
+        />
+        <SettingRow
+          title="Keep scrollback when agents redraw"
+          description="Keeps history when Claude Code, Codex or Copilot redraw their screen. Can leave stray fragments on screen, so it is off by default."
+          control={(id) => (
+            <Switch
+              id={id}
+              checked={settings.terminalPreserveScrollback}
+              onChange={(v) => setSetting('terminalPreserveScrollback', v)}
             />
-          </button>
-        </label>
-      </div>
+          )}
+        />
+      </SettingsSection>
 
-      {/* Terminal */}
-      <div className="mt-4">
-        <h3 className="text-text-secondary text-xs font-medium uppercase tracking-wide mb-3">
-          Terminal
-        </h3>
-
-        <label className="flex items-center justify-between cursor-pointer group">
-          <div className="flex-1 mr-3">
-            <div className="text-sm text-text-primary">Preserve scrollback during TUI redraws</div>
-            <div className="text-xs text-text-muted mt-0.5">
-              Keep terminal history when CLI tools (Claude Code, Codex, Copilot) redraw their
-              interfaces. Off by default because the suppression can leave rendering fragments —
-              turn on if you rely on long scrollback inside agent sessions.
-            </div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={preserveScrollback}
-            onClick={() => setPreserveScrollback(!preserveScrollback)}
-            className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors ${
-              preserveScrollback ? 'bg-accent' : 'bg-bg-primary'
-            }`}
-          >
-            <span
-              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-text-primary shadow-sm transition-transform ${
-                preserveScrollback ? 'translate-x-4' : 'translate-x-0'
-              }`}
+      <SettingsSection title="Editor">
+        <SettingRow
+          title="Vim keybindings"
+          description="In the file viewer. :w saves, :q closes."
+          control={(id) => (
+            <Switch
+              id={id}
+              checked={settings.editorVimEnabled}
+              onChange={(v) => setSetting('editorVimEnabled', v)}
             />
-          </button>
-        </label>
-      </div>
+          )}
+        />
+      </SettingsSection>
 
-      <div className="mt-4">
-        <h3 className="text-text-secondary text-xs font-medium uppercase tracking-wide mb-3">Kanban</h3>
-        <label className="flex items-center justify-between gap-3 text-sm text-text-primary">
-          Project switcher
-          <select
-            className="rounded border border-border-default bg-bg-primary px-2 py-1 text-sm text-text-primary"
-            value={kanbanProjectSwitcher}
-            onChange={(event) => setKanbanProjectSwitcher(event.target.value === 'tabs' ? 'tabs' : 'dropdown')}
-          >
-            <option value="dropdown">Dropdown</option>
-            <option value="tabs">Tabs</option>
-          </select>
-        </label>
-
-        <label className="mt-3 flex items-center justify-between cursor-pointer group">
-          <div className="flex-1 mr-3">
-            <div className="text-sm text-text-primary">Show terminal sessions</div>
-            <div className="text-xs text-text-muted mt-0.5">
-              Include plain shell terminals on the board. Off by default: terminals have no agent
-              status to track and already live in the bottom panel.
-            </div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={kanbanShowTerminals}
-            onClick={() => setKanbanShowTerminals(!kanbanShowTerminals)}
-            className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors ${
-              kanbanShowTerminals ? 'bg-accent' : 'bg-bg-primary'
-            }`}
-          >
-            <span
-              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-text-primary shadow-sm transition-transform ${
-                kanbanShowTerminals ? 'translate-x-4' : 'translate-x-0'
-              }`}
+      <SettingsSection title="Layout">
+        <SettingRow
+          title="Kanban project switcher"
+          description="How the Kanban view picks a project."
+          control={(id) => (
+            <SegmentedControl
+              id={id}
+              label="Kanban project switcher"
+              value={settings.kanbanProjectSwitcher}
+              onChange={(v) => setSetting('kanbanProjectSwitcher', v)}
+              options={[
+                { value: 'dropdown', label: 'Dropdown' },
+                { value: 'tabs', label: 'Tabs' },
+              ]}
             />
-          </button>
-        </label>
-      </div>
-
-      {/* Sidebar */}
-      <div className="mt-4">
-        <h3 className="text-text-secondary text-xs font-medium uppercase tracking-wide mb-3">
-          Sidebar
-        </h3>
-
-        <label className="flex items-center justify-between cursor-pointer group">
-          <div className="flex-1 mr-3">
-            <div className="text-sm text-text-primary">Show Activity tab</div>
-            <div className="text-xs text-text-muted mt-0.5">
-              Display the Activity tab in the sidebar for viewing Claude Code hook events.
-            </div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={showActivityTab}
-            onClick={() => setShowActivityTab(!showActivityTab)}
-            className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors ${
-              showActivityTab ? 'bg-accent' : 'bg-bg-primary'
-            }`}
-          >
-            <span
-              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-text-primary shadow-sm transition-transform ${
-                showActivityTab ? 'translate-x-4' : 'translate-x-0'
-              }`}
+          )}
+        />
+        <SettingRow
+          title="Show Activity tab"
+          description="Sidebar tab listing Claude Code hook events."
+          control={(id) => (
+            <Switch
+              id={id}
+              checked={settings.showActivityTab}
+              onChange={(v) => setSetting('showActivityTab', v)}
             />
-          </button>
-        </label>
-      </div>
-
-      {/* Advanced */}
-      <div className="mt-4">
-        <h3 className="text-text-secondary text-xs font-medium uppercase tracking-wide mb-3">
-          Advanced
-        </h3>
-
-        <label className="flex items-center justify-between cursor-pointer group">
-          <div className="flex-1 mr-3">
-            <div className="text-sm text-text-primary">MCP server</div>
-            <div className="text-xs text-text-muted mt-0.5">
-              Expose an MCP server on localhost:7532 so external tools and agents can control
-              mcode programmatically. Requires restart to take effect.
-            </div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={mcpServerEnabled}
-            onClick={handleMcpServerToggle}
-            className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors ${
-              mcpServerEnabled ? 'bg-accent' : 'bg-bg-primary'
-            }`}
-          >
-            <span
-              className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-text-primary shadow-sm transition-transform ${
-                mcpServerEnabled ? 'translate-x-4' : 'translate-x-0'
-              }`}
+          )}
+        />
+        <SettingRow
+          title="Commits counted"
+          description="Which commits the stats and heatmap include."
+          control={(id) => (
+            <SegmentedControl
+              id={id}
+              label="Commits counted"
+              value={settings.commitScanAllBranches ? 'all' : 'main'}
+              onChange={(v) => setSetting('commitScanAllBranches', v === 'all')}
+              options={[
+                { value: 'main', label: 'Main branch' },
+                { value: 'all', label: 'All branches' },
+              ]}
             />
-          </button>
-        </label>
-      </div>
+          )}
+        />
+      </SettingsSection>
 
-      {/* Actions */}
-      <div className="flex justify-end mt-6">
+      <SettingsSection title="Integrations">
+        <SettingRow
+          title="MCP server"
+          description="Lets external agents and tools control mcode over localhost."
+          control={(id) => (
+            <Switch
+              id={id}
+              checked={settings.mcpServerEnabled}
+              onChange={(v) => setSetting('mcpServerEnabled', v)}
+            />
+          )}
+        >
+          <McpServerStatusLine enabled={settings.mcpServerEnabled} status={mcpStatus} />
+        </SettingRow>
+      </SettingsSection>
+
+      <div className="flex items-center justify-between mt-4 pt-3 border-t border-border-subtle">
+        <UpdateStatus version={version} />
         <button
           type="button"
           className="inline-flex items-center px-4 py-2 text-sm text-text-secondary hover:text-text-primary transition-colors"

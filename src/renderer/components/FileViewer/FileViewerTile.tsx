@@ -8,6 +8,7 @@ import { Prec, type Extension } from '@codemirror/state';
 import { vim, Vim } from '@replit/codemirror-vim';
 import { useLayoutStore } from '../../stores/layout-store';
 import { isDirty, useEditorStore } from '../../stores/editor-store';
+import { useSettingsStore } from '../../stores/settings-store';
 import Tooltip from '../shared/Tooltip';
 import TileMaximizeButton from '../Layout/TileMaximizeButton';
 import { mcodeEditorExtension, hideCursorExtension, vimPanelTheme } from '../../styles/editor-theme';
@@ -62,7 +63,7 @@ function FileViewerTile({ absolutePath }: FileViewerTileProps): React.JSX.Elemen
   const editor = useEditorStore((state) => state.documents.get(absolutePath));
   const viewMode = useLayoutStore((state) => state.viewMode);
   const [langExtension, setLangExtension] = useState<Extension | null>(null);
-  const vimEnabled = useEditorStore((s) => s.vimEnabled);
+  const vimEnabled = useSettingsStore((s) => s.settings.editorVimEnabled);
   const editorViewRef = useRef<EditorView | null>(null);
 
   const filename = useMemo(() => {

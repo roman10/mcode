@@ -20,7 +20,8 @@ import { SleepBlocker } from './sleep-blocker';
 import { FileLister } from './file-lister';
 import { FileSearch } from './file-search';
 import { AutoUpdater } from './auto-updater';
-import { getPreferenceBool } from './preferences';
+import { getAppSetting, onPreferenceChange } from './preferences';
+import { APP_SETTINGS } from '../shared/app-settings';
 import { startHookServer, stopHookServer } from './hooks/hook-server';
 import { reconcileOnStartup, cleanupOnQuit } from './hooks/hook-config';
 import { codexHookBridge } from './hooks/codex-hook-config';
@@ -59,7 +60,7 @@ import {
   PERMISSION_HOLD_MAX_MS,
   PERMISSION_INPUT_MAX_BYTES,
 } from '../shared/constants';
-import type { HookRuntimeInfo, AppCommand } from '../shared/types';
+import type { HookRuntimeInfo, AppCommand, McpServerStatus } from '../shared/types';
 
 // Isolate dev data from production: separate userData/logs directory
 if (!app.isPackaged) {
@@ -251,6 +252,9 @@ async function initializeHookSystem(): Promise<void> {
 // confirmation before quitAndInstall.
 let isQuitting = false;
 
+// Reported to Settings → Integrations via app:get-mcp-server-status.
+let mcpServerStatus: McpServerStatus = { state: 'off', port: null, devMode: is.dev };
+
 app.whenReady().then(async () => {
   app.on('browser-window-created', (_, window) => {
     // Custom shortcut handler that blocks Cmd+R reload in production
@@ -427,6 +431,7 @@ app.whenReady().then(async () => {
     brokerClient,
     getMainWindow: () => mainWindow,
     markQuitting: () => { isQuitting = true; },
+    getMcpServerStatus: () => mcpServerStatus,
   });
   registerHookIpc(sessionManager, () => hookRuntimeInfo);
   registerPermissionIpc(permissionService);
@@ -449,6 +454,7 @@ app.whenReady().then(async () => {
   let forceClose = false;
   mainWindow.on('close', (e) => {
     if (isQuitting || forceClose) return;
+    if (!getAppSetting('confirmCloseWithSessions')) return;
 
     const counts = sessionManager.activeSessionCounts();
     if (counts.agent === 0) return; // terminal-only or nothing — close silently
@@ -458,13 +464,13 @@ app.whenReady().then(async () => {
     const n = counts.agent;
     const detail =
       counts.terminal > 0
-        ? `Claude sessions will continue running in the background. ${counts.terminal} terminal session${counts.terminal === 1 ? '' : 's'} will be closed. You can reopen the app to reconnect.`
-        : 'Claude sessions will continue running in the background. You can reopen the app to reconnect.';
+        ? `Agent sessions will continue running in the background. ${counts.terminal} terminal session${counts.terminal === 1 ? '' : 's'} will be closed. You can reopen the app to reconnect.`
+        : 'Agent sessions will continue running in the background. You can reopen the app to reconnect.';
 
     dialog
       .showMessageBox(mainWindow!, {
         type: 'question',
-        message: `${n} Claude session${n === 1 ? ' is' : 's are'} still running`,
+        message: `${n} agent session${n === 1 ? ' is' : 's are'} still running`,
         detail,
         buttons: ['Close Window  ↵', 'Cancel  ⎋'],
         defaultId: 0,
@@ -510,12 +516,17 @@ app.whenReady().then(async () => {
   // broadcastSessionUpdate path.
   let lastDockBadge = -1;
   const syncDockBadge = (): void => {
-    const count = sessionManager.countSessionsByAttentionLevel('action');
+    const count = getAppSetting('dockBadge')
+      ? sessionManager.countSessionsByAttentionLevel('action')
+      : 0;
     if (count === lastDockBadge) return;
     lastDockBadge = count;
     app.dock?.setBadge(count > 0 ? String(count) : '');
   };
   sessionManager.onSessionsChanged(syncDockBadge);
+  onPreferenceChange((key) => {
+    if (key === APP_SETTINGS.dockBadge.key) syncDockBadge();
+  });
   syncDockBadge();
 
   // Periodic cleanup: prune old hook events + stale file watermarks
@@ -526,10 +537,11 @@ app.whenReady().then(async () => {
     tokenTracker.pruneStaleTrackedFiles();
   }, HOOK_PRUNE_INTERVAL_MS);
 
-  const mcpEnabled = is.dev || getPreferenceBool('mcpServerEnabled', false);
+  const mcpEnabled = is.dev || getAppSetting('mcpServerEnabled');
   if (mcpEnabled) {
+    mcpServerStatus = { state: 'starting', port: null, devMode: is.dev };
     import('../devtools/mcp-server').then(({ startMcpServer }) => {
-      startMcpServer({
+      return startMcpServer({
         mainWindow: mainWindow!,
         ptyManager: brokerClient,
         sessionManager,
@@ -546,7 +558,17 @@ app.whenReady().then(async () => {
         accountManager,
         mode: is.dev ? 'dev' : 'production',
       });
-    });
+    }).then(
+      (port) => { mcpServerStatus = { state: 'running', port, devMode: is.dev }; },
+      (err: unknown) => {
+        mcpServerStatus = {
+          state: 'error',
+          port: null,
+          error: err instanceof Error ? err.message : String(err),
+          devMode: is.dev,
+        };
+      },
+    );
   }
 
   app.on('activate', () => {

@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import KanbanFilePanel from '../../../../src/renderer/components/Kanban/KanbanFilePanel';
 import { useEditorStore } from '../../../../src/renderer/stores/editor-store';
 import { useLayoutStore } from '../../../../src/renderer/stores/layout-store';
+import { useSettingsStore } from '../../../../src/renderer/stores/settings-store';
+import { defaultAppSettings } from '../../../../src/shared/app-settings';
 import type { FileSaveResult } from '../../../../src/shared/types';
 
 vi.mock('@uiw/react-codemirror', () => ({
@@ -38,7 +40,8 @@ beforeEach(() => {
   });
   vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(copy);
   read.mockImplementation(async (_cwd, filename) => ({ content: filename, language: '', version: filename }));
-  useEditorStore.setState({ documents: new Map(), vimEnabled: true });
+  useEditorStore.setState({ documents: new Map() });
+  useSettingsStore.setState({ settings: { ...defaultAppSettings(), editorVimEnabled: true } });
   useLayoutStore.setState({
     viewMode: 'kanban',
     mosaicTree: null,

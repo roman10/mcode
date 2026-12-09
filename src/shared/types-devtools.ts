@@ -50,3 +50,13 @@ export interface HmrEvent {
   type: string;
   timestamp: number;
 }
+
+/** Live state of mcode's own MCP server (Settings → Integrations). */
+export interface McpServerStatus {
+  /** off: not started this run; running: listening on `port`; error: listen failed. */
+  state: 'off' | 'starting' | 'running' | 'error';
+  port: number | null;
+  error?: string;
+  /** Dev builds always start the server regardless of the preference. */
+  devMode: boolean;
+}
