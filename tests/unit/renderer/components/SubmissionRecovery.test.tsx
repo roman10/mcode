@@ -20,6 +20,7 @@ beforeEach(() => {
   vi.stubGlobal('mcode', {
     accounts: { list: vi.fn(async () => []) },
     sessions: { getLastDefaults: vi.fn(async () => null) },
+    preferences: { get: vi.fn(async () => null), set: vi.fn(async () => undefined) },
   });
 });
 

@@ -3,9 +3,16 @@ import Dialog from '../shared/Dialog';
 import { useDialogSubmission } from '../../hooks/useDialogSubmission';
 import { AGENT_SESSION_TYPES, getAgentDefinition, type AgentSessionType } from '@shared/session-agents';
 import type { AccountProfileWithProviders, SessionCreateInput } from '@shared/types';
-import { AGENT_PERMISSION_MODES, DEFAULT_AGENT_PERMISSION_MODE, EFFORT_LEVELS, PERMISSION_MODE_LABELS, type EffortLevel, type PermissionMode } from '@shared/constants';
+import { AGENT_PERMISSION_MODES, EFFORT_LEVELS, PERMISSION_MODE_LABELS, type EffortLevel, type PermissionMode } from '@shared/constants';
+
+import { pickDialogPermissionMode, rememberedPermissionModeKey } from '../../utils/new-session-permission-mode';
 
 const isMac = navigator.userAgent.includes('Mac');
+
+/** The dialog's own last permission choice for an agent (null when never chosen). */
+function loadRememberedPermissionMode(sessionType: string): Promise<string | null> {
+  return window.mcode.preferences.get(rememberedPermissionModeKey(sessionType)).catch(() => null);
+}
 
 interface NewSessionDialogProps {
   open: boolean;
@@ -50,7 +57,8 @@ function NewSessionDialog({
       Promise.all([
         window.mcode.sessions.getLastDefaults(agentType),
         window.mcode.accounts.list(),
-      ]).then(([defaults, list]) => {
+        loadRememberedPermissionMode(agentType),
+      ]).then(([defaults, list, rememberedMode]) => {
         justOpenedRef.current = false;
         setAccounts(list);
         const defaultAccount = list.find((a) => a.isDefault);
@@ -60,20 +68,11 @@ function NewSessionDialog({
         } else {
           setSelectedAccountId(defaultAccount?.accountId ?? '');
         }
-        const validModes = AGENT_PERMISSION_MODES[agentType];
+        setPermissionMode(pickDialogPermissionMode(agentType, rememberedMode, defaults?.permissionMode));
         if (defaults) {
           setCwd(defaults.cwd);
-          if (defaults.permissionMode && validModes?.includes(defaults.permissionMode as PermissionMode)) {
-            setPermissionMode(defaults.permissionMode);
-          } else {
-            const fallback = DEFAULT_AGENT_PERMISSION_MODE[agentType];
-            setPermissionMode(fallback && validModes?.includes(fallback) ? fallback : '');
-          }
           if (defaults.effort) setEffort(defaults.effort);
           setEnableAutoMode(defaults.enableAutoMode === true);
-        } else {
-          const fallback = DEFAULT_AGENT_PERMISSION_MODE[agentType];
-          setPermissionMode(fallback && validModes?.includes(fallback) ? fallback : '');
         }
       });
     }
@@ -88,14 +87,11 @@ function NewSessionDialog({
       justOpenedRef.current = false;
       return; // Skip — dialog-open effect already loaded defaults for this agent
     }
-    window.mcode.sessions.getLastDefaults(sessionType).then((defaults) => {
-      const validModes = AGENT_PERMISSION_MODES[sessionType];
-      if (defaults?.permissionMode && validModes?.includes(defaults.permissionMode as PermissionMode)) {
-        setPermissionMode(defaults.permissionMode);
-      } else {
-        const fallback = DEFAULT_AGENT_PERMISSION_MODE[sessionType];
-        setPermissionMode(fallback && validModes?.includes(fallback) ? fallback : '');
-      }
+    Promise.all([
+      window.mcode.sessions.getLastDefaults(sessionType),
+      loadRememberedPermissionMode(sessionType),
+    ]).then(([defaults, rememberedMode]) => {
+      setPermissionMode(pickDialogPermissionMode(sessionType, rememberedMode, defaults?.permissionMode));
       if (defaults?.cwd) setCwd(defaults.cwd);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,18 +113,26 @@ function NewSessionDialog({
       ? selectedAccountId : undefined;
 
     void submit(
-      () => onCreate({
-        cwd: cwd.trim(),
-        label: label.trim() || undefined,
-        permissionMode: permissionMode || undefined,
-        accountId,
-        sessionType,
-        ...(isClaude && {
-          effort: effort || undefined,
-          enableAutoMode,
-          worktree: useWorktree ? worktreeName.trim() : undefined,
-        }),
-      }),
+      async () => {
+        await onCreate({
+          cwd: cwd.trim(),
+          label: label.trim() || undefined,
+          permissionMode: permissionMode || undefined,
+          accountId,
+          sessionType,
+          ...(isClaude && {
+            effort: effort || undefined,
+            enableAutoMode,
+            worktree: useWorktree ? worktreeName.trim() : undefined,
+          }),
+        });
+        // Remember this agent's permission choice (including "CLI setting") for next time.
+        if (agentModes) {
+          window.mcode.preferences
+            .set(rememberedPermissionModeKey(sessionType), permissionMode)
+            .catch(() => {});
+        }
+      },
       'Could not create the session. Try again.',
     );
   };
@@ -220,6 +224,7 @@ function NewSessionDialog({
                 Permission mode
               </label>
               <select
+                aria-label="Permission mode"
                 className="w-full bg-bg-primary text-text-primary text-sm px-3 py-2 border border-border-default rounded focus:border-border-focus outline-none"
                 value={permissionMode}
                 onChange={(e) => {
