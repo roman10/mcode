@@ -2,6 +2,20 @@
 
 All notable changes to mcode are documented here.
 
+## [0.2.12] — 2026-12-08
+
+### New Features
+
+- Reorganized Settings and added controls for notifications, Dock badges, close confirmations, and terminal defaults. The Settings footer now shows update status and lets you check for updates.
+- The New Session dialog remembers the last permission mode chosen for each agent. Plain terminal sessions are hidden from Kanban by default.
+
+### Bug Fixes
+
+- Selecting a Kanban card keeps its attention indicator until you open it. Pending Claude questions stay visible while subagents work and after attention is cleared.
+- Restore terminal modes when replaying truncated output, so mouse scrolling works after reopening a session from Kanban.
+- Recover terminal rendering after wake even if the terminal was hidden. Keep file search from scanning the entire home directory.
+- Apply the “Commits counted” scope setting when switching in either direction.
+
 ## [0.2.11] — 2026-12-08
 
 ### New Features
