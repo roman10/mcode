@@ -69,13 +69,60 @@ describe('useTerminalAtlasRecovery / installAtlasRecoveryListeners', () => {
     expect(requestRecreateAllWebgl).toHaveBeenCalledTimes(1);
   });
 
-  it('app:wake is a no-op while document.hidden — visibility effect heals on reveal', () => {
+  function setHidden(hidden: boolean): void {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+  }
+
+  it('app:wake while document.hidden defers the recreate until the window is revealed', () => {
     vi.useFakeTimers();
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    setHidden(true);
     teardown = installAtlasRecoveryListeners();
     wake.fire();
     vi.advanceTimersByTime(WAKE_DEBOUNCE_MS * 5);
 
+    // No GL work while hidden...
+    expect(requestRecreateAllWebgl).not.toHaveBeenCalled();
+
+    // ...but the dead contexts still need recreating once the user can see them.
+    setHidden(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(WAKE_DEBOUNCE_MS);
+    expect(requestRecreateAllWebgl).toHaveBeenCalledTimes(1);
+
+    // The deferred recovery is one-shot: later reveals without a wake do nothing.
+    setHidden(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    setHidden(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(WAKE_DEBOUNCE_MS * 5);
+    expect(requestRecreateAllWebgl).toHaveBeenCalledTimes(1);
+  });
+
+  it('a window hidden during the wake debounce defers the recreate until reveal', () => {
+    vi.useFakeTimers();
+    teardown = installAtlasRecoveryListeners();
+    wake.fire();
+    setHidden(true);
+    vi.advanceTimersByTime(WAKE_DEBOUNCE_MS * 5);
+    expect(requestRecreateAllWebgl).not.toHaveBeenCalled();
+
+    setHidden(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(WAKE_DEBOUNCE_MS);
+    expect(requestRecreateAllWebgl).toHaveBeenCalledTimes(1);
+  });
+
+  it('teardown removes the deferred-reveal listener', () => {
+    vi.useFakeTimers();
+    setHidden(true);
+    teardown = installAtlasRecoveryListeners();
+    wake.fire();
+    teardown();
+    teardown = null;
+
+    setHidden(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(WAKE_DEBOUNCE_MS * 5);
     expect(requestRecreateAllWebgl).not.toHaveBeenCalled();
   });
 
@@ -91,7 +138,7 @@ describe('useTerminalAtlasRecovery / installAtlasRecoveryListeners', () => {
     expect(requestRecreateAllWebgl).toHaveBeenCalledTimes(1);
   });
 
-  it('does not clear atlases on window focus or visibilitychange (private atlases — no shared atlas to sweep)', () => {
+  it('does not recreate on window focus or visibilitychange without a preceding wake', () => {
     teardown = installAtlasRecoveryListeners();
 
     window.dispatchEvent(new Event('focus'));

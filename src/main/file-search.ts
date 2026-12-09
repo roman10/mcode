@@ -1,7 +1,7 @@
 import { spawn, execFile } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, userInfo } from 'node:os';
 import { promisify } from 'node:util';
 import { basename } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -31,6 +31,22 @@ function findRgPath(): string {
   const bundled = resolveRgPath();
   if (bundled) return bundled;
   return 'rg'; // rely on system PATH
+}
+
+/**
+ * Home directories never to search recursively: $HOME and the OS account's
+ * home. They differ when mcode is launched from a shell whose HOME is
+ * overridden (e.g. a multi-account agent session), and a search rooted at the
+ * real home would crawl the user's entire home folder.
+ */
+function homeDirectories(): Set<string> {
+  const homes = new Set([homedir()]);
+  try {
+    homes.add(userInfo().homedir);
+  } catch {
+    // userInfo() throws when the uid has no passwd entry; $HOME is all we have.
+  }
+  return homes;
 }
 
 export class FileSearch {
@@ -73,8 +89,8 @@ export class FileSearch {
     };
 
     // Filter out overly broad directories (e.g. home dir from auth terminal sessions)
-    const home = homedir();
-    const filteredCwds = cwds.filter((cwd) => cwd !== home && existsSync(cwd));
+    const homes = homeDirectories();
+    const filteredCwds = cwds.filter((cwd) => !homes.has(cwd) && existsSync(cwd));
 
     // Deduplicate cwds by git root
     const repoRoots = await this.deduplicateByGitRoot(filteredCwds);
