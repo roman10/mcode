@@ -182,6 +182,7 @@ export interface SessionInsertData {
 export interface SessionHookStateRow {
   status: string;
   attention_level: string;
+  attention_reason: string | null;
   cwd: string;
   worktree: string | null;
   last_tool: string | null;
@@ -243,7 +244,7 @@ export function getSessionStatus(id: string): string | null {
 export function getSessionHookState(id: string): SessionHookStateRow | null {
   return (getDb()
     .prepare(
-      'SELECT status, attention_level, cwd, worktree, last_tool, last_activity, model, claude_session_id, session_type, gemini_session_id, codex_thread_id, copilot_session_id FROM sessions WHERE session_id = ?',
+      'SELECT status, attention_level, attention_reason, cwd, worktree, last_tool, last_activity, model, claude_session_id, session_type, gemini_session_id, codex_thread_id, copilot_session_id FROM sessions WHERE session_id = ?',
     )
     .get(id) as SessionHookStateRow | undefined) ?? null;
 }

@@ -16,8 +16,10 @@ import type { SessionStatus, SessionAttentionLevel } from '../../../src/shared/t
 function ctx(overrides: Partial<TransitionContext> = {}): TransitionContext {
   return {
     currentStatus: 'active',
+    attentionReason: null,
     lastTool: null,
     toolName: null,
+    isClaudeSubagent: false,
     ...overrides,
   };
 }
@@ -33,11 +35,11 @@ function runSequence(
   const results: Array<{ status: SessionStatus; attention: SessionAttentionLevel }> = [];
 
   for (const step of steps) {
-    const result = computeTransition(step.event, {
+    const result = computeTransition(step.event, ctx({
       currentStatus: status,
       lastTool,
       toolName: step.toolName ?? null,
-    });
+    }));
     if (!result) {
       results.push({ status, attention });
       continue;

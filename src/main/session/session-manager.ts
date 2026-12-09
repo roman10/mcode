@@ -958,11 +958,14 @@ export class SessionManager {
     // Compute state transition (pure)
     const currentStatus = row.status as SessionStatus;
     const currentAttention = row.attention_level as SessionAttentionLevel;
+    const agentId = event.payload.agent_id;
 
     const result = computeTransition(event.hookEventName as HookEventName, {
       currentStatus,
+      attentionReason: row.attention_reason,
       lastTool: row.last_tool,
       toolName: event.toolName,
+      isClaudeSubagent: sessionType === 'claude' && typeof agentId === 'string' && agentId.length > 0,
     });
     if (!result) return sessionType;
 

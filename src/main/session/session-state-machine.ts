@@ -39,8 +39,10 @@ export interface TransitionResult {
 
 export interface TransitionContext {
   currentStatus: SessionStatus;
+  attentionReason: string | null;
   lastTool: string | null;
   toolName: string | null;
+  isClaudeSubagent: boolean;
 }
 
 export interface AttentionResolution {
@@ -72,6 +74,11 @@ export function computeTransition(
     selfHealed = true;
   }
 
+  const waiting = effectiveStatus === 'waiting';
+  const choiceTool = ctx.lastTool !== null && USER_CHOICE_TOOLS.has(ctx.lastTool);
+  const choiceMenu = ctx.attentionReason === USER_CHOICE_MENU_REASON;
+  const waitingForChoice = waiting && (choiceTool || choiceMenu);
+
   switch (event) {
     case 'SessionStart':
       return {
@@ -83,14 +90,35 @@ export function computeTransition(
       };
 
     case 'PreToolUse':
-    case 'PostToolUse': {
-      const resumes = effectiveStatus === 'waiting' || effectiveStatus === 'idle';
+    case 'PostToolUse':
+    case 'PostToolUseFailure': {
+      // Background tool activity shares the parent's session ID. Preserve the
+      // parent's question even between its PreToolUse and the menu appearing.
+      if (ctx.isClaudeSubagent && (waitingForChoice || (choiceTool && effectiveStatus === 'active'))) {
+        return {
+          status: effectiveStatus,
+          attention: { type: 'preserve' },
+          lastTool: { type: 'preserve' },
+          activity: { type: 'preserve' },
+          selfHealed,
+        };
+      }
+
+      const failed = event === 'PostToolUseFailure';
+      const choiceResolved = waiting && event !== 'PreToolUse' && ctx.toolName !== null &&
+        USER_CHOICE_TOOLS.has(ctx.toolName) && (ctx.toolName === ctx.lastTool || choiceMenu);
+      const resumes = choiceResolved || (!failed && (waiting || effectiveStatus === 'idle'));
+      const toolUpdate: LastToolAction = !failed && ctx.toolName
+        ? { type: 'set', toolName: ctx.toolName }
+        : { type: 'preserve' };
+      const activityState = failed ? 'failed' : event === 'PreToolUse' ? 'running' : 'done';
       return {
         status: resumes ? 'active' : effectiveStatus,
         attention: resumes ? { type: 'clear-if-action' } : { type: 'preserve' },
-        lastTool: ctx.toolName ? { type: 'set', toolName: ctx.toolName } : { type: 'preserve' },
+        // A following Stop must not treat the resolved choice as a new menu.
+        lastTool: choiceResolved ? { type: 'clear' } : toolUpdate,
         activity: ctx.toolName
-          ? { type: 'set', state: event === 'PreToolUse' ? 'running' : 'done' }
+          ? { type: 'set', state: activityState }
           : { type: 'preserve' },
         selfHealed,
       };
@@ -102,7 +130,8 @@ export function computeTransition(
     case 'PermissionRequest':
       return {
         status: 'waiting',
-        attention: {
+        // The permission registry can surface the new request independently.
+        attention: ctx.isClaudeSubagent && waitingForChoice ? { type: 'preserve' } : {
           type: 'set-action',
           reason: ctx.toolName ? `Permission needed: ${ctx.toolName}` : 'Permission needed',
         },
@@ -120,17 +149,8 @@ export function computeTransition(
         selfHealed,
       };
 
-    case 'PostToolUseFailure':
-      return {
-        status: effectiveStatus,
-        attention: { type: 'preserve' },
-        lastTool: { type: 'preserve' },
-        activity: ctx.toolName ? { type: 'set', state: 'failed' } : { type: 'preserve' },
-        selfHealed,
-      };
-
     case 'UserPromptSubmit': {
-      const resumes = effectiveStatus === 'idle' || effectiveStatus === 'waiting';
+      const resumes = effectiveStatus === 'idle' || waiting;
       return {
         status: resumes ? 'active' : effectiveStatus,
         attention: resumes ? { type: 'clear-if-action' } : { type: 'preserve' },

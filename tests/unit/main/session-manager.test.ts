@@ -8,6 +8,7 @@ import { getDb, resetDbForTest } from '../../../src/main/db';
 import { truncateTestData } from '../db-helpers';
 import type { IObservablePtyManager } from '../../../src/shared/pty-manager-interface';
 import type { AccountService } from '../../../src/main/accounts';
+import { USER_CHOICE_MENU_REASON } from '../../../src/shared/constants';
 import type { HookEvent, HookRuntimeInfo } from '../../../src/shared/types';
 
 /**
@@ -443,6 +444,63 @@ describe('SessionManager activity line from hooks', () => {
       .get('act') as { last_activity: string | null };
     return row.last_activity;
   }
+
+  it('keeps a Claude question waiting across background tool hooks until the parent answers', () => {
+    const question = 'AskUserQuestion';
+    const subagent = { agent_id: 'background-agent' };
+    hook('PreToolUse', question, { questions: [{ question: 'Which option?' }] });
+    hook('PreToolUse', 'Bash', { command: 'ls' }, subagent);
+    expect(manager.get('act')?.lastTool).toBe(question);
+
+    hook('PermissionRequest', question);
+    hook('Notification', null, null, { notification_type: 'permission_prompt' });
+    for (const event of ['PreToolUse', 'PostToolUse', 'PostToolUseFailure']) {
+      hook(event, 'Bash', { command: 'ls' }, subagent);
+      expect(manager.get('act')).toMatchObject({
+        status: 'waiting', attentionLevel: 'action', lastTool: question,
+        lastActivity: { verb: 'Ask', target: 'Which option?' },
+      });
+    }
+
+    hook('PostToolUse', question);
+    expect(manager.get('act')).toMatchObject({ status: 'active', attentionLevel: 'none' });
+    hook('Stop');
+    expect(manager.get('act')).toMatchObject({ status: 'idle', attentionReason: 'Finished — awaiting input' });
+  });
+
+  it('preserves a detected choice menu through a subagent permission round trip', () => {
+    const subagent = { agent_id: 'background-agent' };
+    manager.updateStatusWithAttention('act', 'waiting', 'action', USER_CHOICE_MENU_REASON);
+    hook('PermissionRequest', 'Bash', { command: 'ls' }, subagent);
+    hook('PostToolUse', 'Bash', { command: 'ls' }, subagent);
+    expect(manager.get('act')).toMatchObject({
+      status: 'waiting', attentionLevel: 'action', attentionReason: USER_CHOICE_MENU_REASON,
+    });
+
+    hook('UserPromptSubmit');
+    expect(manager.get('act')).toMatchObject({ status: 'active', attentionLevel: 'none' });
+  });
+
+  it('clears a waiting question when Claude reports its failure', () => {
+    hook('PreToolUse', 'AskUserQuestion');
+    hook('PermissionRequest', 'AskUserQuestion');
+    hook('PostToolUseFailure', 'AskUserQuestion');
+    expect(manager.get('act')).toMatchObject({ status: 'active', attentionLevel: 'none' });
+    hook('Stop');
+    expect(manager.get('act')).toMatchObject({ status: 'idle', attentionReason: 'Finished — awaiting input' });
+  });
+
+  it('surfaces a subagent permission request and resumes after its tool runs', () => {
+    const subagent = { agent_id: 'background-agent' };
+    hook('PreToolUse', 'Bash', { command: 'ls' }, subagent);
+    hook('PermissionRequest', 'Bash', { command: 'ls' }, subagent);
+    expect(manager.get('act')).toMatchObject({
+      status: 'waiting', attentionLevel: 'action', attentionReason: 'Permission needed: Bash',
+    });
+
+    hook('PostToolUse', 'Bash', { command: 'ls' }, subagent);
+    expect(manager.get('act')).toMatchObject({ status: 'active', attentionLevel: 'none' });
+  });
 
   it('runs → done → settled on Stop', () => {
     hook('PreToolUse', 'Bash', { command: 'pnpm test partner' });
