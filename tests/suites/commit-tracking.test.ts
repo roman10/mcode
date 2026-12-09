@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { McpTestClient } from '../mcp-client';
-import { resetTestState } from '../helpers';
+import { cleanupSessions, createTestSession, resetTestState } from '../helpers';
 
 interface DailyStats {
   date: string;
@@ -168,5 +172,41 @@ describe('commit tracking', () => {
     await client.callTool('commits_set_scan_mode', {
       scanAllBranches: before.scanAllBranches,
     });
+  });
+
+  it('set_scan_mode switches which branches are counted, even when HEAD has not moved', async () => {
+    // Repo with one commit on main and one on a branch that is never checked
+    // out afterwards, so HEAD stays put across the scope switches.
+    const repo = realpathSync(mkdtempSync(join(tmpdir(), 'mcode-commit-scope-')));
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' });
+    const commit = (name: string) => {
+      writeFileSync(join(repo, name), name);
+      git('add', '.');
+      git('commit', '-q', '-m', `chore: ${name}`);
+    };
+    git('init', '-q', '-b', 'main');
+    git('config', 'user.email', 'test@example.com');
+    git('config', 'user.name', 'Test');
+    git('config', 'commit.gpgsign', 'false');
+    commit('on-main');
+    git('checkout', '-q', '-b', 'feature');
+    commit('on-feature');
+    git('checkout', '-q', 'main');
+
+    const session = await createTestSession(client, { cwd: repo });
+    const repoCount = async (scanAllBranches: boolean): Promise<number> => {
+      await client.callTool('commits_set_scan_mode', { scanAllBranches });
+      const stats = await client.callToolJson<DailyStats>('commits_get_daily_stats');
+      return stats.byRepo.find((r) => r.repoPath === repo)?.count ?? 0;
+    };
+
+    try {
+      expect(await repoCount(false)).toBe(1);
+      expect(await repoCount(true)).toBe(2);
+      expect(await repoCount(false)).toBe(1);
+    } finally {
+      await cleanupSessions(client, [session.sessionId]);
+      rmSync(repo, { recursive: true, force: true });
+    }
   });
 });
