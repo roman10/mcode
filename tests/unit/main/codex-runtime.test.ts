@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { codexHookBridge } from '../../../src/main/hooks/codex-hook-config';
 import {
   buildCodexCreatePlan,
   buildCodexResumePlan,
@@ -337,6 +338,56 @@ describe('codex-runtime', () => {
   });
 });
 
+describe('Codex launch hook verification', () => {
+  const adapter = createCodexRuntimeAdapter({ scheduleThreadCapture: vi.fn() });
+  const context = {
+    input: { cwd: '/workspace' },
+    command: 'codex',
+    hookRuntime: { state: 'ready' as const, port: 4312, warning: null },
+    agentHookBridgeReady: false,
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  it('checks the selected account on create and resume even if startup configuration failed elsewhere', () => {
+    vi.stubEnv('CODEX_HOME', '/primary/codex');
+    const reconcile = vi.spyOn(codexHookBridge, 'reconcile').mockReturnValue(true);
+    const accountEnv = { CODEX_HOME: '/selected/codex' };
+    const create = adapter.prepareCreate!({ ...context, accountEnv });
+    const resume = adapter.prepareResume!({
+      ...context,
+      sessionId: 'session-1',
+      accountEnv,
+      row: {
+        command: 'codex', cwd: '/workspace', codexThreadId: 'thread-id',
+        geminiSessionId: null, claudeSessionId: null, copilotSessionId: null,
+        permissionMode: null, effort: null, enableAutoMode: false,
+        allowBypassPermissions: false, worktree: null,
+      },
+    });
+    expect(reconcile.mock.calls).toEqual([['/selected/codex'], ['/selected/codex']]);
+    for (const plan of [create, resume]) {
+      expect(plan.hookMode).toBe('live');
+      expect(plan.env).toEqual({ CODEX_HOME: '/selected/codex', MCODE_HOOK_PORT: '4312' });
+    }
+  });
+
+  it('uses fallback if the effective default home cannot be repaired', () => {
+    vi.stubEnv('CODEX_HOME', '/primary/codex');
+    const reconcile = vi.spyOn(codexHookBridge, 'reconcile').mockImplementation(() => {
+      throw new Error('invalid configuration');
+    });
+    const plan = adapter.prepareCreate!({ ...context, agentHookBridgeReady: true });
+    expect(reconcile).toHaveBeenCalledWith('/primary/codex');
+    expect(plan.hookMode).toBe('fallback');
+    expect(plan.env).toEqual({ CODEX_HOME: '/primary/codex' });
+    expect(plan.args).not.toContain('--dangerously-bypass-hook-trust');
+  });
+});
+
 describe('codexPollState', () => {
   function ctx(overrides: Partial<PtyPollContext> = {}): PtyPollContext {
     return {
@@ -347,6 +398,7 @@ describe('codexPollState', () => {
       buffer: '',
       lastDataAt: Date.now(),
       isQuiescent: false,
+      hasLiveHookEvents: false,
       hasPendingTasks: false,
       ...overrides,
     };

@@ -29,6 +29,13 @@ describe('removeMcodeBridgeHooks', () => {
     expect(result.hooks).toBeUndefined();
   });
 
+  it('removes legacy Windows bridge paths and preserves independently authored scripts with the same name', () => {
+    const userHook = { type: 'command', command: '/custom/hooks/codex-hook-bridge.sh' };
+    const oldBridge = { type: 'command', command: String.raw`C:\Users\test\.mcode\codex-hook-bridge.sh` };
+    const result = removeMcodeBridgeHooks({ hooks: { Stop: [{ hooks: [userHook, oldBridge] }] } });
+    expect(result.hooks?.Stop).toEqual([{ hooks: [userHook] }]);
+  });
+
   it('preserves user-defined hooks', () => {
     const config = {
       hooks: {
@@ -65,7 +72,7 @@ describe('mergeMcodeBridgeHooks', () => {
     const result = mergeMcodeBridgeHooks({});
     expect(result.hooks).toBeDefined();
 
-    const events = ['SessionStart', 'SessionEnd', 'PreToolUse', 'PostToolUse', 'Stop', 'UserPromptSubmit', 'Notification'];
+    const events = ['SessionStart', 'SessionEnd', 'PreToolUse', 'PermissionRequest', 'PostToolUse', 'Stop', 'Interrupt', 'UserPromptSubmit', 'Notification'];
     for (const event of events) {
       expect(result.hooks![event]).toBeDefined();
       expect(result.hooks![event]).toHaveLength(1);
@@ -93,6 +100,16 @@ describe('mergeMcodeBridgeHooks', () => {
     expect(result.hooks!['PreToolUse']).toHaveLength(2);
     expect(result.hooks!['PreToolUse'][0].hooks[0].command).toBe('my-custom-hook.sh');
     expect(result.hooks!['PreToolUse'][1].hooks[0].command).toContain('codex-hook-bridge.sh');
+  });
+
+  it('retains user group ordering when a different event needs repair', () => {
+    const config = mergeMcodeBridgeHooks({});
+    const userGroup = { hooks: [{ type: 'command', command: 'user-hook.sh' }] };
+    config.hooks!.PreToolUse.push(userGroup);
+    delete config.hooks!.Stop;
+    const updated = mergeMcodeBridgeHooks(config);
+    expect(updated.hooks!.PreToolUse).toEqual(config.hooks!.PreToolUse);
+    expect(updated.hooks!.Stop).toHaveLength(1);
   });
 
   it('replaces existing mcode hooks (no duplicates)', () => {

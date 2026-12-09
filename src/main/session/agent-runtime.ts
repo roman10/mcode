@@ -37,6 +37,7 @@ export interface AgentPrepareResumeContext {
   row: AgentResumeRow;
   hookRuntime: HookRuntimeInfo;
   agentHookBridgeReady: boolean;
+  accountEnv?: Record<string, string>;
 }
 
 export interface PreparedResume {
@@ -57,6 +58,7 @@ export interface AgentCreateContext {
   command: string;
   hookRuntime: HookRuntimeInfo;
   agentHookBridgeReady: boolean;
+  accountEnv?: Record<string, string>;
 }
 
 /** Result from an adapter's prepareCreate: hook mode, CLI args, env, and DB fields. */
@@ -85,6 +87,8 @@ export interface PtyPollContext {
   buffer: string;
   lastDataAt: number;
   isQuiescent: boolean;
+  /** The current process has delivered a hook since create or resume. */
+  hasLiveHookEvents: boolean;
   hasPendingTasks: boolean;
 }
 

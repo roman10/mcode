@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHookBridge, type HookBridgeDescriptor } from '../../../src/main/hooks/hook-bridge';
@@ -78,7 +78,7 @@ describe('reconcile', () => {
   it('skips with no error when bridge script does not exist', () => {
     const bridge = createHookBridge(createTestDescriptor());
     // bridge script not written — should skip
-    expect(() => bridge.reconcile()).not.toThrow();
+    expect(bridge.reconcile()).toBe(false);
     expect(existsSync(configPath)).toBe(false);
   });
 
@@ -90,6 +90,16 @@ describe('reconcile', () => {
     const config = JSON.parse(readFileSync(configPath, 'utf-8')) as TestConfig;
     expect(config.hooks?.TestEvent).toHaveLength(1);
     expect(config.hooks?.TestEvent?.[0].command).toBe(bridgeScriptPath);
+  });
+
+  it('does not rewrite a healthy hook configuration on launch', () => {
+    const bridge = createHookBridge(createTestDescriptor());
+    bridge.writeBridgeScript();
+    expect(bridge.reconcile()).toBe(true);
+    utimesSync(configPath, 1000, 1000);
+    const previousMtime = statSync(configPath).mtimeMs;
+    expect(bridge.reconcile()).toBe(true);
+    expect(statSync(configPath).mtimeMs).toBe(previousMtime);
   });
 
   it('preserves existing user hooks', () => {

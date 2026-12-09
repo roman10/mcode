@@ -1,3 +1,4 @@
+import type { AgentSessionType } from '../../shared/session-agents';
 import type { SessionStatus, SessionAttentionLevel, ToolActivityState } from '../../shared/types';
 import { USER_CHOICE_MENU_REASON, type KnownHookEvent } from '../../shared/constants';
 
@@ -9,7 +10,7 @@ export type AttentionRule =
   | { type: 'clear' }
   | { type: 'clear-if-action' }
   | { type: 'set-action'; reason: string }
-  | { type: 'set-action-if-active-no-pending'; reason: string }
+  | { type: 'set-action-if-no-pending'; reason: string }
   | { type: 'set-info-if-not-action'; reason: string }
   | { type: 'preserve' };
 
@@ -43,6 +44,7 @@ export interface TransitionContext {
   lastTool: string | null;
   toolName: string | null;
   isClaudeSubagent: boolean;
+  sessionType?: AgentSessionType;
 }
 
 export interface AttentionResolution {
@@ -77,6 +79,8 @@ export function computeTransition(
   const waiting = effectiveStatus === 'waiting';
   const choiceTool = ctx.lastTool !== null && USER_CHOICE_TOOLS.has(ctx.lastTool);
   const choiceMenu = ctx.attentionReason === USER_CHOICE_MENU_REASON;
+  const codexQuestion = ctx.sessionType === 'codex' && ctx.toolName === 'request_user_input';
+  const waitingForCodexAnswer = ctx.sessionType === 'codex' && waiting && ctx.lastTool === 'request_user_input';
   const waitingForChoice = waiting && (choiceTool || choiceMenu);
 
   switch (event) {
@@ -92,9 +96,19 @@ export function computeTransition(
     case 'PreToolUse':
     case 'PostToolUse':
     case 'PostToolUseFailure': {
+      if (event === 'PreToolUse' && codexQuestion) {
+        return {
+          status: 'waiting',
+          attention: { type: 'set-action', reason: 'Codex is waiting for your answer' },
+          lastTool: { type: 'set', toolName: 'request_user_input' },
+          activity: { type: 'set', state: 'running' },
+          selfHealed,
+        };
+      }
       // Background tool activity shares the parent's session ID. Preserve the
       // parent's question even between its PreToolUse and the menu appearing.
-      if (ctx.isClaudeSubagent && (waitingForChoice || (choiceTool && effectiveStatus === 'active'))) {
+      if ((ctx.isClaudeSubagent && (waitingForChoice || (choiceTool && effectiveStatus === 'active')))
+          || (waitingForCodexAnswer && !codexQuestion)) {
         return {
           status: effectiveStatus,
           attention: { type: 'preserve' },
@@ -105,7 +119,8 @@ export function computeTransition(
       }
 
       const failed = event === 'PostToolUseFailure';
-      const finishedChoiceTool = event !== 'PreToolUse' && ctx.toolName !== null && USER_CHOICE_TOOLS.has(ctx.toolName);
+      const finishedChoiceTool = event !== 'PreToolUse' && ctx.toolName !== null
+        && (USER_CHOICE_TOOLS.has(ctx.toolName) || codexQuestion);
       const choiceResolved = finishedChoiceTool && (choiceMenu || ((waiting || failed) && ctx.toolName === ctx.lastTool));
       const resumes = (waiting && choiceResolved) || (!failed && (waiting || effectiveStatus === 'idle'));
       const clearsChoiceReason = choiceMenu && (resumes || choiceResolved);
@@ -125,6 +140,16 @@ export function computeTransition(
         selfHealed,
       };
     }
+
+    case 'Interrupt':
+      if (ctx.sessionType !== 'codex') return null;
+      return {
+        status: 'idle',
+        attention: { type: 'clear' },
+        lastTool: { type: 'clear' },
+        activity: { type: 'settle' },
+        selfHealed,
+      };
 
     case 'Stop':
       return computeStopTransition(effectiveStatus, ctx, selfHealed);
@@ -189,8 +214,9 @@ function computeStopTransition(
   }
   const finished = 'Finished — awaiting input';
   let attention: AttentionRule = { type: 'preserve' };
-  if (effectiveStatus === 'active') {
-    attention = { type: 'set-action-if-active-no-pending', reason: finished };
+  // Codex Stop is a turn-completion event even when its start hook was missed.
+  if (effectiveStatus === 'active' || (ctx.sessionType === 'codex' && effectiveStatus === 'idle')) {
+    attention = { type: 'set-action-if-no-pending', reason: finished };
   } else if (effectiveStatus === 'waiting') {
     // The turn ended while a prompt was thought to be up (a permission
     // request denied from mcode or the terminal): the prompt is gone, so
@@ -228,7 +254,7 @@ export function resolveAttention(
     case 'set-action':
       return { level: 'action', reason: rule.reason };
 
-    case 'set-action-if-active-no-pending':
+    case 'set-action-if-no-pending':
       // Guard: don't re-set action if already action (preserves existing reason)
       if (currentAttention === 'action' || ctx.hasPendingTasks) {
         return { level: currentAttention, reason: null };

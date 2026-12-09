@@ -1,4 +1,6 @@
-import { basename } from 'node:path';
+import { basename, join, resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { codexHookBridge } from '../../hooks/codex-hook-config';
 import { getSessionRecord, getClaimedAgentIds, setAgentIdIfNull } from '../session-repository';
 import { logger } from '../../logger';
 import { findCodexThreadMatch } from '../codex-session-store';
@@ -156,7 +158,9 @@ export function codexPollState(ctx: PtyPollContext): StateUpdate | null {
     };
   }
 
-  if (ctx.status === 'active' && ctx.isQuiescent) {
+  // A quiet terminal also occurs during reasoning or a long-running tool. Once
+  // Codex has delivered hooks, its Stop event signals turn completion.
+  if (ctx.status === 'active' && ctx.isQuiescent && !ctx.hasLiveHookEvents) {
     if (ctx.hasPendingTasks) {
       return { status: 'idle' };
     }
@@ -168,13 +172,34 @@ export function codexPollState(ctx: PtyPollContext): StateUpdate | null {
   return null;
 }
 
+function verifyCodexLaunchHooks(ctx: AgentCreateContext | AgentPrepareResumeContext, command: string, cwd: string) {
+  // Pin the same home in the PTY environment: the broker can outlive the GUI
+  // process and have a different inherited CODEX_HOME.
+  const codexHome = resolve(cwd, ctx.accountEnv?.CODEX_HOME || process.env.CODEX_HOME || join(homedir(), '.codex'));
+  let ready = false;
+  if (isCodexCommand(command) && ctx.hookRuntime.state === 'ready' && ctx.hookRuntime.port) {
+    try {
+      ready = codexHookBridge.reconcile(codexHome);
+    } catch (err) {
+      logger.warn('session', 'Codex hook configuration failed for session home', {
+        codexHome,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+  return { codexHome, ready };
+}
+
 export function createCodexRuntimeAdapter(deps: {
   scheduleThreadCapture(input: ScheduleCodexThreadCaptureInput): void;
 }): AgentRuntimeAdapter {
   return {
     sessionType: 'codex',
     prepareCreate(ctx: AgentCreateContext): PreparedCreate {
-      return buildCodexCreatePlan(ctx);
+      const { codexHome, ready } = verifyCodexLaunchHooks(ctx, ctx.command, ctx.input.cwd);
+      const plan = buildCodexCreatePlan({ ...ctx, agentHookBridgeReady: ready });
+      plan.env.CODEX_HOME = codexHome;
+      return plan;
     },
     afterCreate(ctx: AgentPostCreateContext): void {
       // Under live hooks, the SessionStart hook delivers the thread id
@@ -189,7 +214,10 @@ export function createCodexRuntimeAdapter(deps: {
       });
     },
     prepareResume(ctx: AgentPrepareResumeContext): PreparedResume {
-      return buildCodexResumePlan(ctx);
+      const { codexHome, ready } = verifyCodexLaunchHooks(ctx, ctx.row.command || 'codex', ctx.row.cwd);
+      const plan = buildCodexResumePlan({ ...ctx, agentHookBridgeReady: ready });
+      plan.env.CODEX_HOME = codexHome;
+      return plan;
     },
     pollState: codexPollState,
   };

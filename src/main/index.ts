@@ -631,7 +631,7 @@ app.on('before-quit', (e) => {
       cleanupOnQuit(hookRuntimeInfo.port, accountManager.getAllSettingsPaths().slice(1));
     }
     for (const bridge of agentBridges) {
-      bridge.cleanup();
+      bridge.cleanupOnQuit();
     }
     // Clean up hooks for secondary accounts (all bridge-script providers with account profiles)
     const secondaryAccounts = accountManager.list().filter((a) => !a.isDefault && !!a.homeDir);
@@ -639,7 +639,7 @@ app.on('before-quit', (e) => {
       const provider = providerRegistry.get(bridge.agentName);
       if (!provider?.supportsAccountProfiles) continue;
       for (const account of secondaryAccounts) {
-        bridge.cleanup(join(account.homeDir!, provider.getConfigDirName()));
+        bridge.cleanupOnQuit(join(account.homeDir!, provider.getConfigDirName()));
       }
     }
     // Answer held permission prompts with "no opinion" before the hook server

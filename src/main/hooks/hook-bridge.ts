@@ -1,4 +1,5 @@
 import { existsSync, writeFileSync, chmodSync, mkdirSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { dirname } from 'node:path';
 import { logger } from '../logger';
 import { readJsonConfig, backupJsonConfig, writeJsonConfig, cleanupJsonConfig } from './hook-config-io';
@@ -18,6 +19,8 @@ export interface HookBridgeDescriptor<TConfig> {
   bridgeScriptPath: () => string;
   /** Shell script content */
   bridgeScriptContent: () => string;
+  /** Keep shared registrations installed across app exits. */
+  persistOnQuit?: boolean;
   /** Remove all mcode-owned entries. Pure function. */
   removeHooks: (config: TConfig) => TConfig;
   /** Add mcode bridge entries (calls removeHooks internally). Pure function. */
@@ -31,17 +34,27 @@ export interface HookBridgeDescriptor<TConfig> {
 export interface HookBridge {
   /** Write the bridge shell script to ~/.mcode/<agent>-hook-bridge.sh */
   writeBridgeScript: () => string;
-  /** Read config → backup → detect stale → merge → write */
-  reconcile: (configDir?: string) => void;
+  /** Ensure the bridge hooks are installed, writing only when the config needs repair. */
+  reconcile: (configDir?: string) => boolean;
   /** Read config → remove mcode entries → write (best-effort) */
   cleanup: (configDir?: string) => void;
+  /** Apply the provider's ordinary shutdown policy. */
+  cleanupOnQuit: (configDir?: string) => void;
   /** Agent name for logging and hookBridgeReady map */
   readonly agentName: string;
 }
 
 export function createHookBridge<TConfig>(desc: HookBridgeDescriptor<TConfig>): HookBridge {
+  function cleanup(configDir?: string): void {
+    cleanupJsonConfig<TConfig>(desc.configPath(configDir), desc.agentTag, desc.removeHooks);
+  }
+
   return {
     agentName: desc.agentName,
+    cleanup,
+    cleanupOnQuit(configDir?: string): void {
+      if (!desc.persistOnQuit) cleanup(configDir);
+    },
 
     writeBridgeScript(): string {
       const scriptPath = desc.bridgeScriptPath();
@@ -52,30 +65,22 @@ export function createHookBridge<TConfig>(desc: HookBridgeDescriptor<TConfig>): 
       return scriptPath;
     },
 
-    reconcile(configDir?: string): void {
+    reconcile(configDir?: string): boolean {
       const scriptPath = desc.bridgeScriptPath();
       if (!existsSync(scriptPath)) {
         logger.warn(desc.agentTag, 'Bridge script not found, skipping reconcile', { path: scriptPath });
-        return;
+        return false;
       }
 
       const configPath = desc.configPath(configDir);
       const config = readJsonConfig<TConfig>(configPath);
-      backupJsonConfig(configPath, desc.agentTag);
-
-      // Detect stale mcode hooks (informational logging)
-      const cleaned = desc.removeHooks(config);
-      if (JSON.stringify(cleaned) !== JSON.stringify(config)) {
-        logger.info(desc.agentTag, 'Removed stale mcode bridge hooks before re-registering');
-      }
-
       const updated = desc.mergeHooks(config);
+      if (isDeepStrictEqual(config, updated)) return true;
+
+      backupJsonConfig(configPath, desc.agentTag);
       writeJsonConfig(configPath, updated);
       logger.info(desc.agentTag, `Reconciled ${desc.agentName} hooks`, { path: configPath });
-    },
-
-    cleanup(configDir?: string): void {
-      cleanupJsonConfig<TConfig>(desc.configPath(configDir), desc.agentTag, desc.removeHooks);
+      return true;
     },
   };
 }

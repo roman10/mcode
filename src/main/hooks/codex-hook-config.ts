@@ -1,5 +1,6 @@
-import { join } from 'node:path';
+import { join, win32 } from 'node:path';
 import { homedir } from 'node:os';
+import { isDeepStrictEqual } from 'node:util';
 import { createHookBridge } from './hook-bridge';
 
 const BRIDGE_DIR = join(homedir(), '.mcode');
@@ -33,14 +34,21 @@ const CODEX_BRIDGE_EVENTS = [
   'SessionStart',
   'SessionEnd',
   'PreToolUse',
+  'PermissionRequest',
   'PostToolUse',
   'Stop',
+  'Interrupt',
   'UserPromptSubmit',
   'Notification',
 ] as const;
 
 function isMcodeBridgeHook(entry: CodexHookEntry): boolean {
-  return entry.command.includes(BRIDGE_SCRIPT_NAME);
+  // Older account homes may leave another absolute .mcode bridge path.
+  // win32 path parsing accepts both Windows and POSIX separators.
+  return entry.type === 'command' && typeof entry.command === 'string'
+    && win32.isAbsolute(entry.command)
+    && win32.basename(win32.dirname(entry.command)) === '.mcode'
+    && win32.basename(entry.command) === BRIDGE_SCRIPT_NAME;
 }
 
 // --- Pure functions (exported for testing) ---
@@ -79,8 +87,16 @@ export function mergeMcodeBridgeHooks(config: CodexHooksConfig): CodexHooksConfi
   };
 
   for (const eventName of CODEX_BRIDGE_EVENTS) {
-    const existing = hooks[eventName] ?? [];
-    hooks[eventName] = [...existing, { hooks: [{ ...mcodeEntry }] }];
+    const bridgeGroup = { hooks: [{ ...mcodeEntry }] };
+    const original = config.hooks?.[eventName] ?? [];
+    const registered = original.filter((group) => group.hooks.some(isMcodeBridgeHook));
+    // Preserve an installed bridge's position relative to user groups, even
+    // when a different event needs repair.
+    if (registered.length === 1 && isDeepStrictEqual(registered[0], bridgeGroup)) {
+      hooks[eventName] = original;
+    } else {
+      hooks[eventName] = [...(hooks[eventName] ?? []), bridgeGroup];
+    }
   }
 
   result.hooks = hooks;
@@ -91,8 +107,10 @@ export function mergeMcodeBridgeHooks(config: CodexHooksConfig): CodexHooksConfi
 
 export const codexHookBridge = createHookBridge<CodexHooksConfig>({
   agentName: 'codex',
+  // All instances share the registration. Each child selects its owner via MCODE_HOOK_PORT.
+  persistOnQuit: true,
   agentTag: 'codex-hook-config',
-  configPath: (configDir) => join(configDir ?? join(homedir(), '.codex'), 'hooks.json'),
+  configPath: (configDir) => join(configDir ?? (process.env.CODEX_HOME || join(homedir(), '.codex')), 'hooks.json'),
   bridgeScriptPath: getBridgeScriptPath,
   bridgeScriptContent: () => `#!/bin/sh
 # mcode Codex hook bridge — forwards hook events to mcode's HTTP hook server.

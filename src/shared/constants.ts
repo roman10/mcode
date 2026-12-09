@@ -175,6 +175,7 @@ export const CLAUDE_HOOK_EVENTS = [
 // All hook events mcode understands.
 export const KNOWN_HOOK_EVENTS = [
   ...CLAUDE_HOOK_EVENTS,
+  'Interrupt', // Codex turn cancelled by the user
 ] as const;
 export type KnownHookEvent = (typeof KNOWN_HOOK_EVENTS)[number];
 

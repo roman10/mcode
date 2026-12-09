@@ -163,6 +163,22 @@ describe('SessionManager event-driven detection', () => {
     expect(after?.attention_level).toBe('action');
   });
 
+  it('keeps a quiet Codex tool in Working until its Stop hook arrives', () => {
+    insertSession('codex', { session_type: 'codex' });
+    const event = {
+      sessionId: 'codex', claudeSessionId: null, createdAt: new Date().toISOString(),
+      toolInput: null, payload: {}, toolName: 'Bash', hookEventName: 'PreToolUse',
+    };
+    manager.handleHookEvent('codex', event);
+    pty.setBuffer('codex', 'Running command');
+    pty.setLastDataAt('codex', Date.now() - 10_000);
+    manager.pollSessionStates();
+    expect(getStatus('codex')).toEqual({ status: 'active', attention_level: 'none' });
+
+    manager.handleHookEvent('codex', { ...event, hookEventName: 'Stop', toolName: null });
+    expect(getStatus('codex')).toEqual({ status: 'idle', attention_level: 'action' });
+  });
+
   it('detectSessionState no-ops for sessions in starting status, but timer still arms', () => {
     insertSession('s1', { status: 'starting' });
     pty.setBuffer('s1', '\n  Allow once\n  Deny once\n');

@@ -199,6 +199,7 @@ export interface SessionHookStateRow {
 export interface PollableSessionRow {
   session_id: string;
   status: string;
+  has_live_hook_events: number;
   attention_level: string;
   last_tool: string | null;
   session_type: string;
@@ -253,7 +254,8 @@ export function getSessionHookState(id: string): SessionHookStateRow | null {
 export function getActiveAgentStates(): PollableSessionRow[] {
   return getDb()
     .prepare(
-      `SELECT session_id, status, attention_level, last_tool, session_type FROM sessions
+      `SELECT session_id, status, attention_level, last_tool, session_type,
+              (hook_mode = 'live' AND last_event_at IS NOT NULL) AS has_live_hook_events FROM sessions
        WHERE status IN ('active', 'idle', 'waiting') AND session_type != 'terminal'`,
     )
     .all() as PollableSessionRow[];
@@ -262,7 +264,8 @@ export function getActiveAgentStates(): PollableSessionRow[] {
 export function getPollableSessionRow(sessionId: string): PollableSessionRow | null {
   return (getDb()
     .prepare(
-      `SELECT session_id, status, attention_level, last_tool, session_type FROM sessions
+      `SELECT session_id, status, attention_level, last_tool, session_type,
+              (hook_mode = 'live' AND last_event_at IS NOT NULL) AS has_live_hook_events FROM sessions
        WHERE session_id = ? AND session_type != 'terminal'`,
     )
     .get(sessionId) as PollableSessionRow | undefined) ?? null;

@@ -214,6 +214,24 @@ describe('card selection and attention', () => {
   const card = (container: HTMLElement, id: string): HTMLElement =>
     container.querySelector<HTMLElement>(`[data-kanban-session="${id}"]`)!;
 
+  it('moves the same Codex card as session updates arrive', () => {
+    const session = makeSession({ sessionId: 'codex', sessionType: 'codex', status: 'idle' });
+    const container = renderBoard([session]);
+    const currentColumn = () => card(container, 'codex').closest<HTMLElement>('[data-kanban-column]')?.dataset.kanbanColumn;
+    const update = (changes: Partial<typeof session>) =>
+      act(() => useSessionStore.getState().upsertSession({ ...session, ...changes }));
+
+    expect(currentColumn()).toBe('ready');
+    update({ status: 'active' });
+    expect(currentColumn()).toBe('working');
+    update({ status: 'waiting', attentionLevel: 'action' });
+    expect(currentColumn()).toBe('needs-attention');
+    update({ status: 'active' });
+    expect(currentColumn()).toBe('working');
+    update({ status: 'idle', attentionLevel: 'action' });
+    expect(currentColumn()).toBe('needs-attention');
+  });
+
   it('selecting a needs-attention card keeps its attention (it was not opened)', () => {
     const container = renderBoard([attentionSession()]);
     fireEvent.click(card(container, 'a'));

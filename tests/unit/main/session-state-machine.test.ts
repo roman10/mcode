@@ -141,10 +141,16 @@ describe('computeTransition', () => {
   });
 
   describe('Stop', () => {
-    it('active → idle, attention = set-action-if-active-no-pending', () => {
+    it('restores Codex completion attention from idle when its turn-start hook was missed', () => {
+      const result = computeTransition('Stop', ctx({ sessionType: 'codex', currentStatus: 'idle' }))!;
+      expect(resolveAttention(result.attention, 'none', { hasPendingTasks: false }).level).toBe('action');
+      expect(resolveAttention(result.attention, 'none', { hasPendingTasks: true }).level).toBe('none');
+    });
+
+    it('active → idle, attention = set-action-if-no-pending', () => {
       const r = computeTransition('Stop', ctx({ currentStatus: 'active' }));
       expect(r!.status).toBe('idle');
-      expect(r!.attention.type).toBe('set-action-if-active-no-pending');
+      expect(r!.attention.type).toBe('set-action-if-no-pending');
     });
 
     it('idle → idle, attention = preserve (no re-raise)', () => {
@@ -286,8 +292,8 @@ describe('self-healing (starting + non-SessionStart)', () => {
     const r = computeTransition('Stop', ctx({ currentStatus: 'starting' }));
     expect(r!.status).toBe('idle');
     expect(r!.selfHealed).toBe(true);
-    // Attention rule should be set-action-if-active-no-pending (effective status was active)
-    expect(r!.attention.type).toBe('set-action-if-active-no-pending');
+    // Attention rule should be set-action-if-no-pending (effective status was active)
+    expect(r!.attention.type).toBe('set-action-if-no-pending');
   });
 
   it('PermissionRequest from starting → waiting, selfHealed=true', () => {
@@ -345,8 +351,8 @@ describe('resolveAttention', () => {
     });
   });
 
-  describe('set-action-if-active-no-pending', () => {
-    const rule: AttentionRule = { type: 'set-action-if-active-no-pending', reason: 'Finished — awaiting input' };
+  describe('set-action-if-no-pending', () => {
+    const rule: AttentionRule = { type: 'set-action-if-no-pending', reason: 'Finished — awaiting input' };
 
     it('no pending, current=none → action with reason', () => {
       const r = resolveAttention(rule, 'none', noPending);

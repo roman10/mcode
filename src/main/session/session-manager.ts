@@ -384,6 +384,11 @@ export class SessionManager {
     const command = input.command ?? getDefaultSessionCommand(sessionType, process.env.SHELL ?? '/bin/zsh');
     const hookRuntime = this.hookRuntimeGetter();
 
+    // Build account-specific environment overrides.
+    // Applied for both agent and terminal sessions so that auth terminals
+    // (terminal sessions with accountId) also see the correct HOME.
+    const accountEnv = this.accountManager.getSessionEnv(input.accountId, sessionType);
+
     let hookMode: 'live' | 'fallback' = 'fallback';
     let args: string[] = [];
     let spawnEnv: Record<string, string> = {};
@@ -401,17 +406,13 @@ export class SessionManager {
         command,
         hookRuntime,
         agentHookBridgeReady: this.hookBridgeReady[sessionType] ?? false,
+        accountEnv,
       });
       hookMode = prepared.hookMode;
       args = prepared.args;
       spawnEnv = prepared.env;
       dbFields = prepared.dbFields;
     }
-
-    // Build account-specific environment overrides.
-    // Applied for both agent and terminal sessions so that auth terminals
-    // (terminal sessions with accountId) also see the correct HOME.
-    const accountEnv = this.accountManager.getSessionEnv(input.accountId, sessionType);
 
     // Insert DB row FIRST so that onFirstData/onExit callbacks can UPDATE it.
     // If spawn fails, we delete the row.
@@ -519,6 +520,8 @@ export class SessionManager {
       throw new Error(`Cannot resume: no resume handler for session type '${row.session_type}'`);
     }
 
+    const effectiveAccountId = accountId ?? row.account_id ?? undefined;
+    const accountEnv = this.accountManager.getSessionEnv(effectiveAccountId, row.session_type);
     const prepared = agentRuntime.prepareResume({
       sessionId,
       row: {
@@ -536,14 +539,13 @@ export class SessionManager {
       },
       hookRuntime: this.hookRuntimeGetter(),
       agentHookBridgeReady: this.hookBridgeReady[row.session_type] ?? false,
+      accountEnv,
     });
 
     // Account handling (generic for all agents)
-    const effectiveAccountId = accountId ?? row.account_id ?? undefined;
     if (accountId && accountId !== row.account_id) {
       updateSession(sessionId, { accountId });
     }
-    const accountEnv = this.accountManager.getSessionEnv(effectiveAccountId, row.session_type);
     prepared.env = { ...prepared.env, ...accountEnv };
 
     // Promote auto-labels to 'user' so generic startup OSC titles don't overwrite them
@@ -966,6 +968,7 @@ export class SessionManager {
       attentionReason: row.attention_reason,
       lastTool: row.last_tool,
       toolName: event.toolName,
+      sessionType,
       isClaudeSubagent: sessionType === 'claude' && typeof agentId === 'string' && agentId.length > 0,
     });
     if (!result) return sessionType;
@@ -977,7 +980,7 @@ export class SessionManager {
     }
 
     // Resolve attention (may need DB query for pending tasks)
-    const hasPendingTasks = result.attention.type === 'set-action-if-active-no-pending'
+    const hasPendingTasks = result.attention.type === 'set-action-if-no-pending'
       ? hasPendingTasksForSession(sessionId)
       : false;
     const { level: newAttention, reason: attentionReason } = resolveAttention(
@@ -1407,6 +1410,7 @@ export class SessionManager {
         buffer,
         lastDataAt,
         isQuiescent,
+        hasLiveHookEvents: row.has_live_hook_events === 1,
         hasPendingTasks,
       });
 

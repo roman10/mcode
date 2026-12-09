@@ -23,6 +23,7 @@ function ctx(overrides: Partial<PtyPollContext> = {}): PtyPollContext {
     buffer: '',
     lastDataAt: Date.now(),
     isQuiescent: false,
+    hasLiveHookEvents: false,
     hasPendingTasks: false,
     ...overrides,
   };

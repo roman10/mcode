@@ -107,6 +107,7 @@ describe('agyPollState', () => {
       buffer: '',
       lastDataAt: Date.now(),
       isQuiescent: false,
+      hasLiveHookEvents: false,
       hasPendingTasks: false,
       ...overrides,
     };
