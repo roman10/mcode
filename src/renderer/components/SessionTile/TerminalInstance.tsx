@@ -438,6 +438,7 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
         // --- Session focus nav / sidebar toggle / shortcuts dialog (menu accelerators; block PTY) ---
         case ']':
         case '[':
+        case 'j':
         case '\\':
         case '/':
           return false;

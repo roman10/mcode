@@ -48,11 +48,14 @@ function KanbanExpandedContent({ sessionId }: { sessionId: string | null }): Rea
     );
   }
 
+  // TerminalTile is keyed by session: it keeps per-session refs and state (last
+  // status, resume form) that must not carry over when the expanded session changes.
+
   // Only terminal, no files
   if (sessionId && !hasFiles) {
     return (
       <div className="h-full w-full min-h-0 overflow-hidden">
-        <TerminalTile sessionId={sessionId} />
+        <TerminalTile key={sessionId} sessionId={sessionId} />
       </div>
     );
   }
@@ -63,7 +66,7 @@ function KanbanExpandedContent({ sessionId }: { sessionId: string | null }): Rea
     return (
       <div ref={containerRef} className="flex h-full w-full min-h-0 overflow-hidden">
         <div className="h-full min-w-0 overflow-hidden" style={{ width: `${leftPercent}%` }}>
-          <TerminalTile sessionId={sessionId} />
+          <TerminalTile key={sessionId} sessionId={sessionId} />
         </div>
         <div
           className="w-1 shrink-0 cursor-col-resize hover:bg-border-focus/50 transition-colors"

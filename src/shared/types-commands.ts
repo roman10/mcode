@@ -9,6 +9,7 @@ export type AppCommand =
   | { command: 'focus-session-index'; index: number }
   | { command: 'focus-next-session' }
   | { command: 'focus-prev-session' }
+  | { command: 'focus-next-attention-session' }
   | { command: 'toggle-sidebar' }
   | { command: 'show-keyboard-shortcuts' }
   | { command: 'show-settings' }

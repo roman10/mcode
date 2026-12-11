@@ -116,6 +116,11 @@ export function buildApplicationMenu({ sendCommand, shutdownBroker, checkForUpda
             accelerator: 'CmdOrCtrl+[',
             click: () => sendCommand({ command: 'focus-prev-session' }),
           },
+          {
+            label: 'Next Session Needing Attention',
+            accelerator: 'CmdOrCtrl+J',
+            click: () => sendCommand({ command: 'focus-next-attention-session' }),
+          },
           { type: 'separator' as const },
           {
             label: 'Clear All Attention',

@@ -39,6 +39,13 @@ Sidebar rows and Kanban cards show how long ago a session started in one compact
 - **Dock badge** — the app icon shows a badge count of action-level attention sessions
 - **System notification** — a macOS notification is sent for action-level attention when the app is not focused
 
+### Jumping to the next session that needs you
+
+Press `Cmd+J` (or run **Next Session Needing Attention** from the Command Palette) to open the next session with action-level attention or waiting for input, in any project. Press it again to go on to the next one. It goes from the newest session to the oldest, then starts over, and includes ended sessions that still need attention. Plain terminals are skipped.
+
+- **Tiles** — the session's tile is added if needed and focused. If another tile is maximized, the maximized view moves to this session.
+- **Kanban** — the session is expanded. If it is outside the selected project, the board returns to All Sessions.
+
 ### Answering permission prompts
 
 When a Claude Code session asks for permission to use a tool (for example to run a shell command), you can answer it without opening the terminal:

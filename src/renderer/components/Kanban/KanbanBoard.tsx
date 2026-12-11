@@ -237,6 +237,7 @@ class KanbanBoard extends Component<Props, Record<string, never>, CardMove[] | n
       <div className="relative h-full w-full">
         <div
           ref={this.props.boardRef}
+          data-kanban-board
           className="flex h-full w-full gap-3 p-3 overflow-x-auto outline-none"
           tabIndex={-1}
           onKeyDown={this.props.onKeyDown}

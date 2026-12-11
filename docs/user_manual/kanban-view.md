@@ -90,6 +90,8 @@ The box is not offered for sessions still working, ended or detached sessions, s
   - **Kill** — terminates the agent process (running sessions only)
   - **Delete** — permanently removes the session (ended sessions only)
 
+Use `Cmd+]` / `Cmd+[` to move the selection through the cards in board order (columns left to right, cards top to bottom), or `Cmd+1` – `Cmd+9` to select by position. Ended sessions are skipped. Like a click, this only selects the card, so its attention is kept. When a session is expanded, or open files cover the board, the same keys open the session instead.
+
 Use `Cmd+Enter` to expand the card that has keyboard focus, or the selected session when focus is elsewhere on the board (including on the collapsed Completed rail).
 
 In **All Sessions**, the expanded **Completed** column's **Clear all** button deletes all ended sessions after confirmation. In a project view, **Clear in [project]** deletes only completed sessions shown in that project.
@@ -122,4 +124,7 @@ See [File Viewer](file-viewer.md) for details on viewing and editing files.
 | Shortcut | Action |
 |---|---|
 | `Cmd+Shift+L` | Toggle between tiles and kanban |
+| `Cmd+]` / `Cmd+[` | Next / previous session in board order |
+| `Cmd+1` – `Cmd+9` | Session by board position |
+| `Cmd+J` | Open the next session needing attention (all projects) |
 | `Cmd+Enter` | Expand the focused card or selected session to the full terminal |

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import KanbanLayout from '../../../../src/renderer/components/Kanban/KanbanLayout';
 import { useLayoutStore } from '../../../../src/renderer/stores/layout-store';
 import { useSessionStore } from '../../../../src/renderer/stores/session-store';
+import { executeAppCommand } from '../../../../src/renderer/utils/app-commands';
 import { makeSession } from '../../test-factories';
 
 vi.mock('../../../../src/renderer/components/Kanban/KanbanExpandedContent', () => ({
@@ -30,7 +31,7 @@ afterEach(() => {
   useSessionStore.getState().setSessions([]);
   useSessionStore.setState({ selectedSessionId: null });
   useLayoutStore.setState({
-    kanbanExpandedSessionId: null, kanbanProject: null,
+    viewMode: 'tiles', kanbanExpandedSessionId: null, kanbanProject: null,
     kanbanCompletedCollapsed: true, kanbanShowTerminals: false, selectedTileId: null,
   });
   vi.unstubAllGlobals();
@@ -255,5 +256,27 @@ describe('card selection and attention', () => {
     fireEvent.keyDown(card(container, 'a'), { key: 'Enter', metaKey: true, ctrlKey: true });
     expect(window.mcode.sessions.clearAttention).toHaveBeenCalledWith('a');
     expect(useLayoutStore.getState().kanbanExpandedSessionId).toBe('a');
+  });
+});
+
+describe('keyboard navigation', () => {
+  it('scrolls the selected card into view and lets Cmd+Enter open it instead of the DOM-focused card', () => {
+    useLayoutStore.setState({ viewMode: 'kanban' });
+    const container = renderBoard();
+    const scrolled: (string | null)[] = [];
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+      scrolled.push(this.getAttribute('data-kanban-session'));
+    });
+    // Keyboard focus sits on a button inside the "Ready one" card.
+    act(() => screen.getByRole('button', { name: 'Open Ready one' }).focus());
+
+    act(() => executeAppCommand({ command: 'focus-session-index', index: 0 }));
+    expect(useSessionStore.getState().selectedSessionId).toBe('w');
+    expect(scrolled).toEqual(['w']);
+    expect(container.contains(document.activeElement)).toBe(true);
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Enter', metaKey: true, ctrlKey: true });
+    expect(useLayoutStore.getState().kanbanExpandedSessionId).toBe('w');
+    scrollIntoView.mockRestore();
   });
 });

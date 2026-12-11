@@ -30,6 +30,11 @@ describe('command-registry', () => {
     expect(cmd!.shortcut).toBe('⌘⇧O');
   });
 
+  it('includes Next Session Needing Attention with its shortcut', () => {
+    const cmd = getCommands(emptyCtx).find((c) => c.id === 'next-attention-session');
+    expect(cmd).toMatchObject({ label: 'Next Session Needing Attention', category: 'Session', shortcut: '⌘J' });
+  });
+
   it('includes show-stats and not show-commits or show-tokens', () => {
     const commands = getCommands(emptyCtx);
     const ids = commands.map((c) => c.id);

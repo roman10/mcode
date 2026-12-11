@@ -568,6 +568,21 @@ export async function selectKanbanSession(
   await client.callTool('kanban_select_session', { sessionId });
 }
 
+export interface NavigationState {
+  viewMode: string;
+  selectedSessionId: string | null;
+  expandedSessionId: string | null;
+  kanbanProject: string | null;
+}
+
+/** Run a session navigation shortcut (Cmd+], Cmd+[, Cmd+J) as its menu item does. */
+export async function navigateSession(
+  client: McpTestClient,
+  command: 'focus-next-session' | 'focus-prev-session' | 'focus-next-attention-session',
+): Promise<NavigationState> {
+  return client.callToolJson<NavigationState>('session_navigate', { command });
+}
+
 export async function collapseKanban(client: McpTestClient): Promise<void> {
   await client.callTool('kanban_collapse');
 }

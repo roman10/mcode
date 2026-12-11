@@ -11,6 +11,7 @@ import {
   getKanbanState,
   expandKanbanSession,
   selectKanbanSession,
+  navigateSession,
   getSidebarSelected,
   collapseKanban,
   waitForTileCount,
@@ -330,6 +331,58 @@ describe('kanban layout', () => {
     } finally {
       await setKanbanShowTerminals(client, original);
     }
+  });
+
+  it('navigates with the keyboard commands in board order', async () => {
+    await setViewMode(client, 'kanban');
+    await waitForViewMode(client, 'kanban');
+
+    const working = await createLiveClaudeTestSession(client);
+    sessionIds.push(working.sessionId);
+    const asking = await createLiveClaudeTestSession(client);
+    sessionIds.push(asking.sessionId);
+    await injectHookEvent(client, asking.sessionId, 'SessionStart');
+    await injectHookEvent(client, asking.sessionId, 'Stop');
+    await waitForKanbanColumn(client, asking.sessionId, 'needs-attention');
+    await collapseKanban(client);
+    const tiles = await getTileCount(client);
+
+    // On the board: selection moves through the columns, attention is kept.
+    const boardOrder = Object.values((await getKanbanState(client)).columns)
+      .flat()
+      .filter((s) => s.status !== 'ended')
+      .map((s) => s.sessionId);
+    const start = boardOrder.indexOf(asking.sessionId);
+    const after = boardOrder[(start + 1) % boardOrder.length];
+    await selectKanbanSession(client, asking.sessionId);
+    expect(await navigateSession(client, 'focus-next-session'))
+      .toMatchObject({ selectedSessionId: after, expandedSessionId: null });
+    expect(await navigateSession(client, 'focus-prev-session'))
+      .toMatchObject({ selectedSessionId: asking.sessionId, expandedSessionId: null });
+    await sleep(500);
+    expect((await getKanbanState(client)).columns['needs-attention']?.map((s) => s.sessionId))
+      .toContain(asking.sessionId);
+
+    // Expanded: the view follows.
+    await expandKanbanSession(client, asking.sessionId);
+    const moved = await navigateSession(client, 'focus-next-session');
+    expect(moved.expandedSessionId).not.toBe(asking.sessionId);
+    expect(moved.expandedSessionId).toBe(moved.selectedSessionId);
+    await collapseKanban(client);
+
+    // Next attention: repeated calls reach the session, which clears its attention.
+    await injectHookEvent(client, asking.sessionId, 'PermissionRequest', { toolName: 'file:write' });
+    await waitForAttention(client, asking.sessionId, 'action');
+    const candidates = (await getKanbanState(client)).columns['needs-attention']?.length ?? 0;
+    const visited: (string | null)[] = [];
+    for (let i = 0; i < candidates; i++) {
+      visited.push((await navigateSession(client, 'focus-next-attention-session')).expandedSessionId);
+    }
+    expect(visited).toContain(asking.sessionId);
+    await waitForAttentionCleared(client, asking.sessionId);
+
+    expect(await getTileCount(client)).toBe(tiles);
+    await collapseKanban(client);
   });
 
   it('removes tile from mosaic when session is killed in kanban mode', async () => {

@@ -38,6 +38,7 @@ Press `Cmd+/` at any time to open the shortcut reference dialog inside mcode.
 | `Cmd+1` – `Cmd+9` | Focus session by position |
 | `Cmd+]` | Next session |
 | `Cmd+[` | Previous session |
+| `Cmd+J` | Next session needing attention |
 | `Cmd+F` | Filter sessions |
 | `F2` | Rename session |
 | `Enter` | Open session tile |

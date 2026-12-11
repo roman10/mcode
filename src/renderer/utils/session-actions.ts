@@ -1,4 +1,7 @@
+import type { SessionInfo } from '@shared/types';
+import { getLeaves } from 'react-mosaic-component';
 import { basename } from '../utils/path-utils';
+import { getSessionProject } from './session-project';
 import { useSessionStore } from '../stores/session-store';
 import { useLayoutStore } from '../stores/layout-store';
 import { useTerminalPanelStore, type SplitDirection } from '../stores/terminal-panel-store';
@@ -16,6 +19,44 @@ export function openKanbanSession(sessionId: string): void {
   const layout = useLayoutStore.getState();
   layout.focusTile(`session:${sessionId}`);
   layout.expandKanbanSession(sessionId);
+}
+
+/**
+ * Move to a session from the keyboard in kanban mode. On the board this selects
+ * the card. When a session is expanded, or open files cover the board, a
+ * selection would be invisible, so the session is opened instead.
+ */
+export function navigateToKanbanSession(sessionId: string): void {
+  const { kanbanExpandedSessionId, kanbanOpenFiles } = useLayoutStore.getState();
+  if (kanbanExpandedSessionId || kanbanOpenFiles.length > 0) {
+    openKanbanSession(sessionId);
+    return;
+  }
+  selectKanbanSession(sessionId);
+  // Move DOM focus off any previously focused card, so Cmd+Enter opens this one.
+  const card = document.querySelector<HTMLElement>(`[data-kanban-session="${sessionId}"]`);
+  card?.closest<HTMLElement>('[data-kanban-board]')?.focus({ preventScroll: true });
+  card?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+/** Open a session that needs attention, making sure it is visible in the current view mode. */
+export function openAttentionSession(session: SessionInfo): void {
+  const layout = useLayoutStore.getState();
+  if (layout.viewMode === 'kanban') {
+    // Collapsing back to the board must show the session's card.
+    if (layout.kanbanProject !== null && getSessionProject(session) !== layout.kanbanProject) {
+      layout.setKanbanProject(null);
+    }
+    openKanbanSession(session.sessionId);
+    return;
+  }
+  const tileId = `session:${session.sessionId}`;
+  // Checked before addTile, which would splice a new tile into the maximized view.
+  const hiddenByMaximize = layout.maximizedTree !== null && !getLeaves(layout.maximizedTree).includes(tileId);
+  layout.addTile(session.sessionId);
+  if (hiddenByMaximize) layout.maximizeTile(tileId);
+  layout.persist();
+  layout.focusTile(tileId);
 }
 
 /** Auto-expand a newly created session when in kanban view mode. */

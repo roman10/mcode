@@ -25,6 +25,12 @@ describe('keyboard-shortcuts registry', () => {
     expect(entry!.category).toBe('general');
   });
 
+  it('gives Next Session Needing Attention a key nothing else uses', () => {
+    const entry = KEYBOARD_SHORTCUTS.find((s) => s.label === 'Next Session Needing Attention');
+    expect(entry).toMatchObject({ keys: 'J', mod: true, category: 'sessions' });
+    expect(KEYBOARD_SHORTCUTS.filter((s) => s.mod && s.keys === 'J')).toHaveLength(1);
+  });
+
   it('has no duplicate label+keys within the same category', () => {
     const seen = new Set<string>();
     const duplicates: string[] = [];

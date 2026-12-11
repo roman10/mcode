@@ -5,7 +5,7 @@
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/roman10/mcode/ci.yml?label=CI)](https://github.com/roman10/mcode/actions)
 
-mcode is a desktop IDE that lets you run, view, and orchestrate multiple coding-agent sessions simultaneously. It currently supports Claude Code, Gemini CLI, Codex CLI, Copilot CLI, and plain terminal sessions. Instead of tabbing between terminals, you see every session at once in a tiling layout — or switch to a kanban board grouped by status. A built-in task queue, hook-driven monitoring for Claude sessions, and 135 MCP tools make it highly automatable.
+mcode is a desktop IDE that lets you run, view, and orchestrate multiple coding-agent sessions simultaneously. It currently supports Claude Code, Gemini CLI, Codex CLI, Copilot CLI, and plain terminal sessions. Instead of tabbing between terminals, you see every session at once in a tiling layout — or switch to a kanban board grouped by status. A built-in task queue, hook-driven monitoring for Claude sessions, and 136 MCP tools make it highly automatable.
 
 Looking for setup and usage docs? Start with the [user manual](docs/user_manual/README.md) for guided walkthroughs, feature guides, and shortcut reference.
 
@@ -126,6 +126,7 @@ For the full first-run walkthrough, see [Getting Started](docs/user_manual/getti
 | <kbd>Cmd+Shift+P</kbd> | Command palette |
 | <kbd>Cmd+P</kbd> | Quick Open |
 | <kbd>Cmd+Shift+T</kbd> | New task |
+| <kbd>Cmd+J</kbd> | Next session needing attention |
 | <kbd>Cmd+Shift+L</kbd> | Toggle tiling / kanban |
 | <kbd>Cmd+\\</kbd> | Toggle sidebar |
 | <kbd>Cmd+,</kbd> | Settings |
@@ -134,12 +135,12 @@ See [Keyboard Shortcuts](docs/user_manual/keyboard-shortcuts.md) for the full li
 
 ## MCP Automation
 
-mcode exposes a Model Context Protocol (MCP) server with 135 tools spanning the IDE's full surface:
+mcode exposes a Model Context Protocol (MCP) server with 136 tools spanning the IDE's full surface:
 
 | Category | Tools | Examples |
 |---|---|---|
 | Session | 20 | create, kill, resume, wait for status, set label/model, auto-close, account list |
-| Layout | 17 | get/set view mode, add/remove tiles, maximize, toggle command palette/shortcuts |
+| Layout | 18 | get/set view mode, add/remove tiles, maximize, session navigation shortcuts, toggle command palette/shortcuts |
 | Terminal | 14 | send keys, read buffer, resize, drop files, panel height/tabs |
 | Git | 10 | stage/unstage/discard files, get diff, open diff viewer |
 | Commits | 9 | daily stats, heatmap, cadence, streaks, scan control |

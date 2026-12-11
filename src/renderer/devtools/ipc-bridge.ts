@@ -1,4 +1,5 @@
 import type { AppSettingName } from '@shared/app-settings';
+import type { AppCommand } from '@shared/types';
 import {
   terminalRegistry,
   forceDisposeHiddenTile,
@@ -360,6 +361,21 @@ export function initDevtoolsBridge(): void {
         const { selectKanbanSession } = await import('../utils/session-actions');
         selectKanbanSession(sessionId);
         result = { selected: sessionId };
+        break;
+      }
+      case 'session-navigate': {
+        const command = params as Extract<AppCommand, { command: `focus-${string}` }>;
+        const { executeAppCommand } = await import('../utils/app-commands');
+        const { useLayoutStore } = await import('../stores/layout-store');
+        const { useSessionStore } = await import('../stores/session-store');
+        executeAppCommand(command);
+        const layout = useLayoutStore.getState();
+        result = {
+          viewMode: layout.viewMode,
+          selectedSessionId: useSessionStore.getState().selectedSessionId,
+          expandedSessionId: layout.kanbanExpandedSessionId,
+          kanbanProject: layout.kanbanProject,
+        };
         break;
       }
       case 'kanban-get-completed-collapsed': {

@@ -1116,6 +1116,46 @@ export function registerLayoutTools(
     }
   });
 
+  // --- Keyboard navigation ---
+
+  server.registerTool('session_navigate', {
+    description: 'Run a session navigation shortcut exactly as its menu item does, in the current view mode: "focus-next-session" (Cmd+]), "focus-prev-session" (Cmd+[), "focus-session-index" (Cmd+1-9, needs index) or "focus-next-attention-session" (Cmd+J). Returns JSON { viewMode, selectedSessionId, expandedSessionId, kanbanProject } after the command. Use with kanban_get_columns, layout_get_tree and layout_get_maximized to check the effect.',
+    annotations: { readOnlyHint: false },
+    inputSchema: {
+      command: z.enum([
+        'focus-next-session',
+        'focus-prev-session',
+        'focus-session-index',
+        'focus-next-attention-session',
+      ]).describe('The navigation command to run'),
+      index: z.number().int().min(0).max(8).optional()
+        .describe('0-based position, for focus-session-index only (0 = Cmd+1)'),
+    },
+  }, async ({ command, index }) => {
+    if (command === 'focus-session-index' && index === undefined) {
+      return {
+        content: [{ type: 'text', text: 'Failed: focus-session-index needs an index' }],
+        isError: true,
+      };
+    }
+    try {
+      const result = await queryRenderer<{
+        viewMode: string;
+        selectedSessionId: string | null;
+        expandedSessionId: string | null;
+        kanbanProject: string | null;
+      }>(ctx.mainWindow, 'session-navigate', { command, index });
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result) }],
+      };
+    } catch (err) {
+      return {
+        content: [{ type: 'text', text: `Failed: ${err instanceof Error ? err.message : String(err)}` }],
+        isError: true,
+      };
+    }
+  });
+
   // --- Sidebar ---
 
   server.registerTool('sidebar_get_active_tab', {

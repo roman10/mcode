@@ -7,21 +7,37 @@ import { sessionIdFromTileId } from './tile-id';
 import { useSessionStore } from '../stores/session-store';
 import { useTerminalPanelStore } from '../stores/terminal-panel-store';
 import { getOrderedOpenSessions } from './session-ordering';
-import { getSessionProject } from './session-project';
-import { createTerminalSession, splitAndCreateTerminal } from './session-actions';
+import {
+  createTerminalSession,
+  navigateToKanbanSession,
+  openAttentionSession,
+  splitAndCreateTerminal,
+} from './session-actions';
+import { getBoardOrderedSessions, getNextAttentionSession } from '../components/Kanban/kanban-utils';
 
-/** Sessions navigable by focus commands — in tile mode, only those with visible tiles. */
+/**
+ * Open sessions navigable by focus commands: in tiles mode those with visible
+ * tiles, in sidebar order; in kanban mode those on the board, in board order.
+ */
 function getNavigableSessions(): SessionInfo[] {
-  const { viewMode, mosaicTree, kanbanProject } = useLayoutStore.getState();
-  const ordered = getOrderedOpenSessions(useSessionStore.getState().sessions);
-  if (viewMode === 'tiles') {
-    if (!mosaicTree) return [];
-    const visibleIds = new Set(
-      getLeaves(mosaicTree).map(sessionIdFromTileId).filter(Boolean),
-    );
-    return ordered.filter((s) => visibleIds.has(s.sessionId));
+  const { viewMode, mosaicTree, kanbanProject, kanbanShowTerminals } = useLayoutStore.getState();
+  const { sessions } = useSessionStore.getState();
+  if (viewMode === 'kanban') {
+    return getBoardOrderedSessions(sessions, kanbanProject, kanbanShowTerminals)
+      .filter((s) => s.status !== 'ended');
   }
-  return kanbanProject === null ? ordered : ordered.filter((session) => getSessionProject(session) === kanbanProject);
+  if (!mosaicTree) return [];
+  const visibleIds = new Set(
+    getLeaves(mosaicTree).map(sessionIdFromTileId).filter(Boolean),
+  );
+  return getOrderedOpenSessions(sessions).filter((s) => visibleIds.has(s.sessionId));
+}
+
+/** The session the user is on: the expanded one in kanban mode, else the selected one. */
+function getCurrentSessionId(): string | null {
+  const { viewMode, kanbanExpandedSessionId } = useLayoutStore.getState();
+  return (viewMode === 'kanban' ? kanbanExpandedSessionId : null)
+    ?? useSessionStore.getState().selectedSessionId;
 }
 
 /**
@@ -52,6 +68,10 @@ export function executeAppCommand(command: AppCommand): void {
       const ordered = getNavigableSessions();
       const target = ordered[command.index];
       if (!target) break;
+      if (useLayoutStore.getState().viewMode === 'kanban') {
+        navigateToKanbanSession(target.sessionId);
+        break;
+      }
       useLayoutStore.getState().addTile(target.sessionId);
       useLayoutStore.getState().persist();
       useLayoutStore.getState().focusTile(`session:${target.sessionId}`);
@@ -103,13 +123,11 @@ export function executeAppCommand(command: AppCommand): void {
       }
 
       // Kanban mode: cycle through sessions (tile-independent)
-      const selectedId = useSessionStore.getState().selectedSessionId;
+      const currentId = getCurrentSessionId();
       const ordered = getNavigableSessions();
       if (ordered.length === 0) break;
 
-      const currentIdx = selectedId
-        ? ordered.findIndex((s) => s.sessionId === selectedId)
-        : -1;
+      const currentIdx = ordered.findIndex((s) => s.sessionId === currentId);
 
       let nextIdx: number;
       if (command.command === 'focus-next-session') {
@@ -118,10 +136,13 @@ export function executeAppCommand(command: AppCommand): void {
         nextIdx = currentIdx < 0 ? ordered.length - 1 : (currentIdx - 1 + ordered.length) % ordered.length;
       }
 
-      const next = ordered[nextIdx];
-      useLayoutStore.getState().addTile(next.sessionId);
-      useLayoutStore.getState().persist();
-      useLayoutStore.getState().focusTile(`session:${next.sessionId}`);
+      navigateToKanbanSession(ordered[nextIdx].sessionId);
+      break;
+    }
+
+    case 'focus-next-attention-session': {
+      const next = getNextAttentionSession(useSessionStore.getState().sessions, getCurrentSessionId());
+      if (next) openAttentionSession(next);
       break;
     }
 

@@ -305,6 +305,15 @@ export function getCommands(ctx: CommandContext): CommandEntry[] {
 
     // --- Session ---
     {
+      id: 'next-attention-session',
+      label: 'Next Session Needing Attention',
+      category: 'Session',
+      shortcut: shortcuts.get('Next Session Needing Attention'),
+      keywords: ['attention', 'waiting', 'needs', 'jump', 'triage'],
+      enabled: true,
+      execute: () => executeAppCommand({ command: 'focus-next-attention-session' }),
+    },
+    {
       id: 'clear-all-attention',
       label: 'Clear All Attention',
       category: 'Session',

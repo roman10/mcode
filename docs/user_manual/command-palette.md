@@ -17,7 +17,7 @@ Commands are grouped into three categories:
 
 - **General** — New Session (per agent: Claude / Codex / Gemini / Copilot), New Terminal, New Task, New Plan Mode Response, Run Shell Command, Search in Files, Settings, Keyboard Shortcuts, Prompt Library, Snippets: New, Snippets: Open Folder, Todos: Add / Search, and Memory Inspector (diagnostics)
 - **Layout** — terminal-panel actions (toggle panel, split terminal, close terminal, cycle tabs), Toggle Sidebar, Show Sessions/Changes/Stats/Activity/Todos, Switch to Kanban/Tiles, Close All Tiles, Close Tile, Split Horizontal/Vertical
-- **Session** — Clear All Attention, Kill Session, Delete Session, plus a dynamic entry per open session for quick-jumping
+- **Session** — Next Session Needing Attention, Clear All Attention, Kill Session, Delete Session, plus a dynamic entry per open session for quick-jumping
 
 Each command shows its keyboard shortcut (if one exists).
 

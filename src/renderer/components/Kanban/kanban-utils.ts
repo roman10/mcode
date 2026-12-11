@@ -1,6 +1,7 @@
 import type { SessionInfo } from '@shared/types';
 import { STATUS_COLORS } from '../../utils/status-colors';
 import type { StatusGlyphKind } from '../../utils/status-colors';
+import { getSessionProject } from '../../utils/session-project';
 
 export type KanbanColumnId = 'needs-attention' | 'working' | 'ready' | 'completed';
 
@@ -124,4 +125,42 @@ export function groupSessionsByColumn(
   }
 
   return groups;
+}
+
+/**
+ * The board's sessions in reading order: columns left to right, cards top to
+ * bottom. `project` null means all projects. Includes Completed sessions.
+ */
+export function getBoardOrderedSessions(
+  sessions: Record<string, SessionInfo>,
+  project: string | null,
+  showTerminals: boolean,
+): SessionInfo[] {
+  const grouped = groupSessionsByColumn(Object.values(sessions).filter((session) =>
+    isKanbanSession(session, showTerminals)
+    && (project === null || getSessionProject(session) === project)));
+  return KANBAN_COLUMNS.flatMap(({ id }) => grouped[id]);
+}
+
+/** Newest first, with a stable tie-break. Does not depend on status or attention. */
+function compareByStart(a: SessionInfo, b: SessionInfo): number {
+  return b.startedAt.localeCompare(a.startedAt) || a.sessionId.localeCompare(b.sessionId);
+}
+
+/**
+ * The next agent session needing attention after `currentId`, wrapping around,
+ * or null when there is none. Opening a session clears its attention, so the
+ * current session is usually no longer a candidate: the search continues from
+ * its position in a fixed order, which lets repeated calls reach every one.
+ */
+export function getNextAttentionSession(
+  sessions: Record<string, SessionInfo>,
+  currentId: string | null,
+): SessionInfo | null {
+  const candidates = Object.values(sessions)
+    .filter((session) => isKanbanSession(session, false) && getKanbanColumn(session) === 'needs-attention')
+    .sort(compareByStart);
+  const current = currentId ? sessions[currentId] : undefined;
+  const next = current && candidates.find((session) => compareByStart(session, current) > 0);
+  return next ?? candidates[0] ?? null;
 }

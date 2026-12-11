@@ -42,7 +42,7 @@ export function getOrderedVisibleSessions(sessions: Record<string, SessionInfo> 
 
 /**
  * Open (non-ended) sessions in canonical order.
- * Used by keyboard navigation (Cmd+]/[, Cmd+1..9) so focus cycling
+ * Used by tiles-mode keyboard navigation (Cmd+1..9) so focus cycling
  * skips sessions that have already terminated.
  */
 export function getOrderedOpenSessions(sessions: Record<string, SessionInfo> | Iterable<SessionInfo>): SessionInfo[] {
