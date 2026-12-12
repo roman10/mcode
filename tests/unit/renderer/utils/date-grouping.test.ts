@@ -2,13 +2,19 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { toDateKey, groupSessionsByDate } from '../../../../src/renderer/utils/date-grouping';
 import { makeSession } from '../../test-factories';
 
+// Grouping follows the user's calendar day, so fixtures are written in local time
+// (no "Z" suffix) and converted to the UTC timestamps sessions actually carry.
+const local = (wallClock: string): string => new Date(wallClock).toISOString();
+
 describe('toDateKey', () => {
-  it('formats date as YYYY-MM-DD', () => {
-    expect(toDateKey(new Date('2026-03-22T15:30:00Z'))).toBe('2026-03-22');
+  it('formats the local calendar date as YYYY-MM-DD, from midnight to midnight', () => {
+    expect(toDateKey(new Date(2026, 2, 22, 0, 0))).toBe('2026-03-22');
+    expect(toDateKey(new Date(2026, 2, 22, 15, 30))).toBe('2026-03-22');
+    expect(toDateKey(new Date(2026, 2, 22, 23, 59))).toBe('2026-03-22');
   });
 
   it('zero-pads month and day', () => {
-    expect(toDateKey(new Date('2026-01-05T00:00:00Z'))).toBe('2026-01-05');
+    expect(toDateKey(new Date(2026, 0, 5))).toBe('2026-01-05');
   });
 });
 
@@ -23,12 +29,12 @@ describe('groupSessionsByDate', () => {
 
   it('groups sessions by date and labels today/yesterday', () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-03-22T12:00:00Z'));
+    vi.setSystemTime(new Date(local('2026-03-22T12:00:00')));
 
     const sessions = [
-      makeSession({ sessionId: 's1', startedAt: '2026-03-22T10:00:00Z', lastEventAt: null }),
-      makeSession({ sessionId: 's2', startedAt: '2026-03-22T11:00:00Z', lastEventAt: null }),
-      makeSession({ sessionId: 's3', startedAt: '2026-03-21T10:00:00Z', lastEventAt: null }),
+      makeSession({ sessionId: 's1', startedAt: local('2026-03-22T10:00:00'), lastEventAt: null }),
+      makeSession({ sessionId: 's2', startedAt: local('2026-03-22T11:00:00'), lastEventAt: null }),
+      makeSession({ sessionId: 's3', startedAt: local('2026-03-21T10:00:00'), lastEventAt: null }),
     ];
 
     const groups = groupSessionsByDate(sessions);
@@ -41,13 +47,13 @@ describe('groupSessionsByDate', () => {
 
   it('groups by lastEventAt when set, falling back to startedAt', () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-03-22T12:00:00Z'));
+    vi.setSystemTime(new Date(local('2026-03-22T12:00:00')));
 
     const sessions = [
       // Created yesterday, last active today → should appear under Today
-      makeSession({ sessionId: 's1', startedAt: '2026-03-21T10:00:00Z', lastEventAt: '2026-03-22T09:00:00Z' }),
+      makeSession({ sessionId: 's1', startedAt: local('2026-03-21T10:00:00'), lastEventAt: local('2026-03-22T09:00:00') }),
       // Created and last active yesterday → stays under Yesterday
-      makeSession({ sessionId: 's2', startedAt: '2026-03-21T08:00:00Z', lastEventAt: null }),
+      makeSession({ sessionId: 's2', startedAt: local('2026-03-21T08:00:00'), lastEventAt: null }),
     ];
 
     const groups = groupSessionsByDate(sessions);
@@ -60,11 +66,11 @@ describe('groupSessionsByDate', () => {
 
   it('sorts groups newest first', () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-03-22T12:00:00Z'));
+    vi.setSystemTime(new Date(local('2026-03-22T12:00:00')));
 
     const sessions = [
-      makeSession({ sessionId: 's1', startedAt: '2026-03-10T10:00:00Z' }),
-      makeSession({ sessionId: 's2', startedAt: '2026-03-22T10:00:00Z' }),
+      makeSession({ sessionId: 's1', startedAt: local('2026-03-10T10:00:00') }),
+      makeSession({ sessionId: 's2', startedAt: local('2026-03-22T10:00:00') }),
     ];
 
     const groups = groupSessionsByDate(sessions);
@@ -74,10 +80,10 @@ describe('groupSessionsByDate', () => {
 
   it('shows year for dates in a different year', () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-03-22T12:00:00Z'));
+    vi.setSystemTime(new Date(local('2026-03-22T12:00:00')));
 
     const sessions = [
-      makeSession({ sessionId: 's1', startedAt: '2025-12-25T10:00:00Z' }),
+      makeSession({ sessionId: 's1', startedAt: local('2025-12-25T10:00:00') }),
     ];
 
     const groups = groupSessionsByDate(sessions);
@@ -86,10 +92,10 @@ describe('groupSessionsByDate', () => {
 
   it('does not show year for dates in the current year (besides today/yesterday)', () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-03-22T12:00:00Z'));
+    vi.setSystemTime(new Date(local('2026-03-22T12:00:00')));
 
     const sessions = [
-      makeSession({ sessionId: 's1', startedAt: '2026-01-15T10:00:00Z' }),
+      makeSession({ sessionId: 's1', startedAt: local('2026-01-15T10:00:00') }),
     ];
 
     const groups = groupSessionsByDate(sessions);
