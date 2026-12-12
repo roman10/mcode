@@ -269,6 +269,7 @@ export function registerLayoutTools(
     description:
       'Read what a session tile shows, from the rendered DOM: whether it is focused (accent ring), whether it ' +
       'needs the user (attention-tinted header/border + "Needs you — <reason>" banner) and the banner text, ' +
+      'tileNumber (the Cmd+1-9 badge, 1-based; null without a badge, as in kanban mode), ' +
       'label, project, activity line (text as in its title, e.g. "Run pnpm test · done", and its state), ' +
       'auto-close chip, direct header buttons, the overflow ("More actions") ' +
       'menu state/items, and the banner\'s Allow / Deny for a held Claude permission request ' +
@@ -1119,7 +1120,7 @@ export function registerLayoutTools(
   // --- Keyboard navigation ---
 
   server.registerTool('session_navigate', {
-    description: 'Run a session navigation shortcut exactly as its menu item does, in the current view mode: "focus-next-session" (Cmd+]), "focus-prev-session" (Cmd+[), "focus-session-index" (Cmd+1-9, needs index) or "focus-next-attention-session" (Cmd+J). Returns JSON { viewMode, selectedSessionId, expandedSessionId, kanbanProject } after the command. Use with kanban_get_columns, layout_get_tree and layout_get_maximized to check the effect.',
+    description: 'Run a session navigation shortcut exactly as its menu item does, in the current view mode: "focus-next-session" (Cmd+]), "focus-prev-session" (Cmd+[), "focus-session-index" (Cmd+1-9, needs index; in tiles mode this is tileNumber - 1 from layout_get_tile_header_state) or "focus-next-attention-session" (Cmd+J). Returns JSON { viewMode, selectedSessionId, expandedSessionId, kanbanProject } after the command. Use with kanban_get_columns, layout_get_tree and layout_get_maximized to check the effect.',
     annotations: { readOnlyHint: false },
     inputSchema: {
       command: z.enum([

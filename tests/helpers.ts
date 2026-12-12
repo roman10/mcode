@@ -575,12 +575,13 @@ export interface NavigationState {
   kanbanProject: string | null;
 }
 
-/** Run a session navigation shortcut (Cmd+], Cmd+[, Cmd+J) as its menu item does. */
+/** Run a session navigation shortcut (Cmd+], Cmd+[, Cmd+1-9, Cmd+J) as its menu item does. */
 export async function navigateSession(
   client: McpTestClient,
-  command: 'focus-next-session' | 'focus-prev-session' | 'focus-next-attention-session',
+  command: 'focus-next-session' | 'focus-prev-session' | 'focus-session-index' | 'focus-next-attention-session',
+  index?: number,
 ): Promise<NavigationState> {
-  return client.callToolJson<NavigationState>('session_navigate', { command });
+  return client.callToolJson<NavigationState>('session_navigate', { command, index });
 }
 
 export async function collapseKanban(client: McpTestClient): Promise<void> {

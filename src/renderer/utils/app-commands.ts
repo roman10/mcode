@@ -6,31 +6,21 @@ import { useDialogStore } from '../stores/dialog-store';
 import { sessionIdFromTileId } from './tile-id';
 import { useSessionStore } from '../stores/session-store';
 import { useTerminalPanelStore } from '../stores/terminal-panel-store';
-import { getOrderedOpenSessions } from './session-ordering';
+import { getTileOrderedSessionIds } from './session-ordering';
 import {
   createTerminalSession,
   navigateToKanbanSession,
   openAttentionSession,
+  openSessionTile,
   splitAndCreateTerminal,
 } from './session-actions';
 import { getBoardOrderedSessions, getNextAttentionSession } from '../components/Kanban/kanban-utils';
 
-/**
- * Open sessions navigable by focus commands: in tiles mode those with visible
- * tiles, in sidebar order; in kanban mode those on the board, in board order.
- */
-function getNavigableSessions(): SessionInfo[] {
-  const { viewMode, mosaicTree, kanbanProject, kanbanShowTerminals } = useLayoutStore.getState();
-  const { sessions } = useSessionStore.getState();
-  if (viewMode === 'kanban') {
-    return getBoardOrderedSessions(sessions, kanbanProject, kanbanShowTerminals)
-      .filter((s) => s.status !== 'ended');
-  }
-  if (!mosaicTree) return [];
-  const visibleIds = new Set(
-    getLeaves(mosaicTree).map(sessionIdFromTileId).filter(Boolean),
-  );
-  return getOrderedOpenSessions(sessions).filter((s) => visibleIds.has(s.sessionId));
+/** Open sessions on the kanban board, in board order. */
+function getOpenBoardSessions(): SessionInfo[] {
+  const { kanbanProject, kanbanShowTerminals } = useLayoutStore.getState();
+  return getBoardOrderedSessions(useSessionStore.getState().sessions, kanbanProject, kanbanShowTerminals)
+    .filter((s) => s.status !== 'ended');
 }
 
 /** The session the user is on: the expanded one in kanban mode, else the selected one. */
@@ -65,16 +55,14 @@ export function executeAppCommand(command: AppCommand): void {
     }
 
     case 'focus-session-index': {
-      const ordered = getNavigableSessions();
-      const target = ordered[command.index];
-      if (!target) break;
-      if (useLayoutStore.getState().viewMode === 'kanban') {
-        navigateToKanbanSession(target.sessionId);
+      const { viewMode, mosaicTree } = useLayoutStore.getState();
+      if (viewMode === 'kanban') {
+        const target = getOpenBoardSessions()[command.index];
+        if (target) navigateToKanbanSession(target.sessionId);
         break;
       }
-      useLayoutStore.getState().addTile(target.sessionId);
-      useLayoutStore.getState().persist();
-      useLayoutStore.getState().focusTile(`session:${target.sessionId}`);
+      const targetId = getTileOrderedSessionIds(mosaicTree, useSessionStore.getState().sessions)[command.index];
+      if (targetId) openSessionTile(targetId);
       break;
     }
 
@@ -124,7 +112,7 @@ export function executeAppCommand(command: AppCommand): void {
 
       // Kanban mode: cycle through sessions (tile-independent)
       const currentId = getCurrentSessionId();
-      const ordered = getNavigableSessions();
+      const ordered = getOpenBoardSessions();
       if (ordered.length === 0) break;
 
       const currentIdx = ordered.findIndex((s) => s.sessionId === currentId);

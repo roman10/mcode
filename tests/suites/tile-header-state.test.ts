@@ -10,12 +10,17 @@ import {
   getTileCount,
   injectHookEvent,
   selectSession,
+  navigateSession,
+  expandKanbanSession,
+  setViewMode,
+  waitForViewMode,
   pollUntil,
 } from '../helpers';
 
 // Verifies the tile header / frame states through layout_get_tile_header_state,
 // which reads the rendered DOM: the focused tile's accent ring, the
-// needs-you tint + "Needs you — <reason>" banner, and the overflow menu.
+// needs-you tint + "Needs you — <reason>" banner, the Cmd+1-9 number, and the
+// overflow menu.
 
 interface TileHeaderState {
   sessionId: string;
@@ -25,6 +30,7 @@ interface TileHeaderState {
   needsYou?: boolean;
   attention?: string;
   status?: string | null;
+  tileNumber?: number | null;
   label?: string | null;
   project?: string | null;
   bannerText?: string | null;
@@ -106,6 +112,35 @@ describe('tile header state', () => {
     await selectSession(client, second);
     await waitForState(second, (s) => s.focused === true, 'focused');
     expect((await getState(first)).focused).toBe(false);
+  });
+
+  it('numbers tiles in layout order, and Cmd+N focuses the tile showing N', async () => {
+    await setViewMode(client, 'tiles');
+    await waitForViewMode(client, 'tiles');
+    const firstNumber = (await getState(first)).tileNumber!;
+    const secondNumber = (await getState(second)).tileNumber!;
+    const tree = await client.callToolText('layout_get_tree');
+    expect(firstNumber).toBeGreaterThanOrEqual(1);
+    expect(secondNumber).toBeGreaterThanOrEqual(1);
+    expect(firstNumber < secondNumber).toBe(tree.indexOf(first) < tree.indexOf(second));
+
+    expect((await navigateSession(client, 'focus-session-index', firstNumber - 1)).selectedSessionId).toBe(first);
+
+    // Maximized: numbers stay, and the maximized view moves to a hidden target.
+    await client.callTool('layout_maximize', { sessionId: first });
+    expect((await navigateSession(client, 'focus-session-index', secondNumber - 1)).selectedSessionId).toBe(second);
+    expect(await client.callToolJson<string[]>('layout_get_maximized')).toEqual([`session:${second}`]);
+    const shown = await waitForState(second, (s) => s.visible === true && s.focused === true, 'shown maximized');
+    expect(shown.tileNumber).toBe(secondNumber);
+    await client.callTool('layout_restore_from_maximize');
+
+    // The kanban expanded view renders the same tile, without a Tiles number.
+    await setViewMode(client, 'kanban');
+    await expandKanbanSession(client, first);
+    const expanded = await waitForState(first, (s) => s.rendered && s.visible === true, 'expanded');
+    expect(expanded.tileNumber).toBeNull();
+    await setViewMode(client, 'tiles');
+    await waitForState(first, (s) => s.rendered && s.tileNumber === firstNumber, 'numbered again');
   });
 
   it('shows the needs-you banner with the attention reason', async () => {

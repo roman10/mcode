@@ -15,6 +15,9 @@ const { useSessionStore } = await import('../../../../src/renderer/stores/sessio
 const { useTerminalPanelStore } = await import('../../../../src/renderer/stores/terminal-panel-store');
 const { executeAppCommand } = await import('../../../../src/renderer/utils/app-commands');
 
+/** A flat row: unlike createBalancedTreeFromLeaves, it keeps the given leaf order. */
+const row = (children: string[]) => ({ type: 'split' as const, direction: 'row' as const, children });
+
 function resetStores() {
   useLayoutStore.setState({
     mosaicTree: null,
@@ -77,27 +80,53 @@ describe('focus commands — tile visibility filtering', () => {
     expect(useSessionStore.getState().selectedSessionId).toBe('s3');
   });
 
-  it('focus-session-index respects visible tiles', () => {
+  it('focus-session-index follows tile layout order, counting only open session tiles', () => {
     useSessionStore.setState({
       sessions: {
-        s1: makeSession({ sessionId: 's1', startedAt: '2026-03-20T10:00:00Z' }),
-        s2: makeSession({ sessionId: 's2', startedAt: '2026-03-21T10:00:00Z' }),
-        s3: makeSession({ sessionId: 's3', startedAt: '2026-03-22T10:00:00Z' }),
+        // Sidebar order would be: urgent, newest, oldest.
+        oldest: makeSession({ sessionId: 'oldest', startedAt: '2026-03-20T10:00:00Z' }),
+        closed: makeSession({ sessionId: 'closed', startedAt: '2026-03-21T10:00:00Z' }),
+        newest: makeSession({ sessionId: 'newest', startedAt: '2026-03-22T10:00:00Z' }),
+        urgent: makeSession({ sessionId: 'urgent', status: 'waiting', attentionLevel: 'action' }),
+        done: makeSession({ sessionId: 'done', status: 'ended' }),
       },
     });
-    // Only s1 and s3 have tiles
     useLayoutStore.setState({
-      viewMode: 'tiles',
-      mosaicTree: createBalancedTreeFromLeaves(['session:s3', 'session:s1']),
+      mosaicTree: row([
+        'file:/foo.ts', 'session:oldest', 'session:done', 'session:newest', 'diff:/foo.ts', 'session:urgent',
+      ]),
+    });
+    const press = (index: number) => {
+      executeAppCommand({ command: 'focus-session-index', index });
+      return useSessionStore.getState().selectedSessionId;
+    };
+
+    expect([press(0), press(1), press(2)]).toEqual(['oldest', 'newest', 'urgent']);
+    expect(press(3)).toBe('urgent'); // out of range: no-op
+  });
+
+  describe('focus-session-index while maximized', () => {
+    const tree = row(['session:s1', 'session:s2', 'session:s3']);
+    beforeEach(() => {
+      setSessions(...['s1', 's2', 's3'].map((sessionId) => makeSession({ sessionId })));
+      useLayoutStore.setState({ mosaicTree: tree });
     });
 
-    // Index 0 → first navigable session (s3, newest)
-    executeAppCommand({ command: 'focus-session-index', index: 0 });
-    expect(useSessionStore.getState().selectedSessionId).toBe('s3');
+    it('keeps layout numbers and moves the maximized view to a hidden target', () => {
+      useLayoutStore.setState({ maximizedTree: 'session:s2' });
+      executeAppCommand({ command: 'focus-session-index', index: 2 });
+      expect(selectedId()).toBe('s3');
+      expect(useLayoutStore.getState().maximizedTree).toBe('session:s3');
+      expect(useLayoutStore.getState().mosaicTree).toBe(tree);
+    });
 
-    // Index 1 → second navigable session (s1)
-    executeAppCommand({ command: 'focus-session-index', index: 1 });
-    expect(useSessionStore.getState().selectedSessionId).toBe('s1');
+    it('keeps a maximized split that already shows the target, even if rearranged', () => {
+      const split = row(['session:s3', 'session:s1']);
+      useLayoutStore.setState({ maximizedTree: split });
+      executeAppCommand({ command: 'focus-session-index', index: 0 });
+      expect(selectedId()).toBe('s1');
+      expect(useLayoutStore.getState().maximizedTree).toBe(split);
+    });
   });
 
   it('no-ops when no tiles are visible', () => {

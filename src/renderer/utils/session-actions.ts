@@ -39,6 +39,21 @@ export function navigateToKanbanSession(sessionId: string): void {
   card?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
+/**
+ * Focus a session's tile in tiles mode, adding it if needed. If another tile is
+ * maximized over it, the maximized view moves to this session.
+ */
+export function openSessionTile(sessionId: string): void {
+  const layout = useLayoutStore.getState();
+  const tileId = `session:${sessionId}`;
+  // Checked before addTile, which would splice a new tile into the maximized view.
+  const hiddenByMaximize = layout.maximizedTree !== null && !getLeaves(layout.maximizedTree).includes(tileId);
+  layout.addTile(sessionId);
+  if (hiddenByMaximize) layout.maximizeTile(tileId);
+  layout.persist();
+  layout.focusTile(tileId);
+}
+
 /** Open a session that needs attention, making sure it is visible in the current view mode. */
 export function openAttentionSession(session: SessionInfo): void {
   const layout = useLayoutStore.getState();
@@ -50,13 +65,7 @@ export function openAttentionSession(session: SessionInfo): void {
     openKanbanSession(session.sessionId);
     return;
   }
-  const tileId = `session:${session.sessionId}`;
-  // Checked before addTile, which would splice a new tile into the maximized view.
-  const hiddenByMaximize = layout.maximizedTree !== null && !getLeaves(layout.maximizedTree).includes(tileId);
-  layout.addTile(session.sessionId);
-  if (hiddenByMaximize) layout.maximizeTile(tileId);
-  layout.persist();
-  layout.focusTile(tileId);
+  openSessionTile(session.sessionId);
 }
 
 /** Auto-expand a newly created session when in kanban view mode. */

@@ -15,6 +15,7 @@ import ModelPill from './ModelPill';
 import AccountPill from '../shared/AccountPill';
 import ActivityLine from '../shared/ActivityLine';
 import ContextUsagePill from './ContextUsagePill';
+import TileNumberBadge from './TileNumberBadge';
 import TileOverflowMenu from './TileOverflowMenu';
 import { getTileAttention, tileHeaderSurface } from './tile-attention';
 import { canSessionQueueTasks } from '@shared/session-capabilities';
@@ -35,7 +36,7 @@ const ICON_BUTTON =
   'inline-flex items-center justify-center w-6 h-6 rounded text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors';
 
 /**
- * Tile header, 32px. Left: status glyph, agent icon, label (the thing a tile
+ * Tile header, 32px. Left: Cmd+N number, status glyph, agent icon, label (the thing a tile
  * is identified by — it gets the space), muted project name. Right: quiet
  * metadata that yields first — container queries hide it as the header
  * narrows (activity line first), and the flex shrink factors make project
@@ -157,7 +158,8 @@ function TerminalToolbar({
       data-needs-you={needsYou ? 'true' : 'false'}
       className={`@container flex items-center gap-1.5 h-8 pl-3 pr-1 shrink-0 min-w-0 border-b text-xs transition-colors [-webkit-app-region:no-drag] ${surface} ${divider}`}
     >
-      {/* Identity: status, agent, label, project */}
+      {/* Identity: number, status, agent, label, project */}
+      <TileNumberBadge sessionId={sessionId} />
       <span className="flex items-center shrink-0">
         <StatusBadge
           status={status}

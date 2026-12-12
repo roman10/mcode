@@ -84,9 +84,11 @@ The **sidebar footer** shows the "mcode" label, today's estimated token cost, an
 
 Each terminal tile has a header that leads with what identifies it:
 
-- **Left** — the session's status indicator (hover it for the status and any attention reason), the agent icon, the session **label** (the most prominent text; it keeps its space longest), and the project folder name in muted text (hover for the full path).
+- **Left** — the tile's number (see below), the session's status indicator (hover it for the status and any attention reason), the agent icon, the session **label** (the most prominent text; it keeps its space longest), and the project folder name in muted text (hover for the full path).
 - **Right** — quiet metadata: the [activity line](kanban-view.md#activity-line) (what the agent is doing right now, e.g. `Run` `pnpm test`), account, model, context usage and uptime. As a tile gets narrower these hide one by one, activity line first, so the label stays readable.
 - **State chips** — always shown when they apply: **Auto-close** (the session closes when its task queue empties), the number of queued tasks, and a **Slash warning**.
+
+The first nine session tiles are **numbered** in layout order; press `Cmd+1`–`9` to focus the tile with that number. File and diff tiles are not counted. Numbers change only when the layout does (tiles are added, closed or moved), not when agents change state. While a tile is maximized the numbers stay the same: if you press the number of a hidden tile, the maximized view moves to it.
 
 Header buttons:
 
@@ -202,7 +204,7 @@ Press `Cmd+/` to see the full shortcut reference. A few essentials:
 | `Cmd+T` | New terminal |
 | `Cmd+P` | Quick Open |
 | `Cmd+Shift+P` | Command Palette |
-| `Cmd+1`–`9` | Focus session by position |
+| `Cmd+1`–`9` | Focus session by the number on its tile header |
 | `Cmd+W` | Close tile |
 | `Cmd+Enter` | Maximize / restore tile |
 | `Cmd+F` | Find in terminal |

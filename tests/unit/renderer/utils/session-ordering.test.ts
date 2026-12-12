@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { getOrderedVisibleSessions, getOrderedOpenSessions } from '../../../../src/renderer/utils/session-ordering';
+import type { MosaicNode } from 'react-mosaic-component';
+import { getOrderedVisibleSessions, getTileOrderedSessionIds } from '../../../../src/renderer/utils/session-ordering';
 import { makeSession } from '../../test-factories';
 
 describe('getOrderedVisibleSessions', () => {
@@ -76,37 +77,32 @@ describe('getOrderedVisibleSessions', () => {
   });
 });
 
-describe('getOrderedOpenSessions', () => {
-  it('excludes ended sessions', () => {
-    const sessions = {
-      s1: makeSession({ sessionId: 's1', status: 'active' }),
-      s2: makeSession({ sessionId: 's2', status: 'ended' }),
-      s3: makeSession({ sessionId: 's3', status: 'idle' }),
+describe('getTileOrderedSessionIds', () => {
+  it('follows the layout, whatever the sidebar order, and skips everything without a numbered header', () => {
+    const tree: MosaicNode<string> = {
+      type: 'split',
+      direction: 'row',
+      children: [
+        'session:calm',
+        'file:/a.ts',
+        { type: 'split', direction: 'column', children: ['session:done', 'session:urgent', 'diff:/a.ts'] },
+        'session:shell',
+        'session:unknown',
+        'session:last',
+      ],
     };
-    const result = getOrderedOpenSessions(sessions);
-    expect(result).toHaveLength(2);
-    expect(result.map((s) => s.sessionId)).not.toContain('s2');
+    const sessions = {
+      urgent: makeSession({ sessionId: 'urgent', status: 'waiting', attentionLevel: 'action' }),
+      last: makeSession({ sessionId: 'last' }),
+      calm: makeSession({ sessionId: 'calm', status: 'idle' }),
+      done: makeSession({ sessionId: 'done', status: 'ended' }),
+      shell: makeSession({ sessionId: 'shell', sessionType: 'terminal' }),
+      closed: makeSession({ sessionId: 'closed' }),
+    };
+    expect(getTileOrderedSessionIds(tree, sessions)).toEqual(['calm', 'urgent', 'last']);
   });
 
-  it('returns empty array when all sessions are ended', () => {
-    const sessions = {
-      s1: makeSession({ sessionId: 's1', status: 'ended' }),
-      s2: makeSession({ sessionId: 's2', status: 'ended' }),
-    };
-    expect(getOrderedOpenSessions(sessions)).toEqual([]);
-  });
-
-  it('preserves canonical sort order', () => {
-    const sessions = {
-      s1: makeSession({ sessionId: 's1', attentionLevel: 'none', status: 'active' }),
-      s2: makeSession({ sessionId: 's2', attentionLevel: 'action', status: 'waiting' }),
-      s3: makeSession({ sessionId: 's3', status: 'ended' }),
-    };
-    const result = getOrderedOpenSessions(sessions);
-    expect(result.map((s) => s.sessionId)).toEqual(['s2', 's1']);
-  });
-
-  it('returns empty array for empty input', () => {
-    expect(getOrderedOpenSessions({})).toEqual([]);
+  it('returns an empty array without a layout', () => {
+    expect(getTileOrderedSessionIds(null, {})).toEqual([]);
   });
 });

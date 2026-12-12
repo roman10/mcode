@@ -1,12 +1,19 @@
 // @vitest-environment happy-dom
+import { Profiler } from 'react';
 import { Provider as TooltipProvider } from '@radix-ui/react-tooltip';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useLayoutStore } from '../../../../src/renderer/stores/layout-store';
 import { useSessionStore } from '../../../../src/renderer/stores/session-store';
 import { usePermissionStore } from '../../../../src/renderer/stores/permission-store';
 import type { SessionInfo } from '../../../../src/shared/types';
 import { readTileHeaderState } from '../../../../src/renderer/devtools/tile-header-state';
 import { makeSession } from '../../test-factories';
+
+(window as unknown as { mcode: unknown }).mcode = {
+  sessions: { clearAttention: () => Promise.resolve() },
+  layout: { save: () => Promise.resolve() },
+};
 
 // xterm cannot run in happy-dom; the tile frame is what's under test here.
 vi.mock('../../../../src/renderer/components/SessionTile/TerminalInstance', () => ({
@@ -14,12 +21,15 @@ vi.mock('../../../../src/renderer/components/SessionTile/TerminalInstance', () =
 }));
 
 const { default: TerminalTile } = await import('../../../../src/renderer/components/SessionTile/TerminalTile');
+const { default: TileNumberBadge } = await import('../../../../src/renderer/components/SessionTile/TileNumberBadge');
+const { executeAppCommand } = await import('../../../../src/renderer/utils/app-commands');
 
 afterEach(() => {
   cleanup();
   usePermissionStore.setState({ bySession: {}, sending: {}, notices: {} });
   useSessionStore.getState().setSessions([]);
   useSessionStore.setState({ selectedSessionId: null });
+  useLayoutStore.setState({ mosaicTree: null, maximizedTree: null, viewMode: 'tiles' });
 });
 
 function renderTile(overrides: Partial<SessionInfo> = {}, focused = false) {
@@ -100,6 +110,7 @@ describe('readTileHeaderState (devtools)', () => {
       needsYou: true,
       attention: 'action',
       status: 'waiting',
+      tileNumber: null,
       label: 'Partner API gap analysis',
       project: 'storefront',
       activity: null,
@@ -152,5 +163,77 @@ describe('readTileHeaderState (devtools)', () => {
       overflowMenuOpen: true,
       overflowMenuItems: ['Add task', 'Enable auto-close', 'Refit terminal', 'Kill session'],
     });
+  });
+});
+
+describe('tile number badge', () => {
+  const ids = Array.from({ length: 10 }, (_, i) => `n${i + 1}`);
+  const leaves = ids.map((id) => `session:${id}`);
+  const row = (children: string[]) => ({ type: 'split' as const, direction: 'row' as const, children });
+  const numberOf = (id: string) => {
+    const state = readTileHeaderState(id);
+    return state.rendered ? state.tileNumber : undefined;
+  };
+
+  function renderTiles(...shown: string[]) {
+    useSessionStore.getState().setSessions(ids.map((sessionId) => makeSession({ sessionId })));
+    useLayoutStore.setState({ mosaicTree: row(['file:/a.ts', ...leaves]) });
+    render(
+      <TooltipProvider>
+        {shown.map((id) => <TerminalTile key={id} sessionId={id} />)}
+      </TooltipProvider>,
+    );
+  }
+
+  it('numbers session tiles 1-9 in layout order and leaves later ones blank', () => {
+    renderTiles('n1', 'n9', 'n10');
+    expect([numberOf('n1'), numberOf('n9'), numberOf('n10')]).toEqual([1, 9, null]);
+    expect(screen.getAllByTestId('tile-number')).toHaveLength(2);
+  });
+
+  it('updates when the layout changes or an earlier session ends, not when status or attention does', () => {
+    renderTiles('n2', 'n3');
+    const upsert = (sessionId: string, overrides: Partial<SessionInfo>) =>
+      act(() => useSessionStore.getState().upsertSession(makeSession({ sessionId, ...overrides })));
+
+    upsert('n3', { status: 'waiting', attentionLevel: 'action' });
+    expect([numberOf('n2'), numberOf('n3')]).toEqual([2, 3]);
+    upsert('n1', { status: 'ended' });
+    expect([numberOf('n2'), numberOf('n3')]).toEqual([1, 2]);
+    act(() => useLayoutStore.setState({ mosaicTree: row(['session:n3', 'session:n2']) }));
+    expect([numberOf('n2'), numberOf('n3')]).toEqual([2, 1]);
+  });
+
+  it('always matches what Cmd+N focuses, maximized or not', () => {
+    renderTiles('n2', 'n5');
+    for (const maximizedTree of [null, 'session:n5']) {
+      for (const id of ['n2', 'n5']) {
+        act(() => useLayoutStore.setState({ maximizedTree }));
+        act(() => executeAppCommand({ command: 'focus-session-index', index: numberOf(id)! - 1 }));
+        expect(useSessionStore.getState().selectedSessionId).toBe(id);
+      }
+    }
+  });
+
+  it('shows no number in kanban mode, where Cmd+N follows the board', () => {
+    renderTiles('n1');
+    act(() => useLayoutStore.setState({ viewMode: 'kanban', kanbanExpandedSessionId: 'n1' }));
+    expect(numberOf('n1')).toBeNull();
+    act(() => useLayoutStore.setState({ kanbanExpandedSessionId: null }));
+  });
+
+  it('re-renders only when its own number changes', () => {
+    useSessionStore.getState().setSessions(ids.map((sessionId) => makeSession({ sessionId })));
+    useLayoutStore.setState({ mosaicTree: row(leaves) });
+    const onRender = vi.fn();
+    render(<Profiler id="badge" onRender={onRender}><TileNumberBadge sessionId="n2" /></Profiler>);
+    onRender.mockClear();
+
+    act(() => useSessionStore.getState().upsertSession(makeSession({ sessionId: 'n2', status: 'waiting' })));
+    act(() => useLayoutStore.setState({ sidebarWidth: 300, mosaicTree: row(leaves) }));
+    expect(onRender).not.toHaveBeenCalled();
+
+    act(() => useLayoutStore.setState({ mosaicTree: 'session:n2' }));
+    expect(onRender).toHaveBeenCalledTimes(1);
   });
 });

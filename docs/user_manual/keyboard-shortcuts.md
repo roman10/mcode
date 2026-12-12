@@ -35,7 +35,7 @@ Press `Cmd+/` at any time to open the shortcut reference dialog inside mcode.
 
 | Shortcut | Action |
 |---|---|
-| `Cmd+1` – `Cmd+9` | Focus session by position |
+| `Cmd+1` – `Cmd+9` | Focus session by position: the number on its tile header, or its [board position](kanban-view.md) in Kanban |
 | `Cmd+]` | Next session |
 | `Cmd+[` | Previous session |
 | `Cmd+J` | Next session needing attention |

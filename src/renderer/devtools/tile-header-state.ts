@@ -17,6 +17,8 @@ export type TileHeaderState =
       /** Tile tone: action (needs you, incl. status waiting) / info / none. */
       attention: string;
       status: string | null;
+      /** The Cmd+1-9 number on the header's badge; null when no badge is shown. */
+      tileNumber: number | null;
       label: string | null;
       project: string | null;
       /** Activity line text as shown in its title, e.g. "Run pnpm test · done"; null when hidden. */
@@ -85,6 +87,7 @@ export function readTileHeaderState(sessionId: string, root: Document = document
   const banner = q('tile-attention-banner');
   const activity = q('tile-activity');
   const actions = q('tile-actions');
+  const tileNumber = q('tile-number');
   const trigger = q('tile-overflow-trigger');
   const menuId = trigger?.getAttribute('aria-controls');
   const menu = menuId ? root.getElementById(menuId) : null;
@@ -97,6 +100,7 @@ export function readTileHeaderState(sessionId: string, root: Document = document
     needsYou: tile.dataset.needsYou === 'true',
     attention: tile.dataset.attention ?? 'none',
     status: header?.dataset.status ?? null,
+    tileNumber: tileNumber ? Number(tileNumber.textContent) : null,
     label: q('tile-label')?.textContent ?? null,
     project: q('tile-project')?.textContent ?? null,
     activity: activity?.dataset.activityText ?? null,

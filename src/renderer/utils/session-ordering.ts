@@ -1,4 +1,7 @@
+import { getLeaves } from 'react-mosaic-component';
+import type { MosaicNode } from 'react-mosaic-component';
 import type { SessionAttentionLevel, SessionInfo, SessionStatus } from '@shared/types';
+import { sessionIdFromTileId } from './tile-id';
 
 const attentionOrder: Record<SessionAttentionLevel, number> = {
   action: 0,
@@ -16,7 +19,7 @@ const statusOrder: Record<SessionStatus, number> = {
 };
 
 /**
- * Canonical session ordering used by the sidebar and keyboard shortcuts.
+ * Canonical session ordering used by the sidebar.
  * Filters terminal sessions (they live in the bottom panel).
  * Sorts by attention → status → lastEventAt ?? startedAt (newest first).
  */
@@ -41,12 +44,20 @@ export function getOrderedVisibleSessions(sessions: Record<string, SessionInfo> 
 }
 
 /**
- * Open (non-ended) sessions in canonical order.
- * Used by tiles-mode keyboard navigation (Cmd+1..9) so focus cycling
- * skips sessions that have already terminated.
+ * Sessions numbered by Cmd+1-9 in tiles mode, in layout order. Used by both the
+ * shortcut and the tile header badges. Skips viewer tiles, ended sessions, and
+ * plain terminals (a leftover terminal tile is only a placeholder without a header).
  */
-export function getOrderedOpenSessions(sessions: Record<string, SessionInfo> | Iterable<SessionInfo>): SessionInfo[] {
-  return getOrderedVisibleSessions(sessions).filter((s) => s.status !== 'ended');
+export function getTileOrderedSessionIds(
+  mosaicTree: MosaicNode<string> | null,
+  sessions: Record<string, SessionInfo>,
+): string[] {
+  if (!mosaicTree) return [];
+  return getLeaves(mosaicTree).flatMap((tileId) => {
+    const sessionId = sessionIdFromTileId(tileId);
+    const session = sessionId ? sessions[sessionId] : undefined;
+    return session && session.status !== 'ended' && session.sessionType !== 'terminal' ? [session.sessionId] : [];
+  });
 }
 
 /**

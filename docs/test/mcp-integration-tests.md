@@ -813,7 +813,7 @@ Uses a fake UUID `00000000-0000-0000-0000-000000000000` for all calls.
 ### 42. Tile Header State
 
 **File**: `tests/suites/tile-header-state.test.ts`
-**What it verifies**: The tile header / frame states as rendered in the DOM, read through `layout_get_tile_header_state` — focus ring, needs-you banner, overflow menu.
+**What it verifies**: The tile header / frame states as rendered in the DOM, read through `layout_get_tile_header_state` — focus ring, `Cmd+1-9` number, needs-you banner, overflow menu.
 
 **Setup**: Creates 2 live Claude test sessions (2 tiles).
 
@@ -822,9 +822,10 @@ Uses a fake UUID `00000000-0000-0000-0000-000000000000` for all calls.
 | 1 | returns rendered:false for a session without a tile | `layout_get_tile_header_state` | `{ sessionId, rendered: false }` for an unknown session |
 | 2 | reports label, project and the direct header actions | `layout_get_tile_header_state` | Label, project basename, direct buttons are Maximize / More actions / Close |
 | 3 | marks exactly the selected tile as focused | `sidebar_select_session`, `layout_get_tile_header_state` | `focused` follows the selection; the other tile is not focused |
-| 4 | shows the needs-you banner with the attention reason | `hook_inject_event`, `layout_get_tile_header_state` | After PreToolUse(ExitPlanMode)+Stop: `needsYou`, `bannerText` = "Needs you — Waiting for your response", plan-mode Queue response action present; other tile unaffected |
-| 5 | clears the banner once the user responds | `hook_inject_event`, `layout_get_tile_header_state` | After UserPromptSubmit: no banner |
-| 6 | lists the overflow menu items while the menu is open | `window_execute_js`, `layout_get_tile_header_state` | Menu items Add task / Enable auto-close / Refit terminal / Kill session; Escape closes it |
+| 4 | numbers tiles in layout order, and Cmd+N focuses the tile showing N | `layout_get_tile_header_state`, `session_navigate`, `layout_maximize`, `layout_get_maximized`, `layout_set_view_mode`, `kanban_expand_session` | `tileNumber` follows layout order; while maximized the number is kept and the maximized view moves to the target; no number in the kanban expanded view |
+| 5 | shows the needs-you banner with the attention reason | `hook_inject_event`, `layout_get_tile_header_state` | After PreToolUse(ExitPlanMode)+Stop: `needsYou`, `bannerText` = "Needs you — Waiting for your response", plan-mode Queue response action present; other tile unaffected |
+| 6 | clears the banner once the user responds | `hook_inject_event`, `layout_get_tile_header_state` | After UserPromptSubmit: no banner |
+| 7 | lists the overflow menu items while the menu is open | `window_execute_js`, `layout_get_tile_header_state` | Menu items Add task / Enable auto-close / Refit terminal / Kill session; Escape closes it |
 
 ### 43. Session Activity Line
 
@@ -899,7 +900,7 @@ Uses a fake UUID `00000000-0000-0000-0000-000000000000` for all calls.
 
 ## Coverage Summary
 
-Current inventory: **66 suites** and **343 `it(...)` / `it.skipIf(...)` test cases** under `tests/suites` (not every suite has a numbered section above).
+Current inventory: **66 suites** and **344 `it(...)` / `it.skipIf(...)` test cases** under `tests/suites` (not every suite has a numbered section above).
 
 | Feature Area | Representative suites | Key behaviors verified |
 |-------------|-----------------------|------------------------|
