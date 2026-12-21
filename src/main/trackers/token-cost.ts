@@ -2,9 +2,9 @@
  * Hardcoded model pricing for estimated cost calculation.
  *
  * Sources:
- *   Anthropic: https://platform.claude.com/docs/en/about-claude/pricing  (verified 2026-11-25)
+ *   Anthropic: https://platform.claude.com/docs/en/about-claude/pricing  (verified 2026-12-21)
  *   Google:    https://ai.google.dev/gemini-api/docs/pricing             (verified 2026-07-10)
- *   OpenAI:    https://developers.openai.com/api/docs/pricing            (verified 2026-11-25)
+ *   OpenAI:    https://developers.openai.com/api/docs/pricing            (verified 2026-12-21)
  *
  * Cache multipliers are per-provider or per-model-generation
  * (see CLAUDE_CACHE* / OPENAI_CACHE* / GEMINI_CACHE).
@@ -38,7 +38,7 @@ const CLAUDE_CACHE_READ_2_5PCT: CacheMultipliers = { ...CLAUDE_CACHE, cacheReadM
 const OPENAI_CACHE: CacheMultipliers = { cacheWrite5mMult: 0, cacheWrite1hMult: 0, cacheReadMult: 0.1 };
 // GPT-5.6 and later: cache writes are billed at 1.25x uncached input.
 const OPENAI_CACHE_WITH_WRITES: CacheMultipliers = { cacheWrite5mMult: 1.25, cacheWrite1hMult: 1.25, cacheReadMult: 0.1 };
-// GPT-6.1 Sol/Terra and GPT-6.2: cache writes as above, cached input cut to 5% of input.
+// GPT-6.1 Sol/Terra, GPT-6.2 and GPT-6.3: cache writes as above, cached input cut to 5% of input.
 const OPENAI_CACHE_WITH_WRITES_READ_5PCT: CacheMultipliers = { ...OPENAI_CACHE_WITH_WRITES, cacheReadMult: 0.05 };
 // Gemini: cached input ≈ 25% of input on 2.5 Pro/Flash; no per-token write charge.
 const GEMINI_CACHE: CacheMultipliers = { cacheWrite5mMult: 0, cacheWrite1hMult: 0, cacheReadMult: 0.25 };
@@ -100,6 +100,7 @@ const GEMINI_PRICING: Record<string, ModelPricing> = {
  */
 const OPENAI_PRICING: Record<string, ModelPricing> = {
   // Short-context (<=272K) standard tier. Long context is 2x; we bill the short tier.
+  'gpt-6.3-astra':      { input: 8.00,  output: 40.00, ...OPENAI_CACHE_WITH_WRITES_READ_5PCT },
   'gpt-6.2-astra':      { input: 8.00,  output: 40.00, ...OPENAI_CACHE_WITH_WRITES_READ_5PCT },
   'gpt-6.2-sol':        { input: 2.00,  output: 10.00, ...OPENAI_CACHE_WITH_WRITES_READ_5PCT },
   'gpt-6-astra':        { input: 10.00, output: 50.00, ...OPENAI_CACHE_WITH_WRITES },
@@ -107,9 +108,9 @@ const OPENAI_PRICING: Record<string, ModelPricing> = {
   'gpt-6.1-terra':      { input: 1.00,  output: 5.00,  ...OPENAI_CACHE_WITH_WRITES_READ_5PCT },
   'gpt-6-sol':          { input: 2.00,  output: 10.00, ...OPENAI_CACHE_WITH_WRITES },
   'gpt-6-luna':         { input: 0.10,  output: 0.50,  ...OPENAI_CACHE_WITH_WRITES },
-  // GPT-5.6 Sol is on promotional pricing through 2026-11-30.
-  'gpt-5.6':            { input: 4.00,  output: 20.00, ...OPENAI_CACHE_WITH_WRITES },
-  'gpt-5.6-sol':        { input: 4.00,  output: 20.00, ...OPENAI_CACHE_WITH_WRITES },
+  // GPT-5.6 Sol promotional pricing ($4/$20) ended 2026-11-30.
+  'gpt-5.6':            { input: 5.00,  output: 30.00, ...OPENAI_CACHE_WITH_WRITES },
+  'gpt-5.6-sol':        { input: 5.00,  output: 30.00, ...OPENAI_CACHE_WITH_WRITES },
   'gpt-5.6-terra':      { input: 2.00,  output: 12.00, ...OPENAI_CACHE_WITH_WRITES },
   'gpt-5.6-luna':       { input: 0.20,  output: 1.20,  ...OPENAI_CACHE_WITH_WRITES },
   'gpt-5.5':            { input: 5.00,  output: 30.00, ...OPENAI_CACHE },

@@ -319,8 +319,9 @@ describe('estimateCostUsd', () => {
   });
 
   it('calculates OpenAI gpt-5.6 tier costs', () => {
-    expect(estimateCostUsd('gpt-5.6', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(24); // sol rates
-    expect(estimateCostUsd('gpt-5.6-sol', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(24); // $4 + $20
+    // Sol promotional pricing ($4/$20) ended 2026-11-30; standard is $5/$30.
+    expect(estimateCostUsd('gpt-5.6', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(35); // sol rates
+    expect(estimateCostUsd('gpt-5.6-sol', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(35); // $5 + $30
     expect(estimateCostUsd('gpt-5.6-terra', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(14); // $2 + $12
     expect(estimateCostUsd('gpt-5.6-luna', 1_000_000, 1_000_000, 0, 0, 0, false)).toBe(1.4); // $0.20 + $1.20
   });
@@ -343,6 +344,13 @@ describe('estimateCostUsd', () => {
     expect(estimateCostUsd('gpt-6.1-terra', 0, 0, 0, 0, M, false)).toBe(0.05);
     expect(estimateCostUsd('gpt-6.2-astra', 0, 0, M, 0, 0, false)).toBe(10);
     expect(estimateCostUsd('gpt-6.1-terra', 0, 0, M, 0, 0, false)).toBe(1.25);
+  });
+
+  it('calculates OpenAI gpt-6.3-astra cost ($8/$40, 0.05x cached input, 1.25x writes)', () => {
+    const M = 1_000_000;
+    expect(estimateCostUsd('gpt-6.3-astra', M, M, 0, 0, 0, false)).toBe(48);
+    expect(estimateCostUsd('gpt-6.3-astra', 0, 0, 0, 0, M, false)).toBe(0.4);
+    expect(estimateCostUsd('gpt-6.3-astra', 0, 0, M, 0, 0, false)).toBe(10);
   });
 
   it('prices gpt-6 family cache reads and writes per model', () => {
@@ -385,7 +393,7 @@ describe('estimateCostUsd', () => {
   });
 
   it('bills GPT-5.6 cache writes at 1.25x input', () => {
-    expect(estimateCostUsd('gpt-5.6-sol', 0, 0, 1_000_000, 0, 0, false)).toBe(5);
+    expect(estimateCostUsd('gpt-5.6-sol', 0, 0, 1_000_000, 0, 0, false)).toBe(6.25);
     expect(estimateCostUsd('gpt-5.6-terra', 0, 0, 0, 1_000_000, 0, false)).toBe(2.5);
     expect(estimateCostUsd('gpt-5.6-luna', 0, 0, 1_000_000, 0, 0, false)).toBe(0.25);
   });
