@@ -1126,7 +1126,7 @@ export function registerLayoutTools(
   });
 
   server.registerTool('session_get_new_session_defaults', {
-    description: 'Get the defaults the New Session dialog would apply right now for an agent, computed exactly as the dialog does when it opens (from the kanban board\'s project filter, see kanban_set_project). Returns JSON { projectPath, defaults } where projectPath is the project used (null = global) and defaults is { cwd, permissionMode?, effort?, enableAutoMode?, accountId?, model?, source: "project" | "project-cwd" | "global" } or null. The dialog\'s remembered permission-mode preference may still override permissionMode.',
+    description: 'Get the defaults the New Session dialog would apply right now for an agent, computed exactly as the dialog does when it opens (from the kanban board\'s project filter, see kanban_set_project). Returns JSON { projectPath, defaults } where projectPath is the project used (null = global) and defaults is { cwd, permissionMode?, effort?, enableAutoMode?, accountId?, model?, source: "project" | "project-cwd" | "project-folder" | "global" } or null. The dialog\'s remembered permission-mode preference may still override permissionMode.',
     annotations: { readOnlyHint: true },
     inputSchema: {
       sessionType: z.string().optional().describe('Agent session type (default: "claude")'),

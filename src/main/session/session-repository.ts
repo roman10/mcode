@@ -337,7 +337,8 @@ export function getLastSessionDefaults(sessionType: string): SessionDefaults | n
  * Unassigned) this is the global last session of the agent. With a project:
  * - cwd: the project's newest agent session of any type, or the project folder
  *   when there is none or that folder no longer exists;
- * - settings: the project's newest session of this agent, else the global one.
+ * - settings: the project's newest session of this agent, else the global one,
+ *   else none (source 'project-folder').
  */
 export function getNewSessionDefaults(sessionType: string, projectPath?: string | null): SessionDefaults | null {
   if (!projectPath) {
@@ -364,7 +365,8 @@ export function getNewSessionDefaults(sessionType: string, projectPath?: string 
     .get(projectPath, sessionType) as SessionDefaultsRow | undefined;
   if (projectRow) return { ...toSessionDefaults(projectRow), cwd, source: 'project' };
 
-  return { ...getLastSessionDefaults(sessionType), cwd, source: 'project-cwd' };
+  const global = getLastSessionDefaults(sessionType);
+  return global ? { ...global, cwd, source: 'project-cwd' } : { cwd, source: 'project-folder' };
 }
 
 export function lookupByClaudeSessionId(claudeSessionId: string): string | null {

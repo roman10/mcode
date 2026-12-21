@@ -58,6 +58,17 @@ it('explains when only the folder comes from the project', async () => {
   expect(sourceLine()?.textContent).toContain('Folder from ic-photo · settings from your last Claude Code session');
 });
 
+it('claims only the folder when there are no settings to reuse', async () => {
+  projectDefaults = { cwd: PROJECT, source: 'project-folder' };
+  useLayoutStore.setState({ viewMode: 'kanban', kanbanProject: PROJECT });
+  await openDialog();
+  expect(cwdInput().value).toBe(PROJECT);
+  expect(sourceLine()?.textContent).toContain('Folder from ic-photo');
+  expect(sourceLine()?.textContent).not.toContain('settings');
+  // No global session of this agent exists, so there is nothing to switch to.
+  expect(screen.queryByRole('button', { name: 'Use global defaults' })).toBeNull();
+});
+
 it('"Use global defaults" refetches without the project and hides the line', async () => {
   useLayoutStore.setState({ viewMode: 'kanban', kanbanProject: PROJECT });
   await openDialog();

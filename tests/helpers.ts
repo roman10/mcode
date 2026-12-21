@@ -555,7 +555,7 @@ export interface NewSessionDefaultsState {
     enableAutoMode?: boolean;
     accountId?: string;
     model?: string;
-    source: 'project' | 'project-cwd' | 'global';
+    source: 'project' | 'project-cwd' | 'project-folder' | 'global';
   } | null;
 }
 

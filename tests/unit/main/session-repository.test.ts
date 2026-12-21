@@ -363,6 +363,11 @@ describe('session-repository', () => {
       });
     });
 
+    it('reports only the folder when no session of the agent exists anywhere', () => {
+      insertTestSession('p1', { session_type: 'codex', cwd: projectSub, project_path: project, permission_mode: 'fullAuto', started_at: '2026-01-03T00:00:00.000Z' });
+      expect(getNewSessionDefaults('claude', project)).toEqual({ cwd: projectSub, source: 'project-folder' });
+    });
+
     it('ignores terminal sessions when picking the folder', () => {
       insertTestSession('p1', { session_type: 'claude', cwd: project, project_path: project, started_at: '2026-01-01T00:00:00.000Z' });
       insertTestSession('t1', { session_type: 'terminal', cwd: projectSub, project_path: project, started_at: '2026-01-03T00:00:00.000Z' });
@@ -372,7 +377,7 @@ describe('session-repository', () => {
     it('uses the project folder when the project has no sessions', () => {
       insertTestSession('g1', { session_type: 'claude', cwd: '/global', permission_mode: 'plan', started_at: '2026-01-01T00:00:00.000Z' });
       expect(getNewSessionDefaults('claude', project)).toEqual({ cwd: project, permissionMode: 'plan', source: 'project-cwd' });
-      expect(getNewSessionDefaults('gemini', project)).toEqual({ cwd: project, source: 'project-cwd' });
+      expect(getNewSessionDefaults('gemini', project)).toEqual({ cwd: project, source: 'project-folder' });
     });
 
     it('uses the project folder when the last folder no longer exists', () => {

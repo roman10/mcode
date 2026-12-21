@@ -85,9 +85,11 @@ export interface SessionCreateInput {
 /**
  * Where New Session defaults came from: 'project' (folder and settings from
  * the board project's sessions), 'project-cwd' (folder from the project,
- * settings from the global last session of the agent) or 'global'.
+ * settings from the global last session of the agent), 'project-folder'
+ * (folder from the project; no session of the agent exists to reuse
+ * settings from) or 'global'.
  */
-export type SessionDefaultsSource = 'project' | 'project-cwd' | 'global';
+export type SessionDefaultsSource = 'project' | 'project-cwd' | 'project-folder' | 'global';
 
 export interface SessionDefaults {
   cwd: string;

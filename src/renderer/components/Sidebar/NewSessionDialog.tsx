@@ -173,17 +173,22 @@ function NewSessionDialog({
                 ) : (
                   <>
                     Folder from <b className="font-medium text-text-primary">{getProjectName(defaultsProject)}</b>
-                    {' · settings from your last '}{agentDefinition?.displayName ?? sessionType} session
+                    {defaultsSource === 'project-cwd' && (
+                      <>{' · settings from your last '}{agentDefinition?.displayName ?? sessionType} session</>
+                    )}
                   </>
                 )}
               </span>
-              <button
-                type="button"
-                className="shrink-0 text-text-secondary hover:text-text-primary transition-colors"
-                onClick={() => setDefaultsProject(null)}
-              >
-                Use global defaults
-              </button>
+              {/* With 'project-folder' no session of this agent exists, so there are no global defaults to switch to. */}
+              {defaultsSource !== 'project-folder' && (
+                <button
+                  type="button"
+                  className="shrink-0 text-text-secondary hover:text-text-primary transition-colors"
+                  onClick={() => setDefaultsProject(null)}
+                >
+                  Use global defaults
+                </button>
+              )}
             </div>
           )}
 
