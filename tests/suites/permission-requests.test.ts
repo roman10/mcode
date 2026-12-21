@@ -104,10 +104,21 @@ describe('permission requests answered from mcode', () => {
 
   async function waitForPending(sessionId: string, count = 1): Promise<PendingView[]> {
     let last: PendingView[] = [];
-    await pollUntil(async () => {
-      last = await listPending(sessionId);
-      return last.length === count;
-    }, 5000, `Timeout waiting for ${count} pending request(s) on ${sessionId}`, 50);
+    try {
+      await pollUntil(async () => {
+        last = await listPending(sessionId);
+        return last.length === count;
+      }, 5000, `Timeout waiting for ${count} pending request(s) on ${sessionId}`, 50);
+    } catch (err) {
+      // This has timed out once in a full run and never reproduced since.
+      // Capture what mcode saw, so a recurrence shows whether the request was
+      // never held or was released early (and by which event or status).
+      const status = await client.callToolText('session_get_status', { sessionId }).catch(String);
+      const events = await client.callToolText('hook_list_recent', { sessionId, limit: 20 }).catch(String);
+      throw new Error(
+        `${(err as Error).message}\npending: ${JSON.stringify(last)}\nstatus: ${status}\nrecent hook events: ${events}`,
+      );
+    }
     return last;
   }
 
