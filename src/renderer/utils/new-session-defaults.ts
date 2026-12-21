@@ -3,10 +3,12 @@ import { useLayoutStore } from '../stores/layout-store';
 
 /**
  * The board project whose sessions supply New Session defaults: the Kanban
- * project filter when it names a project, null for All Sessions / Unassigned.
+ * project filter when the board is showing and names a project; null for
+ * All Sessions / Unassigned, and in tiles view where the filter is hidden.
  */
 export function getDefaultsProject(): string | null {
-  return useLayoutStore.getState().kanbanProject || null;
+  const { viewMode, kanbanProject } = useLayoutStore.getState();
+  return viewMode === 'kanban' ? kanbanProject || null : null;
 }
 
 /** Defaults the New Session dialog applies for an agent (null when there are none). */

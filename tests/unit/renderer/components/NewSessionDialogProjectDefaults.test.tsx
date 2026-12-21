@@ -31,7 +31,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  useLayoutStore.setState({ kanbanProject: null });
+  useLayoutStore.setState({ viewMode: 'tiles', kanbanProject: null });
 });
 
 async function openDialog(): Promise<void> {
@@ -44,7 +44,7 @@ const cwdInput = (): HTMLInputElement => screen.getByPlaceholderText<HTMLInputEl
 const sourceLine = (): HTMLElement | null => screen.queryByTestId('new-session-defaults-source');
 
 it('uses the selected board project and says so', async () => {
-  useLayoutStore.setState({ kanbanProject: PROJECT });
+  useLayoutStore.setState({ viewMode: 'kanban', kanbanProject: PROJECT });
   await openDialog();
   expect(getLastDefaults).toHaveBeenLastCalledWith('claude', PROJECT);
   expect(cwdInput().value).toBe('/work/ic-photo/app');
@@ -53,13 +53,13 @@ it('uses the selected board project and says so', async () => {
 
 it('explains when only the folder comes from the project', async () => {
   projectDefaults = { cwd: PROJECT, source: 'project-cwd' };
-  useLayoutStore.setState({ kanbanProject: PROJECT });
+  useLayoutStore.setState({ viewMode: 'kanban', kanbanProject: PROJECT });
   await openDialog();
   expect(sourceLine()?.textContent).toContain('Folder from ic-photo · settings from your last Claude Code session');
 });
 
 it('"Use global defaults" refetches without the project and hides the line', async () => {
-  useLayoutStore.setState({ kanbanProject: PROJECT });
+  useLayoutStore.setState({ viewMode: 'kanban', kanbanProject: PROJECT });
   await openDialog();
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Use global defaults' })));
   expect(getLastDefaults).toHaveBeenLastCalledWith('claude', null);
@@ -68,14 +68,22 @@ it('"Use global defaults" refetches without the project and hides the line', asy
 });
 
 it('keeps the project when switching agents', async () => {
-  useLayoutStore.setState({ kanbanProject: PROJECT });
+  useLayoutStore.setState({ viewMode: 'kanban', kanbanProject: PROJECT });
   await openDialog();
   await act(async () => fireEvent.change(screen.getByLabelText('Agent'), { target: { value: 'codex' } }));
   expect(getLastDefaults).toHaveBeenLastCalledWith('codex', PROJECT);
 });
 
 it.each([null, ''])('uses global defaults when the board shows %j', async (kanbanProject) => {
-  useLayoutStore.setState({ kanbanProject });
+  useLayoutStore.setState({ viewMode: 'kanban', kanbanProject });
+  await openDialog();
+  expect(getLastDefaults).toHaveBeenLastCalledWith('claude', null);
+  expect(cwdInput().value).toBe('/global');
+  expect(sourceLine()).toBeNull();
+});
+
+it('ignores a board project left set while in tiles view', async () => {
+  useLayoutStore.setState({ viewMode: 'tiles', kanbanProject: PROJECT });
   await openDialog();
   expect(getLastDefaults).toHaveBeenLastCalledWith('claude', null);
   expect(cwdInput().value).toBe('/global');

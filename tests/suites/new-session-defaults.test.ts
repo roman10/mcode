@@ -12,6 +12,7 @@ import {
   pollUntil,
   resetTestState,
   setKanbanProject,
+  setViewMode,
   type SessionInfo,
 } from '../helpers';
 
@@ -53,10 +54,13 @@ describe('new session defaults follow the board project', () => {
 
     await waitForProject(claude.sessionId, projectA);
     await waitForProject(codex.sessionId, projectB);
+    // The board's project only steers defaults while the board is showing.
+    await setViewMode(client, 'kanban');
   });
 
   afterAll(async () => {
     await setKanbanProject(client, null);
+    await setViewMode(client, 'tiles');
     await cleanupSessions(client, sessionIds);
     await client.disconnect();
     rmSync(projectA, { recursive: true, force: true });
@@ -82,6 +86,18 @@ describe('new session defaults follow the board project', () => {
     const { defaults } = await getNewSessionDefaults(client, 'claude');
     // Settings come from the global last Claude session (the one in project A).
     expect(defaults).toMatchObject({ cwd: projectB, permissionMode: 'plan', effort: 'high', source: 'project-cwd' });
+  });
+
+  it('ignores the board project in tiles view', async () => {
+    await setKanbanProject(client, projectA);
+    await setViewMode(client, 'tiles');
+    try {
+      const { projectPath, defaults } = await getNewSessionDefaults(client, 'codex');
+      expect(projectPath).toBeNull();
+      expect(defaults).toMatchObject({ cwd: projectB, source: 'global' });
+    } finally {
+      await setViewMode(client, 'kanban');
+    }
   });
 
   it('uses the global last session for All Sessions and Unassigned', async () => {
