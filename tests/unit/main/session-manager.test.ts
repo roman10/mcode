@@ -584,3 +584,74 @@ describe('SessionManager activity line from hooks', () => {
   });
 });
 
+
+describe('SessionManager terminal title auto-label', () => {
+  let manager: SessionManager;
+  let pty: EventEmitter;
+  const label = (id: string): string | undefined => manager.get(id)?.label;
+
+  beforeAll(() => {
+    resetDbForTest();
+  });
+
+  afterAll(() => {
+    resetDbForTest();
+  });
+
+  beforeEach(() => {
+    truncateTestData(getDb());
+    pty = new EventEmitter();
+    const hookRuntime: HookRuntimeInfo = { state: 'ready', port: 1234, warning: null };
+    manager = new SessionManager(
+      pty as unknown as IObservablePtyManager,
+      () => null,
+      () => hookRuntime,
+      {} as unknown as AccountService,
+    );
+  });
+
+  afterEach(() => {
+    manager.shutdownDetection();
+  });
+
+  it('updates the label from an OSC title in PTY output, without any renderer', () => {
+    insertSession('c1', { session_type: 'claude' });
+    pty.emit('pty.data', 'c1', 'output\x1b]0;\u2810 fix-auth-bug\x07more');
+    expect(label('c1')).toBe('\u2733 fix-auth-bug');
+  });
+
+  it('handles a title split across PTY chunks', () => {
+    insertSession('c1', { session_type: 'claude' });
+    pty.emit('pty.data', 'c1', '\x1b]0;\u2733 spl');
+    expect(label('c1')).toBe('test-c1');
+    pty.emit('pty.data', 'c1', 'it\x1b\\');
+    expect(label('c1')).toBe('\u2733 split');
+  });
+
+  it('applies agent icon normalization for non-Claude agents', () => {
+    insertSession('x1', { session_type: 'codex' });
+    pty.emit('pty.data', 'x1', '\x1b]2;codex task\x07');
+    expect(label('x1')).toBe('\u2742 codex task');
+  });
+
+  it('applies raw titles to plain terminal sessions', () => {
+    insertSession('t1', { session_type: 'terminal' });
+    pty.emit('pty.data', 't1', '\x1b]0;user@host: ~/src\x07');
+    expect(label('t1')).toBe('user@host: ~/src');
+  });
+
+  it('does not overwrite a user-set label', () => {
+    insertSession('c1', { session_type: 'claude', label: 'Mine', label_source: 'user' });
+    pty.emit('pty.data', 'c1', '\x1b]0;\u2733 auto\x07');
+    expect(label('c1')).toBe('Mine');
+  });
+
+  it('applies the throttled trailing title when the PTY exits', () => {
+    insertSession('c1', { session_type: 'claude' });
+    pty.emit('pty.data', 'c1', '\x1b]0;\u2733 first\x07');
+    pty.emit('pty.data', 'c1', '\x1b]0;\u2733 second\x07');
+    expect(label('c1')).toBe('\u2733 first');
+    pty.emit('pty.exit', 'c1', 0);
+    expect(label('c1')).toBe('\u2733 second');
+  });
+});

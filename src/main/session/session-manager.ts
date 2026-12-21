@@ -48,6 +48,8 @@ import {
 import { extractLatestModel } from '../trackers/jsonl-usage-parser';
 import { normalizeModelVersion, normalizeCopilotModel } from '../trackers/token-cost';
 import { isAgentSession, AGENT_SESSION_TYPES, getAgentDefinition, type AgentSessionType } from '../../shared/session-agents';
+import { normalizeAgentLabel } from '../../shared/label-utils';
+import { TerminalTitleMonitor } from '../pty/terminal-title-tracker';
 import { getTranscriptPath } from './transcript-path';
 import { resolveCodexLabel } from './codex-terminal-link';
 import { readCodexTurns, readSessionTranscript, codexSessionsDirFromEnv } from './transcript-reader';
@@ -230,6 +232,8 @@ export class SessionManager {
   private eventStore: SessionEventStore;
   readonly layoutRepo: LayoutRepository;
   private agentRuntimeAdapters: AgentRuntimeAdapterMap;
+  /** Turns OSC 0/2 titles in PTY output into throttled auto-label updates. */
+  private titleMonitor: TerminalTitleMonitor;
 
   /** Per-agent hook bridge readiness, keyed by session type (e.g. 'codex', 'copilot'). */
   hookBridgeReady: Record<string, boolean> = {};
@@ -284,6 +288,29 @@ export class SessionManager {
     // buffer. The 60s safety interval in main/index.ts is a backstop only.
     this.ptyManager.on('pty.data', (id) => this.timers.armDetection(id));
     this.ptyManager.on('pty.exit', (id) => this.timers.clearDetection(id));
+
+    // Auto-label from the terminal title (e.g. Claude Code sets a meaningful
+    // title via OSC 0). Parsed here from the PTY stream rather than in the
+    // renderer's xterm so hidden, disposed or never-mounted terminals still
+    // update. setAutoLabel only applies while the label is not user-set.
+    // These run inside broker event listeners and a throttle timer: never let
+    // a DB error escape.
+    const guard = (id: string, fn: () => void): void => {
+      try {
+        fn();
+      } catch (err) {
+        logger.warn('session', 'Failed to apply terminal title label', { sessionId: id, error: String(err) });
+      }
+    };
+    this.titleMonitor = new TerminalTitleMonitor({
+      normalize: (id, title) => {
+        const sessionType = getSessionRecord(id)?.session_type;
+        return sessionType ? normalizeAgentLabel(title, sessionType) : title;
+      },
+      onTitle: (id, label) => guard(id, () => this.setAutoLabel(id, label)),
+    });
+    this.ptyManager.on('pty.data', (id, data) => guard(id, () => this.titleMonitor.feed(id, data)));
+    this.ptyManager.on('pty.exit', (id) => guard(id, () => this.titleMonitor.remove(id)));
   }
 
   /** Subscribe to session status transitions (used by TaskQueue, SleepBlocker). */
@@ -1449,6 +1476,7 @@ export class SessionManager {
   shutdownDetection(): void {
     this.timers.shutdown();
     this.transcriptRefresher.shutdown();
+    this.titleMonitor.dispose();
   }
 
   /**

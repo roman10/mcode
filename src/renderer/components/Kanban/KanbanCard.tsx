@@ -3,7 +3,7 @@ import { FolderInput, SquareArrowOutUpRight, Trash2, X } from 'lucide-react';
 import { usePendingPermissions } from '../../stores/permission-store';
 import { useSession } from '../../stores/session-store';
 import { formatAbsoluteTime } from '../../hooks/useRelativeTime';
-import { splitLabelIcon } from '../../utils/label-utils';
+import { splitLabelIcon } from '@shared/label-utils';
 import { canOfferQuickReply } from '../../utils/quick-reply';
 import { getSessionLocationLabel } from '../../utils/session-project';
 import { ATTENTION_CARD_CLASSES } from '../../utils/status-colors';

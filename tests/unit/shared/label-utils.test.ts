@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeAgentLabel, splitLabelIcon } from '../../../../src/renderer/utils/label-utils';
+import { normalizeAgentLabel, splitLabelIcon } from '../../../src/shared/label-utils';
 
 describe('normalizeAgentLabel', () => {
   it('replaces Braille spinner characters with canonical icon for Claude', () => {

@@ -11,7 +11,7 @@ import type {
   QuotaWindow,
 } from '@shared/types';
 import type { AgentSessionType } from '@shared/session-agents';
-import { splitLabelIcon } from '../../utils/label-utils';
+import { splitLabelIcon } from '@shared/label-utils';
 import AgentIcon from '../shared/AgentIcon';
 import { MODEL_FAMILY_CHIP_CLASSES } from '../../utils/model-family-colors';
 

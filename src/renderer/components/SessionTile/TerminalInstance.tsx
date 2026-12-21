@@ -31,8 +31,6 @@ import { useSlashCommandWarningStore } from '../../stores/slash-command-warning-
 import ContextMenu, { type MenuItem } from '../shared/ContextMenu';
 import SearchBar from './SearchBar';
 import { useTerminalSearch } from '../../hooks/useTerminalSearch';
-import { normalizeAgentLabel } from '../../utils/label-utils';
-import type { SessionType } from '@shared/types';
 import {
   buildUnsupportedSlashCommandWarning,
   stripTerminalInputControlSequences,
@@ -646,15 +644,9 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
       window.mcode.pty.write(sessionId, data);
     });
 
-    // Auto-update session label from terminal title (e.g. Claude Code sets
-    // a meaningful title like "add-auth-middleware" via OSC escape sequences).
-    // Only updates if the user hasn't manually renamed the session (checked server-side).
-    const unsubTitle = term.onTitleChange((title) => {
-      if (title) {
-        const normalized = sessionTypeRef.current ? normalizeAgentLabel(title, sessionTypeRef.current as SessionType) : title;
-        window.mcode.sessions.setAutoLabel(sessionId, normalized);
-      }
-    });
+    // Session labels from OSC terminal titles are parsed in the main process
+    // from the raw PTY stream (see TerminalTitleMonitor), so they stay current
+    // while this terminal is hidden, disposed, or never mounted.
 
     // Context menu
     const handleContextMenu = (e: MouseEvent): void => {
@@ -703,7 +695,6 @@ function TerminalInstance({ sessionId, sessionType, scrollbackLines, isVisible =
       unsubPreserveScrollback();
       removeEraseSuppression();
       unsubResize.dispose();
-      unsubTitle.dispose();
       unsubData();
       unsubExit();
       container.removeEventListener('contextmenu', handleContextMenu);

@@ -1,6 +1,6 @@
-import { CLAUDE_ICON } from '@shared/constants';
-import { AGENT_SESSION_TYPES, getAgentDefinition } from '@shared/session-agents';
-import type { SessionType } from '@shared/types';
+import { CLAUDE_ICON } from './constants';
+import { AGENT_SESSION_TYPES, getAgentDefinition } from './session-agents';
+import type { SessionType } from './types';
 
 /**
  * Normalize an agent terminal title by replacing its spinner/status prefix

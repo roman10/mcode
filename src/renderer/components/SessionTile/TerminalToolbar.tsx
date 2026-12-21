@@ -4,7 +4,7 @@ import { useSessionStore } from '../../stores/session-store';
 import { useTaskStore } from '../../stores/task-store';
 import { useDialogStore } from '../../stores/dialog-store';
 import { useRelativeTime } from '../../hooks/useRelativeTime';
-import { splitLabelIcon } from '../../utils/label-utils';
+import { splitLabelIcon } from '@shared/label-utils';
 import { basename } from '../../utils/path-utils';
 import { getContextUsageAgentSessionId } from '../../utils/context-usage-session-id';
 import AgentIcon from '../shared/AgentIcon';

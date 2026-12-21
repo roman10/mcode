@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useImperativeHandle, forwardRef, memo } fr
 import { isAgentSessionType } from '@shared/session-agents';
 import { useAccountsStore } from '../../stores/accounts-store';
 import { useSession } from '../../stores/session-store';
-import { splitLabelIcon } from '../../utils/label-utils';
+import { splitLabelIcon } from '@shared/label-utils';
 import { canResumeSession } from '../../utils/session-resume';
 import { getSessionLocationLabel } from '../../utils/session-project';
 import { formatAbsoluteTime } from '../../hooks/useRelativeTime';

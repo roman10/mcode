@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { groupSessionsByDate } from '../../utils/date-grouping';
-import { splitLabelIcon } from '../../utils/label-utils';
+import { splitLabelIcon } from '@shared/label-utils';
 import AgentIcon from '../shared/AgentIcon';
 import Dialog from '../shared/Dialog';
 import type { SessionInfo } from '@shared/types';
