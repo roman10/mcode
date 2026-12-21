@@ -2,6 +2,21 @@
 
 All notable changes to mcode are documented here.
 
+## [0.2.13] — 2026-12-21
+
+### New Features
+
+- Session navigation follows the active Kanban board or tile layout. Tiles display their shortcut numbers, and Cmd+J jumps to a session that needs attention.
+- New Session remembers the last agent and uses the selected Kanban project's defaults when creating sessions from the board.
+- Terminal links offer actions to copy their target or open it externally.
+- Added GPT-6.3 Astra pricing and updated GPT-5.6 Sol pricing.
+
+### Bug Fixes
+
+- Keep Codex hooks and Kanban attention states working when another mcode instance quits.
+- Preserve session titles when terminals are hidden, including while viewing Kanban.
+- Keep file search results when an individual file cannot be read.
+
 ## [0.2.12] — 2026-12-08
 
 ### New Features
