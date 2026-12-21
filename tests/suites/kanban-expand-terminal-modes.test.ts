@@ -6,6 +6,7 @@ import {
   getViewMode,
   setViewMode,
   getKanbanState,
+  setKanbanShowTerminals,
   expandKanbanSession,
   collapseKanban,
   waitForKanbanCollapse,
@@ -40,16 +41,21 @@ describe('kanban expand restores terminal modes from a wrapped replay', () => {
   const client = new McpTestClient();
   const sessionIds: string[] = [];
   let originalViewMode: string;
+  let originalShowTerminals: boolean;
 
   beforeAll(async () => {
     await client.connect();
     await resetTestState(client);
     originalViewMode = await getViewMode(client);
+    // The sessions here are plain terminals, which the board hides by default.
+    originalShowTerminals = (await getKanbanState(client)).showTerminals;
+    await setKanbanShowTerminals(client, true);
   });
 
   afterAll(async () => {
     await collapseKanban(client).catch(() => undefined);
     await setViewMode(client, originalViewMode as 'tiles' | 'kanban');
+    await setKanbanShowTerminals(client, originalShowTerminals);
     await cleanupSessions(client, sessionIds);
     await client.disconnect();
   });
