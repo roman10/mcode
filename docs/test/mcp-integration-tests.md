@@ -168,16 +168,16 @@ Common failure modes:
 
 ## MCP Tools Used
 
-105 tools across 17 categories. Each test case lists the tools it exercises.
+107 tools across 17 categories. Each test case lists the tools it exercises.
 
 | Category | Tools |
 |----------|-------|
-| **Session** (10) | `session_create`, `session_list`, `session_get_status`, `session_kill`, `session_delete`, `session_delete_all_ended`, `session_delete_batch`, `session_info`, `session_wait_for_status`, `session_set_label` |
+| **Session** (11) | `session_create`, `session_list`, `session_get_status`, `session_kill`, `session_delete`, `session_delete_all_ended`, `session_delete_batch`, `session_info`, `session_wait_for_status`, `session_set_label`, `session_get_new_session_defaults` |
 | **Account** (1) | `account_list` |
 | **Terminal** (9) | `terminal_read_buffer`, `terminal_send_keys`, `terminal_get_dimensions`, `terminal_resize`, `terminal_execute_action`, `terminal_drop_files`, `terminal_wait_for_content`, `terminal_panel_set_height`, `terminal_panel_get_dimensions` |
 | **Layout** (17) | `layout_get_tree`, `layout_get_tile_header_state`, `layout_add_tile`, `layout_remove_tile`, `layout_remove_all_tiles`, `layout_get_tile_count`, `layout_get_sidebar_width`, `layout_set_sidebar_width`, `layout_get_sidebar_collapsed`, `layout_set_sidebar_collapsed`, `layout_toggle_keyboard_shortcuts`, `layout_toggle_command_palette`, `layout_wait_for_tile_count`, `layout_wait_for_view_mode`, `layout_get_view_mode`, `layout_set_view_mode`, `session_navigate` |
 | **Sidebar** (7) | `sidebar_get_sessions`, `sidebar_select_session`, `sidebar_get_selected`, `sidebar_switch_tab`, `sidebar_get_active_tab`, `sidebar_set_session_filter`, `sidebar_get_session_filter` |
-| **Kanban** (7) | `kanban_get_columns`, `kanban_select_session`, `kanban_expand_session`, `kanban_collapse`, `kanban_get_completed_collapsed`, `kanban_set_completed_collapsed`, `kanban_set_show_terminals` |
+| **Kanban** (8) | `kanban_get_columns`, `kanban_select_session`, `kanban_expand_session`, `kanban_collapse`, `kanban_get_completed_collapsed`, `kanban_set_completed_collapsed`, `kanban_set_show_terminals`, `kanban_set_project` |
 | **Window** (4) | `window_screenshot`, `window_get_bounds`, `window_resize`, `window_execute_js` |
 | **App** (8) | `app_get_version`, `app_get_console_logs`, `app_get_hmr_events`, `app_get_sleep_blocker_status`, `app_set_prevent_sleep`, `app_reset_test_state`, `app_detach_all`, `app_reconcile_detached` |
 | **Hook** (9) | `app_get_hook_runtime`, `app_get_attention_summary`, `hook_inject_event`, `hook_list_recent`, `hook_list_recent_all`, `hook_clear_all_events`, `session_wait_for_attention`, `session_clear_attention`, `session_clear_all_attention` |
@@ -895,6 +895,20 @@ Uses a fake UUID `00000000-0000-0000-0000-000000000000` for all calls.
 | 2 | refuses typed input, file drops and approving plan tasks once it is waiting | `hook_inject_event`, `terminal_send_keys`, `terminal_drop_files`, `task_create` | `isError`; message says a human decision is needed / names the plan menu and points to mcode or the terminal |
 | 3 | still accepts Esc and Ctrl-C while waiting | `terminal_send_keys` | No error |
 | 4 | never restricts test sessions | `hook_inject_event`, `terminal_send_keys` | Test session `waiting`, `1\r` accepted |
+
+### 47. New Session Defaults From The Board Project
+
+**File**: `tests/suites/new-session-defaults.test.ts`
+**What it verifies**: The New Session dialog's defaults follow the kanban board's project filter. `session_get_new_session_defaults` computes them as the dialog does on open (board project from the layout store, then `session:get-last-defaults`). The fallback order itself is unit-tested in `tests/unit/main/session-repository.test.ts` (`getNewSessionDefaults`), the dialog's source line in `tests/unit/renderer/components/NewSessionDialogProjectDefaults.test.tsx`.
+
+**Setup/teardown**: Two plain temp folders (each its own project): a fake-Claude session with `plan` / `high` in A, then a fake-Codex session in B. The board filter is reset to All Sessions, sessions killed and folders removed afterwards. Written but not yet run against a dev instance.
+
+| # | Test | MCP tools | What it checks |
+|---|------|-----------|----------------|
+| 1 | kanban_set_project sets the board filter reported by kanban_get_columns | `kanban_set_project`, `kanban_get_columns` | `project` round-trips for a path and for null |
+| 2 | takes folder and settings from the project when it has a session of the agent | `kanban_set_project`, `session_get_new_session_defaults` | Claude defaults: cwd A, `plan`, `high`, source `project` |
+| 3 | takes only the folder from a project without a session of the agent | `kanban_set_project`, `session_get_new_session_defaults` | Claude defaults in B: cwd B, settings from the global last Claude session, source `project-cwd` |
+| 4 | uses the global last session for All Sessions and Unassigned | `kanban_set_project`, `session_get_new_session_defaults` | null and `""` give `projectPath: null` and the global last Codex session (cwd B), source `global` |
 
 ---
 

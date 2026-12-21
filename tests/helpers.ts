@@ -35,6 +35,8 @@ export interface SessionInfo {
   autoClose?: boolean;
   model: string | null;
   isTest: boolean;
+  projectPath?: string;
+  projectOverride?: string;
 }
 
 export interface HookRuntimeInfo {
@@ -513,6 +515,8 @@ export interface KanbanColumnEntry {
 
 export interface KanbanState {
   expandedSessionId: string | null;
+  /** Board project filter: null = All Sessions, '' = Unassigned. */
+  project: string | null;
   completedCollapsed: boolean;
   showTerminals: boolean;
   columns: Record<string, KanbanColumnEntry[]>;
@@ -534,6 +538,33 @@ export async function setKanbanCompletedCollapsed(client: McpTestClient, collaps
 
 export async function setKanbanShowTerminals(client: McpTestClient, show: boolean): Promise<void> {
   await client.callTool('kanban_set_show_terminals', { show });
+}
+
+/** Set the board's project filter (null = All Sessions, '' = Unassigned). */
+export async function setKanbanProject(client: McpTestClient, projectPath: string | null): Promise<string | null> {
+  const { project } = await client.callToolJson<{ project: string | null }>('kanban_set_project', { projectPath });
+  return project;
+}
+
+export interface NewSessionDefaultsState {
+  projectPath: string | null;
+  defaults: {
+    cwd: string;
+    permissionMode?: string;
+    effort?: string;
+    enableAutoMode?: boolean;
+    accountId?: string;
+    model?: string;
+    source: 'project' | 'project-cwd' | 'global';
+  } | null;
+}
+
+/** The defaults the New Session dialog would apply right now for an agent. */
+export async function getNewSessionDefaults(
+  client: McpTestClient,
+  sessionType = 'claude',
+): Promise<NewSessionDefaultsState> {
+  return client.callToolJson<NewSessionDefaultsState>('session_get_new_session_defaults', { sessionType });
 }
 
 export async function getViewMode(client: McpTestClient): Promise<string> {

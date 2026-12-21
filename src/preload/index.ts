@@ -202,8 +202,8 @@ contextBridge.exposeInMainWorld('mcode', {
     resolveTerminalLink: (sessionId: string, label: string): Promise<string | null> =>
       typedInvoke('session:resolve-terminal-link', sessionId, label),
 
-    getLastDefaults: (sessionType?: string): Promise<SessionDefaults | null> =>
-      typedInvoke('session:get-last-defaults', sessionType),
+    getLastDefaults: (sessionType?: string, projectPath?: string | null): Promise<SessionDefaults | null> =>
+      typedInvoke('session:get-last-defaults', sessionType, projectPath),
 
     delete: (sessionId: string): Promise<void> =>
       typedInvoke('session:delete', sessionId),

@@ -92,7 +92,8 @@ export interface MCodeAPI {
     onUpdated(callback: (session: SessionInfo) => void): () => void;
     onCreated(callback: (session: SessionInfo) => void): () => void;
     resolveTerminalLink(sessionId: string, label: string): Promise<string | null>;
-    getLastDefaults(sessionType?: string): Promise<SessionDefaults | null>;
+    /** projectPath: a board project whose sessions supply the defaults (omit/null/'' = global). */
+    getLastDefaults(sessionType?: string, projectPath?: string | null): Promise<SessionDefaults | null>;
     delete(sessionId: string): Promise<void>;
     deleteAllEnded(): Promise<string[]>;
     deleteBatch(sessionIds: string[], projectPath?: string): Promise<string[]>;

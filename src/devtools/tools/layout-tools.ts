@@ -951,12 +951,13 @@ export function registerLayoutTools(
   });
 
   server.registerTool('kanban_get_columns', {
-    description: 'Get the kanban board state: expandedSessionId, completedCollapsed (Completed column shown as a rail), showTerminals (plain terminal sessions included; off by default, when they are left out of columns) and columns (needs-attention, working, ready, completed) with their sessions. Each session carries the activity line its card shows ({ verb, target, state } or null) and the held Claude permission request its card shows (permission: { requestId, toolName, title, allowOffered, limit: null | "file-change" | "too-large", pendingCount, sending } or null; never the tool input) and quickReply (true when the card offers the inline reply box). Completed sessions are listed even while the rail is collapsed.',
+    description: 'Get the kanban board state: expandedSessionId, project (the board\'s project filter: null = All Sessions, "" = Unassigned, else a project path; columns list every session regardless), completedCollapsed (Completed column shown as a rail), showTerminals (plain terminal sessions included; off by default, when they are left out of columns) and columns (needs-attention, working, ready, completed) with their sessions. Each session carries the activity line its card shows ({ verb, target, state } or null) and the held Claude permission request its card shows (permission: { requestId, toolName, title, allowOffered, limit: null | "file-change" | "too-large", pendingCount, sending } or null; never the tool input) and quickReply (true when the card offers the inline reply box). Completed sessions are listed even while the rail is collapsed.',
     annotations: { readOnlyHint: true },
   }, async () => {
     try {
       const result = await queryRenderer<{
         expandedSessionId: string | null;
+        project: string | null;
         completedCollapsed: boolean;
         columns: Record<string, Array<{
           sessionId: string;
@@ -1088,6 +1089,54 @@ export function registerLayoutTools(
         ctx.mainWindow,
         'kanban-set-show-terminals',
         { show },
+      );
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result) }],
+      };
+    } catch (err) {
+      return {
+        content: [{ type: 'text', text: `Failed: ${err instanceof Error ? err.message : String(err)}` }],
+        isError: true,
+      };
+    }
+  });
+
+  server.registerTool('kanban_set_project', {
+    description: 'Set the kanban board\'s project filter, as picking a project in the board\'s switcher does: a project path (a session\'s projectOverride ?? projectPath), "" for Unassigned, or null for All Sessions. The New Session dialog takes its defaults from the selected project (see session_get_new_session_defaults). Returns JSON { project }.',
+    annotations: { readOnlyHint: false },
+    inputSchema: {
+      projectPath: z.string().nullable().describe('Project path, "" = Unassigned, null = All Sessions'),
+    },
+  }, async ({ projectPath }) => {
+    try {
+      const result = await queryRenderer<{ project: string | null }>(
+        ctx.mainWindow,
+        'kanban-set-project',
+        { projectPath },
+      );
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result) }],
+      };
+    } catch (err) {
+      return {
+        content: [{ type: 'text', text: `Failed: ${err instanceof Error ? err.message : String(err)}` }],
+        isError: true,
+      };
+    }
+  });
+
+  server.registerTool('session_get_new_session_defaults', {
+    description: 'Get the defaults the New Session dialog would apply right now for an agent, computed exactly as the dialog does when it opens (from the kanban board\'s project filter, see kanban_set_project). Returns JSON { projectPath, defaults } where projectPath is the project used (null = global) and defaults is { cwd, permissionMode?, effort?, enableAutoMode?, accountId?, model?, source: "project" | "project-cwd" | "global" } or null. The dialog\'s remembered permission-mode preference may still override permissionMode.',
+    annotations: { readOnlyHint: true },
+    inputSchema: {
+      sessionType: z.string().optional().describe('Agent session type (default: "claude")'),
+    },
+  }, async ({ sessionType }) => {
+    try {
+      const result = await queryRenderer<{ projectPath: string | null; defaults: unknown }>(
+        ctx.mainWindow,
+        'new-session-get-defaults',
+        { sessionType: sessionType ?? 'claude' },
       );
       return {
         content: [{ type: 'text', text: JSON.stringify(result) }],

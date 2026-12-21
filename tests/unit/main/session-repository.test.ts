@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach, beforeAll, afterAll } from 'vitest';
 import { getDb, resetDbForTest } from '../../../src/main/db';
 import { truncateTestData } from '../db-helpers';
+import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import {
   getSession,
@@ -12,8 +15,8 @@ import {
   getDetachedSessions,
   countActiveSessions,
   hasActiveAgentSessions,
-  getLastClaudeDefaults,
   getLastSessionDefaults,
+  getNewSessionDefaults,
   lookupByClaudeSessionId,
   getDistinctCwds,
   findConflictingLabels,
@@ -238,33 +241,6 @@ describe('session-repository', () => {
     });
   });
 
-  describe('getLastClaudeDefaults', () => {
-    it('returns defaults from most recent claude session', () => {
-      insertTestSession('s1', {
-        started_at: '2026-01-01T00:00:00.000Z',
-        session_type: 'claude',
-        cwd: '/old',
-        permission_mode: 'auto',
-        effort: 'high',
-      });
-      insertTestSession('s2', {
-        started_at: '2026-01-02T00:00:00.000Z',
-        session_type: 'claude',
-        cwd: '/new',
-        permission_mode: 'default',
-      });
-      const defaults = getLastClaudeDefaults();
-      expect(defaults).not.toBeNull();
-      expect(defaults!.cwd).toBe('/new');
-      expect(defaults!.permissionMode).toBe('default');
-    });
-
-    it('returns null when no claude sessions exist', () => {
-      insertTestSession('s1', { session_type: 'terminal' });
-      expect(getLastClaudeDefaults()).toBeNull();
-    });
-  });
-
   describe('getLastSessionDefaults', () => {
     it('returns defaults from most recent session of specified type', () => {
       insertTestSession('s1', {
@@ -305,6 +281,103 @@ describe('session-repository', () => {
       const defaults = getLastSessionDefaults('gemini');
       expect(defaults).not.toBeNull();
       expect(defaults!.model).toBe('gemini-2.5-pro');
+    });
+  });
+
+  describe('getNewSessionDefaults', () => {
+    let root: string;
+    let project: string;
+    let projectSub: string;
+
+    beforeAll(() => {
+      root = mkdtempSync(join(tmpdir(), 'mcode-defaults-'));
+      project = join(root, 'proj');
+      projectSub = join(project, 'sub');
+      mkdirSync(projectSub, { recursive: true });
+    });
+
+    afterAll(() => {
+      rmSync(root, { recursive: true, force: true });
+    });
+
+    beforeEach(() => {
+      const insertAccount = getDb().prepare(
+        "INSERT INTO account_profiles (account_id, name, created_at) VALUES (?, ?, '2026-01-01T00:00:00.000Z')",
+      );
+      insertAccount.run('acct-2', 'Work');
+      insertAccount.run('acct-g', 'Personal');
+    });
+
+    it('without a project returns the global last session of the agent', () => {
+      insertTestSession('g1', { session_type: 'claude', cwd: '/global', permission_mode: 'plan', started_at: '2026-01-05T00:00:00.000Z' });
+      insertTestSession('p1', { session_type: 'claude', cwd: project, project_path: project, started_at: '2026-01-01T00:00:00.000Z' });
+      for (const projectPath of [undefined, null, '']) {
+        expect(getNewSessionDefaults('claude', projectPath)).toEqual({
+          cwd: '/global',
+          permissionMode: 'plan',
+          source: 'global',
+        });
+      }
+      expect(getNewSessionDefaults('gemini')).toBeNull();
+    });
+
+    it('uses the project\'s last session of the agent for cwd and settings', () => {
+      insertTestSession('g1', { session_type: 'claude', cwd: '/global', permission_mode: 'plan', started_at: '2026-01-05T00:00:00.000Z' });
+      insertTestSession('p1', {
+        session_type: 'claude', cwd: projectSub, project_path: project,
+        permission_mode: 'acceptEdits', effort: 'high', enable_auto_mode: 1, account_id: 'acct-2', model: 'opus',
+        started_at: '2026-01-02T00:00:00.000Z',
+      });
+      expect(getNewSessionDefaults('claude', project)).toEqual({
+        cwd: projectSub,
+        permissionMode: 'acceptEdits',
+        effort: 'high',
+        enableAutoMode: true,
+        accountId: 'acct-2',
+        model: 'opus',
+        source: 'project',
+      });
+    });
+
+    it('takes the folder from the project\'s newest session of any agent', () => {
+      insertTestSession('p1', { session_type: 'claude', cwd: project, project_path: project, permission_mode: 'plan', started_at: '2026-01-01T00:00:00.000Z' });
+      insertTestSession('p2', { session_type: 'codex', cwd: projectSub, project_path: project, started_at: '2026-01-03T00:00:00.000Z' });
+      const defaults = getNewSessionDefaults('claude', project);
+      expect(defaults).toMatchObject({ cwd: projectSub, permissionMode: 'plan', source: 'project' });
+    });
+
+    it('honors a project override over the detected project', () => {
+      insertTestSession('p1', { session_type: 'claude', cwd: projectSub, project_path: '/elsewhere', project_override: project, effort: 'low', started_at: '2026-01-01T00:00:00.000Z' });
+      insertTestSession('p2', { session_type: 'claude', cwd: '/elsewhere', project_path: project, project_override: '/elsewhere', started_at: '2026-01-02T00:00:00.000Z' });
+      expect(getNewSessionDefaults('claude', project)).toMatchObject({ cwd: projectSub, effort: 'low', source: 'project' });
+    });
+
+    it('falls back to the global settings when the project has only other agents', () => {
+      insertTestSession('g1', { session_type: 'claude', cwd: '/global', permission_mode: 'plan', account_id: 'acct-g', started_at: '2026-01-01T00:00:00.000Z' });
+      insertTestSession('p1', { session_type: 'codex', cwd: projectSub, project_path: project, permission_mode: 'fullAuto', started_at: '2026-01-03T00:00:00.000Z' });
+      expect(getNewSessionDefaults('claude', project)).toEqual({
+        cwd: projectSub,
+        permissionMode: 'plan',
+        accountId: 'acct-g',
+        source: 'project-cwd',
+      });
+    });
+
+    it('ignores terminal sessions when picking the folder', () => {
+      insertTestSession('p1', { session_type: 'claude', cwd: project, project_path: project, started_at: '2026-01-01T00:00:00.000Z' });
+      insertTestSession('t1', { session_type: 'terminal', cwd: projectSub, project_path: project, started_at: '2026-01-03T00:00:00.000Z' });
+      expect(getNewSessionDefaults('claude', project)?.cwd).toBe(project);
+    });
+
+    it('uses the project folder when the project has no sessions', () => {
+      insertTestSession('g1', { session_type: 'claude', cwd: '/global', permission_mode: 'plan', started_at: '2026-01-01T00:00:00.000Z' });
+      expect(getNewSessionDefaults('claude', project)).toEqual({ cwd: project, permissionMode: 'plan', source: 'project-cwd' });
+      expect(getNewSessionDefaults('gemini', project)).toEqual({ cwd: project, source: 'project-cwd' });
+    });
+
+    it('uses the project folder when the last folder no longer exists', () => {
+      insertTestSession('p1', { session_type: 'claude', cwd: join(project, 'deleted-worktree'), project_path: project, effort: 'max', started_at: '2026-01-01T00:00:00.000Z' });
+      expect(getNewSessionDefaults('claude', project)).toMatchObject({ cwd: project, effort: 'max', source: 'project' });
     });
   });
 

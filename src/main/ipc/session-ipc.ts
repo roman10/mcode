@@ -36,8 +36,8 @@ export function registerSessionIpc(sessionManager: SessionManager): void {
 
   typedHandle('session:resolve-terminal-link', (sessionId, label) => sessionManager.resolveTerminalLink(sessionId, label));
 
-  typedHandle('session:get-last-defaults', (sessionType) => {
-    return sessionManager.getLastDefaults(sessionType);
+  typedHandle('session:get-last-defaults', (sessionType, projectPath) => {
+    return sessionManager.getLastDefaults(sessionType, typeof projectPath === 'string' ? projectPath : null);
   });
 
   typedHandle('session:set-label', (sessionId, label) => {

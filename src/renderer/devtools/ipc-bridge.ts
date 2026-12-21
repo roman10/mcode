@@ -324,6 +324,7 @@ export function initDevtoolsBridge(): void {
         result = {
           expandedSessionId: layoutState.kanbanExpandedSessionId,
           showTerminals: layoutState.kanbanShowTerminals,
+          project: layoutState.kanbanProject,
           // Columns always come from the store, so Completed sessions are
           // reported even while that column is drawn as a collapsed rail.
           completedCollapsed: layoutState.kanbanCompletedCollapsed,
@@ -400,6 +401,20 @@ export function initDevtoolsBridge(): void {
         const { useLayoutStore } = await import('../stores/layout-store');
         useLayoutStore.getState().setKanbanShowTerminals(show);
         result = { showTerminals: useLayoutStore.getState().kanbanShowTerminals };
+        break;
+      }
+      case 'kanban-set-project': {
+        const { projectPath } = params as { projectPath: string | null };
+        const { useLayoutStore } = await import('../stores/layout-store');
+        useLayoutStore.getState().setKanbanProject(projectPath);
+        result = { project: useLayoutStore.getState().kanbanProject };
+        break;
+      }
+      case 'new-session-get-defaults': {
+        const { sessionType } = params as { sessionType: string };
+        const { getDefaultsProject, loadNewSessionDefaults } = await import('../utils/new-session-defaults');
+        const projectPath = getDefaultsProject();
+        result = { projectPath, defaults: await loadNewSessionDefaults(sessionType, projectPath) };
         break;
       }
       case 'kanban-collapse': {

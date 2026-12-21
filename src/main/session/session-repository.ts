@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { getDb } from '../db';
 import { USER_CHOICE_MENU_REASON } from '../../shared/constants';
 import type {
@@ -298,15 +299,18 @@ export function hasActiveAgentSessions(): boolean {
     .get();
 }
 
-export function getLastSessionDefaults(sessionType: string): SessionDefaults | null {
-  const row = getDb()
-    .prepare(
-      `SELECT cwd, permission_mode, effort, enable_auto_mode, account_id, model FROM sessions
-       WHERE session_type = ?
-       ORDER BY started_at DESC LIMIT 1`,
-    )
-    .get(sessionType) as { cwd: string; permission_mode: string | null; effort: string | null; enable_auto_mode: number | null; account_id: string | null; model: string | null } | undefined;
-  if (!row) return null;
+type SessionDefaultsRow = {
+  cwd: string;
+  permission_mode: string | null;
+  effort: string | null;
+  enable_auto_mode: number | null;
+  account_id: string | null;
+  model: string | null;
+};
+
+const SESSION_DEFAULTS_COLUMNS = 'cwd, permission_mode, effort, enable_auto_mode, account_id, model';
+
+function toSessionDefaults(row: SessionDefaultsRow): SessionDefaults {
   return {
     cwd: row.cwd,
     permissionMode: (row.permission_mode as PermissionMode) ?? undefined,
@@ -317,9 +321,50 @@ export function getLastSessionDefaults(sessionType: string): SessionDefaults | n
   };
 }
 
-/** @deprecated Use getLastSessionDefaults('claude') instead. */
-export function getLastClaudeDefaults(): SessionDefaults | null {
-  return getLastSessionDefaults('claude');
+export function getLastSessionDefaults(sessionType: string): SessionDefaults | null {
+  const row = getDb()
+    .prepare(
+      `SELECT ${SESSION_DEFAULTS_COLUMNS} FROM sessions
+       WHERE session_type = ?
+       ORDER BY started_at DESC LIMIT 1`,
+    )
+    .get(sessionType) as SessionDefaultsRow | undefined;
+  return row ? toSessionDefaults(row) : null;
+}
+
+/**
+ * Defaults for the New Session dialog. Without a project (All Sessions or
+ * Unassigned) this is the global last session of the agent. With a project:
+ * - cwd: the project's newest agent session of any type, or the project folder
+ *   when there is none or that folder no longer exists;
+ * - settings: the project's newest session of this agent, else the global one.
+ */
+export function getNewSessionDefaults(sessionType: string, projectPath?: string | null): SessionDefaults | null {
+  if (!projectPath) {
+    const global = getLastSessionDefaults(sessionType);
+    return global ? { ...global, source: 'global' } : null;
+  }
+
+  const db = getDb();
+  const latestCwd = db
+    .prepare(
+      `SELECT cwd FROM sessions
+       WHERE COALESCE(project_override, project_path) = ? AND session_type != 'terminal'
+       ORDER BY started_at DESC LIMIT 1`,
+    )
+    .get(projectPath) as { cwd: string } | undefined;
+  const cwd = latestCwd && existsSync(latestCwd.cwd) ? latestCwd.cwd : projectPath;
+
+  const projectRow = db
+    .prepare(
+      `SELECT ${SESSION_DEFAULTS_COLUMNS} FROM sessions
+       WHERE COALESCE(project_override, project_path) = ? AND session_type = ?
+       ORDER BY started_at DESC LIMIT 1`,
+    )
+    .get(projectPath, sessionType) as SessionDefaultsRow | undefined;
+  if (projectRow) return { ...toSessionDefaults(projectRow), cwd, source: 'project' };
+
+  return { ...getLastSessionDefaults(sessionType), cwd, source: 'project-cwd' };
 }
 
 export function lookupByClaudeSessionId(claudeSessionId: string): string | null {

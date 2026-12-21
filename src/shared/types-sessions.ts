@@ -82,6 +82,13 @@ export interface SessionCreateInput {
   isTest?: boolean;
 }
 
+/**
+ * Where New Session defaults came from: 'project' (folder and settings from
+ * the board project's sessions), 'project-cwd' (folder from the project,
+ * settings from the global last session of the agent) or 'global'.
+ */
+export type SessionDefaultsSource = 'project' | 'project-cwd' | 'global';
+
 export interface SessionDefaults {
   cwd: string;
   permissionMode?: PermissionMode;
@@ -89,6 +96,8 @@ export interface SessionDefaults {
   enableAutoMode?: boolean;
   accountId?: string;
   model?: string;
+  /** Set by session:get-last-defaults. */
+  source?: SessionDefaultsSource;
 }
 
 // --- External (non-mcode) Claude Code sessions ---

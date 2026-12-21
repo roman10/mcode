@@ -21,7 +21,7 @@ import {
   getDetachedSessions,
   countActiveSessions as repoCountActiveSessions,
   hasActiveAgentSessions as repoHasActiveAgentSessions,
-  getLastSessionDefaults,
+  getNewSessionDefaults,
   lookupByClaudeSessionId as repoLookupByClaudeSessionId,
   getDistinctCwds,
   findConflictingLabels,
@@ -1242,8 +1242,9 @@ export class SessionManager {
     return resolveCodexLabel(messages, label, session.cwd);
   }
 
-  getLastDefaults(sessionType?: string) {
-    return getLastSessionDefaults(sessionType || 'claude');
+  /** New Session defaults; a non-empty projectPath prefers that board project's sessions. */
+  getLastDefaults(sessionType?: string, projectPath?: string | null) {
+    return getNewSessionDefaults(sessionType || 'claude', projectPath);
   }
 
   setLabel(sessionId: string, label: string): void {

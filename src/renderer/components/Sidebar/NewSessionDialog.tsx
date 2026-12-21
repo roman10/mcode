@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import Dialog from '../shared/Dialog';
 import { useDialogSubmission } from '../../hooks/useDialogSubmission';
 import { AGENT_SESSION_TYPES, isAgentSessionType, getAgentDefinition, type AgentSessionType } from '@shared/session-agents';
-import type { AccountProfileWithProviders, SessionCreateInput } from '@shared/types';
+import type { AccountProfileWithProviders, SessionCreateInput, SessionDefaultsSource } from '@shared/types';
 import { AGENT_PERMISSION_MODES, EFFORT_LEVELS, PERMISSION_MODE_LABELS, type EffortLevel, type PermissionMode } from '@shared/constants';
 
 import { pickDialogPermissionMode, rememberedPermissionModeKey } from '../../utils/new-session-permission-mode';
+import { getDefaultsProject, loadNewSessionDefaults } from '../../utils/new-session-defaults';
+import { getProjectName } from '../../utils/session-project';
 
 const lastAgentKey = 'newSessionLastAgent';
 const isMac = navigator.userAgent.includes('Mac');
@@ -41,6 +43,9 @@ function NewSessionDialog({
   const { run: submit, changeOpen, isSubmitting: isCreating, error: submitError } = useDialogSubmission(onOpenChange);
   const [accounts, setAccounts] = useState<AccountProfileWithProviders[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState<string>('');
+  // Board project captured when the dialog opens; null = global defaults.
+  const [defaultsProject, setDefaultsProject] = useState<string | null>(null);
+  const [defaultsSource, setDefaultsSource] = useState<SessionDefaultsSource>('global');
   const agentDefinition = getAgentDefinition(sessionType);
   const isClaude = agentDefinition?.dialogMode === 'full';
   const agentModes = AGENT_PERMISSION_MODES[sessionType] as readonly PermissionMode[] | undefined;
@@ -54,6 +59,8 @@ function NewSessionDialog({
     setCwd('');
     setUseWorktree(false);
     setWorktreeName('');
+    setDefaultsProject(getDefaultsProject());
+    setDefaultsSource('global');
     async function selectInitialAgent(): Promise<void> {
       const agent = initialSessionType ?? await window.mcode.preferences.get(lastAgentKey).catch(() => null);
       if (!active) return;
@@ -69,7 +76,7 @@ function NewSessionDialog({
     let active = true;
     setDefaultsReady(false);
     Promise.all([
-      window.mcode.sessions.getLastDefaults(sessionType).catch(() => null),
+      loadNewSessionDefaults(sessionType, defaultsProject),
       window.mcode.accounts.list().catch(() => []),
       loadRememberedPermissionMode(sessionType),
     ]).then(([defaults, list, rememberedMode]) => {
@@ -81,10 +88,11 @@ function NewSessionDialog({
       if (defaults?.cwd) setCwd(defaults.cwd);
       setEffort(defaults?.effort ?? '');
       setEnableAutoMode(defaults?.enableAutoMode === true);
+      setDefaultsSource(defaults?.source ?? 'global');
       setDefaultsReady(true);
     });
     return () => { active = false; };
-  }, [open, agentReady, sessionType]);
+  }, [open, agentReady, sessionType, defaultsProject]);
 
   const handleBrowse = async (): Promise<void> => {
     const dir = await window.mcode.app.selectDirectory();
@@ -153,6 +161,32 @@ function NewSessionDialog({
     >
       <form onSubmit={handleSubmit}>
         <fieldset className="space-y-4" disabled={isCreating || !defaultsReady}>
+          {defaultsProject && defaultsSource !== 'global' && (
+            <div
+              data-testid="new-session-defaults-source"
+              className="flex items-center gap-2 px-3 py-2 text-xs text-text-secondary bg-bg-elevated border border-border-subtle rounded"
+            >
+              <span aria-hidden="true" className="w-1.5 h-1.5 shrink-0 rounded-full bg-accent" />
+              <span className="flex-1 min-w-0 truncate" title={defaultsProject}>
+                {defaultsSource === 'project' ? (
+                  <>Defaults from <b className="font-medium text-text-primary">{getProjectName(defaultsProject)}</b>&apos;s last session</>
+                ) : (
+                  <>
+                    Folder from <b className="font-medium text-text-primary">{getProjectName(defaultsProject)}</b>
+                    {' · settings from your last '}{agentDefinition?.displayName ?? sessionType} session
+                  </>
+                )}
+              </span>
+              <button
+                type="button"
+                className="shrink-0 text-text-secondary hover:text-text-primary transition-colors"
+                onClick={() => setDefaultsProject(null)}
+              >
+                Use global defaults
+              </button>
+            </div>
+          )}
+
           {/* Agent type */}
           <div>
             <label htmlFor="new-session-agent" className="block text-sm text-text-secondary mb-1">
