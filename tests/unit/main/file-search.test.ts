@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -58,6 +58,20 @@ describe('FileSearch ripgrep exit status', () => {
     expect(await searchRegex('absent')).toEqual([
       expect.objectContaining({ type: 'complete', totalMatches: 0, totalFiles: 0 }),
     ]);
+  });
+
+  it('keeps matches when a single file cannot be read (exit 2 without a diagnostic)', async () => {
+    // ripgrep exits 2 if any file fails to open, e.g. one deleted by another
+    // process mid-search. That must not throw away every other match.
+    const locked = join(cwd, 'locked.txt');
+    await writeFile(locked, 'hello locked\n');
+    await chmod(locked, 0o000);
+    try {
+      const events = await searchRegex('hello');
+      expect(events.at(-1)).toEqual(expect.objectContaining({ type: 'complete', totalMatches: 2, totalFiles: 1 }));
+    } finally {
+      await chmod(locked, 0o644);
+    }
   });
 
   it('streams matches and treats the result limit as truncated success', async () => {

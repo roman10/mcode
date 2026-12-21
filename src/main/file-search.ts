@@ -177,8 +177,11 @@ export class FileSearch {
         if (!isActive()) return;
 
         // ripgrep exits with 1 for a valid search with no matches. Killed
-        // processes here were stopped by the result cap.
-        if (!child.killed && code !== 0 && code !== 1) {
+        // processes here were stopped by the result cap. Exit 2 with empty
+        // stderr means only per-file open/read errors (silenced by
+        // --no-messages), e.g. a file deleted mid-search: keep the matches.
+        const fileErrorsOnly = code === 2 && stderr.trim() === '';
+        if (!child.killed && code !== 0 && code !== 1 && !fileErrorsOnly) {
           fail(stderr.trim() || `ripgrep exited with ${signal ?? `code ${code}`}.`);
           return;
         }
@@ -232,6 +235,9 @@ export class FileSearch {
       '--max-filesize', '1M',
       '--max-count', String(MAX_COUNT_PER_FILE),
       '--hidden',
+      // Silence per-file open/read errors so they leave stderr empty; query
+      // errors (e.g. a bad regex) are still reported there.
+      '--no-messages',
     ];
     if (!caseSensitive) args.push('-i');
     if (isRegex) {

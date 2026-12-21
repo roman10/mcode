@@ -20,9 +20,13 @@ describe('file search', () => {
   });
 
   it('file_search finds known string in codebase', async () => {
+    // The result cap is shared by every session's repo, so a broad query can
+    // fill it from another repo first. Use a string that only this repo's
+    // search service declares.
     const result = await client.callTool('file_search', {
-      query: 'FileSearch',
-      maxResults: 10,
+      query: 'export class FileSearch',
+      caseSensitive: true,
+      maxResults: 50,
     });
     expect(result.isError).toBeFalsy();
 
