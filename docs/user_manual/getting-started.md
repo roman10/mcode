@@ -45,7 +45,7 @@ When you launch mcode, you see two main areas:
 
 The **title bar** has a **Board / Tiles** switch on the left (the same as `Cmd+Shift+L`), the search field in the centre, and on the right the terminal-panel toggle and a **New session** button (`Cmd+N`).
 
-The **status bar** at the bottom is always visible. On the left it shows a fleet summary, for example "2 need you · 4 working · 6 ready", using the same grouping as the Kanban board. Click "need you" to switch to the Board. Zero counts are shown muted. The terminal toggle (when a terminal is hidden) and update notices appear on the same bar.
+The **status bar** at the bottom is always visible. On the left it shows a fleet summary, for example "2 need you · 4 working · 6 ready", using the same grouping as the Kanban board. Click "need you" to switch to the Board. Zero counts are shown muted. "N scheduled" joins the summary while sessions are [scheduled](kanban-view.md#scheduled-column). The terminal toggle (when a terminal is hidden) and update notices appear on the same bar.
 
 ### Sidebar
 
@@ -69,6 +69,7 @@ The session list shows all sessions grouped by last-activity date (Today, Yester
 - **Blue dot** — Active session (the agent is working)
 - **Light blue dot** — Starting (session is initializing)
 - **Green dot** — Idle: ready (session is waiting for a prompt)
+- **Purple clock** — Scheduled: parked until a time (see [Scheduled column](kanban-view.md#scheduled-column))
 - **Light gray dot** — Detached (PTY connection lost, e.g., after an unclean shutdown; the process may still be running)
 - **Gray dot** — Ended (session has terminated)
 
@@ -190,7 +191,7 @@ See [Command Palette & Quick Open](command-palette.md) for full details.
 
 ## Kanban View
 
-Press `Cmd+Shift+L` to toggle between the tiling layout and a kanban board that groups sessions into columns: Needs Attention, Working, Ready, and Completed.
+Press `Cmd+Shift+L` to toggle between the tiling layout and a kanban board that groups sessions into columns: Needs Attention, Working, Ready, Scheduled (only while something is scheduled), and Completed.
 
 See [Kanban View](kanban-view.md) for full details.
 

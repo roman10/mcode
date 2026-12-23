@@ -23,11 +23,28 @@ Each column header shows the column's status glyph, its name, and how many sessi
 | Needs Attention | Amber ring with a filled centre | Action-level attention, or waiting for input |
 | Working | Spinning blue arc | Starting or actively running |
 | Ready | Green check | Idle (waiting for a prompt) |
+| Scheduled | Purple clock | Parked until a time. Shown only while something is scheduled |
 | Completed | Grey hollow circle | Ended |
 
-Sessions with raised attention are placed in "Needs Attention" regardless of their run status. Within each column, sessions are sorted by attention level first, then by recency.
+Sessions with raised attention are placed in "Needs Attention" regardless of their run status. Within each column, sessions are sorted by attention level first, then by recency. **Scheduled** is sorted by time, soonest first.
 
 **Needs Attention** is slightly wider than the other columns when it has cards. When nothing needs you it shrinks to a narrow strip that says **Nothing needs you**, leaving the space to the other columns.
+
+### Scheduled column
+
+Some sessions wait for a time, not for you: a quota that resets at 18:00, or a deploy to check tomorrow morning. Schedule the session and it leaves Ready or Needs Attention for the **Scheduled** column until then. The column appears with the first scheduled session and disappears with the last.
+
+To schedule a session, hover its card and click the clock (**Schedule…**). In the dialog:
+
+- **Time** — choose **In 1 hour**, **Today 18:00** (until then), **Tomorrow 09:00** or **Next Monday 09:00**, or enter a date and time. Times are in your Mac's time zone.
+- **Note** — why the session is waiting, shown on its card
+- **Prompt to send then** — sent to the session when the time comes, so it carries on by itself. Leave it empty to get a reminder instead: the session moves to **Needs Attention**.
+
+Sessions that cannot receive prompts from mcode (plain terminals, or agents without live hooks) offer only the reminder. A session at a permission prompt or a question cannot be scheduled until you answer it.
+
+A scheduled card shows the time with a countdown (for example `Today 18:00 · in 1h 40m`), the note, and whether you or the agent set it. Hover over these to read the full prompt. Its buttons are **Run now**, **Edit schedule** and **Cancel schedule**.
+
+Needs Attention and Working come first: a scheduled session that is running or needs you stays in that column, with a one-line reminder of its schedule. An ended session stays in Scheduled, and **Clear all** and **Delete ended sessions** leave it alone.
 
 ### Completed column
 
@@ -41,6 +58,7 @@ Each card shows:
 
 - **Title row** — status glyph (see [Status glyphs](attention-and-tasks.md#status-glyphs)), agent icon and session label, and the time since the session started (`now`, `5m`, `3h`, `2d`, then a date; hover for the full date and time)
 - **The ask** — for sessions that need attention, the reason in amber text (for example `Permission: Bash`). Long reasons are cut off; hover to read the full text.
+- **Schedule** — on a scheduled session, when it comes back and why it is parked. See [Scheduled column](#scheduled-column).
 - **Permission request** — when a Claude session is asking for tool permission, the request itself: the full command, URL, path or MCP arguments, with **Allow** and **Deny** (or **Deny** and **Open to review** for file changes and very large requests). Clicking these buttons never opens or selects the card. See [Answering permission prompts](attention-and-tasks.md#answering-permission-prompts).
 - **Reply box** — on a session that finished its turn and is waiting for your next message (**Finished — awaiting input**), a one-line input at the bottom of the card. See [Replying from a card](#replying-from-a-card).
 - **Meta row** — the project name (hover to see the full working directory), the account initials badge for non-default profiles, the `auto` chip for auto-close sessions, and the [activity line](#activity-line): what the agent is doing right now, updated live. A long activity is cut off so it never hides the project name.
@@ -87,6 +105,7 @@ The box is not offered for sessions still working, ended or detached sessions, s
 - **Hover** a card, or Tab into it, to reveal icon buttons in its top-right corner (hover each for a tooltip). They appear on top of the card, so the card does not change size:
   - **Open** — expand to full terminal view (**View / Resume** for ended sessions)
   - **Change project** — pick a different project for the session (see [Projects](#projects))
+  - **Schedule…** — park the session until a time (see [Scheduled column](#scheduled-column)). A scheduled session has **Run now**, **Edit schedule** and **Cancel schedule** instead.
   - **Kill** — terminates the agent process (running sessions only)
   - **Delete** — permanently removes the session (ended sessions only)
 
@@ -94,7 +113,7 @@ Use `Cmd+]` / `Cmd+[` to move the selection through the cards in board order (co
 
 Use `Cmd+Enter` to expand the card that has keyboard focus, or the selected session when focus is elsewhere on the board (including on the collapsed Completed rail).
 
-In **All Sessions**, the expanded **Completed** column's **Clear all** button deletes all ended sessions after confirmation. In a project view, **Clear in [project]** deletes only completed sessions shown in that project.
+In **All Sessions**, the expanded **Completed** column's **Clear all** button deletes all ended sessions after confirmation, except scheduled ones. In a project view, **Clear in [project]** deletes only completed sessions shown in that project.
 
 ## Expanded View
 
