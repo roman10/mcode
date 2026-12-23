@@ -9,7 +9,7 @@ import {
   hasEndedSessions,
   useSessionStore,
 } from '../../../../src/renderer/stores/session-store';
-import { makeSession } from '../../test-factories';
+import { makeSchedule, makeSession } from '../../test-factories';
 
 const mcode = setupMcodeMock();
 const mockClearAttention = mcode.sessions.clearAttention;
@@ -51,6 +51,22 @@ describe('session-store', () => {
     useSessionStore.getState().upsertSession({ ...s1, terminalConfig: { ...s1.terminalConfig } });
 
     expect(useSessionStore.getState().sessions).toBe(before);
+  });
+
+  it('upsertSession compares the schedule by value: equal copies keep identity, every change lands', () => {
+    const s1 = makeSession({ sessionId: 's1', schedule: makeSchedule() });
+    useSessionStore.getState().addSession(s1);
+    const before = useSessionStore.getState().sessions;
+    useSessionStore.getState().upsertSession({ ...s1, schedule: makeSchedule() });
+    expect(useSessionStore.getState().sessions).toBe(before);
+
+    for (const schedule of [
+      makeSchedule({ at: '2099-02-01T09:00:00.000Z' }), makeSchedule({ prompt: null }),
+      makeSchedule({ note: 'Why' }), makeSchedule({ setBy: 'user' }), null,
+    ]) {
+      useSessionStore.getState().upsertSession({ ...s1, schedule });
+      expect(useSessionStore.getState().sessions['s1'].schedule).toEqual(schedule);
+    }
   });
 
   it('upsertSession compares lastActivity by value: equal copies keep identity, changes land', () => {
@@ -196,6 +212,11 @@ describe('session-store', () => {
 
     expect(hasAttentionSessions(sessions)).toBe(true);
     expect(hasEndedSessions(sessions)).toBe(true);
+  });
+
+  it('does not count an ended session that is still scheduled as deletable', () => {
+    const parked = makeSession({ sessionId: 'p', status: 'ended', schedule: makeSchedule() });
+    expect(hasEndedSessions({ p: parked })).toBe(false);
   });
 
   it('returns the cwd of the most recently started session', () => {

@@ -37,6 +37,10 @@ function sameActivity(a: SessionInfo['lastActivity'], b: SessionInfo['lastActivi
   return a === b || (!!a && !!b && a.verb === b.verb && a.target === b.target && a.state === b.state);
 }
 
+function sameSchedule(a: SessionInfo['schedule'], b: SessionInfo['schedule']): boolean {
+  return a === b || (!!a && !!b && a.at === b.at && a.prompt === b.prompt && a.note === b.note && a.setBy === b.setBy);
+}
+
 function sameSessionInfo(a: SessionInfo, b: SessionInfo): boolean {
   return (
     a.sessionId === b.sessionId &&
@@ -67,7 +71,8 @@ function sameSessionInfo(a: SessionInfo, b: SessionInfo): boolean {
     a.accountId === b.accountId &&
     a.autoClose === b.autoClose &&
     a.model === b.model &&
-    a.isTest === b.isTest
+    a.isTest === b.isTest &&
+    sameSchedule(a.schedule, b.schedule)
   );
 }
 
@@ -188,9 +193,14 @@ export function hasAttentionSessions(sessions: Record<string, SessionInfo>): boo
   return false;
 }
 
+/** What bulk clean-up may delete. An ended session that is still scheduled is resumed when due, so it stays. */
+export function isClearableSession(session: SessionInfo): boolean {
+  return session.status === 'ended' && !session.schedule;
+}
+
 export function hasEndedSessions(sessions: Record<string, SessionInfo>): boolean {
   for (const session of Object.values(sessions)) {
-    if (session.status === 'ended') return true;
+    if (isClearableSession(session)) return true;
   }
   return false;
 }

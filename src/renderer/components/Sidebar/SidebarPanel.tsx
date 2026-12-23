@@ -3,6 +3,7 @@ import { SquareX, Trash2, BellOff, TerminalSquare, Plus, Search, X } from 'lucid
 import { useLayoutStore } from '../../stores/layout-store';
 import { useDialogStore } from '../../stores/dialog-store';
 import {
+  isClearableSession,
   useHasAttentionSessions,
   useHasEndedSessions,
   useSessionStore,
@@ -21,7 +22,6 @@ import ActivityFeed from '../Dashboard/ActivityFeed';
 import SearchPanel from './SearchPanel';
 import TodosPanel from './TodosPanel';
 import { createTerminalSession } from '../../utils/session-actions';
-import type { SessionInfo } from '@shared/types';
 
 const claudeDef = getAgentDefinition('claude')!;
 import {
@@ -342,7 +342,7 @@ function SidebarPanel(): React.JSX.Element {
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
         endedSessions={Object.values(useSessionStore.getState().sessions)
-          .filter((s): s is SessionInfo => s.status === 'ended')
+          .filter(isClearableSession)
           .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime())
         }
         onDelete={handleDeleteBatch}
