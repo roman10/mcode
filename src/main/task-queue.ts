@@ -20,6 +20,7 @@ import type {
 import { normalizePlanModeAction } from '../shared/types-tasks';
 import { getAgentDefinition } from '../shared/session-agents';
 import { hasLiveTaskQueue } from '../shared/session-capabilities';
+import { parseZonedTime } from '../shared/zoned-time';
 
 interface TaskRecord {
   id: number;
@@ -118,6 +119,7 @@ export class TaskQueue {
   /** Perform startup reconciliation and begin dispatch loop. */
   start(): void {
     this.reconcileOnStartup();
+    this.normalizeStoredTimes();
 
     // Subscribe to session status changes for completion detection
     this.unsubSessionUpdates = this.sessionManager.onSessionUpdated(
@@ -147,7 +149,10 @@ export class TaskQueue {
 
   // --- Public API ---
 
-  create(input: CreateTaskInput): Task {
+  /** Throws when the task could not be queued. Changes nothing: an ended target is only checked for resumability. */
+  validate(input: CreateTaskInput): void {
+    if (input.scheduledAt != null) parseZonedTime(input.scheduledAt);
+
     const runtime = this.getHookRuntimeInfo();
     if (runtime.state !== 'ready') {
       throw new Error('Task queue requires live hook mode');
@@ -207,14 +212,12 @@ export class TaskQueue {
           throw new Error('Cannot create plan mode response for an ended session');
         }
         const identityKind = agentDef?.resumeIdentityKind;
-        if (identityKind && !session[identityKind]) {
+        if (!identityKind) {
+          throw new Error(`Target session has ended and ${agentDef?.displayName ?? session.sessionType} sessions cannot be resumed`);
+        }
+        if (!session[identityKind]) {
           throw new Error(`Target session has ended and cannot be resumed (no ${identityKind})`);
         }
-        // Resume the ended session so the task runs with its conversation context
-        this.sessionManager.resume(input.targetSessionId);
-        logger.info('task', 'Resumed ended session for task dispatch', {
-          targetSessionId: input.targetSessionId,
-        });
       }
     }
 
@@ -225,7 +228,40 @@ export class TaskQueue {
     if (input.permissionMode && !input.targetSessionId) {
       throw new Error('permissionMode requires a target session');
     }
+  }
 
+  /**
+   * Queue a task, resuming its target session first if that has ended.
+   * `alongside` runs in the transaction that inserts the row, for writes that
+   * must happen if and only if the task exists.
+   */
+  create(input: CreateTaskInput, alongside?: () => void): Task {
+    this.validate(input);
+
+    if (input.targetSessionId && this.sessionManager.get(input.targetSessionId)?.status === 'ended') {
+      // Resume the ended session so the task runs with its conversation context
+      this.sessionManager.resume(input.targetSessionId);
+      logger.info('task', 'Resumed ended session for task dispatch', {
+        targetSessionId: input.targetSessionId,
+      });
+    }
+
+    const taskId = getDb().transaction(() => {
+      alongside?.();
+      return this.insert(input);
+    })();
+    const task = this.getById(taskId)!;
+    logger.info('task', 'Created task', { taskId: task.id, targetSessionId: task.targetSessionId });
+
+    this.broadcastChange({ type: 'upsert', task });
+
+    // Trigger immediate dispatch check
+    this.dispatchPending();
+
+    return this.getById(taskId)!;
+  }
+
+  private insert(input: CreateTaskInput): number {
     const db = getDb();
 
     // Compute sort_order for session-targeted tasks
@@ -247,23 +283,14 @@ export class TaskQueue {
       input.cwd,
       input.targetSessionId ?? null,
       input.priority ?? 0,
-      input.scheduledAt ?? null,
+      input.scheduledAt != null ? parseZonedTime(input.scheduledAt) : null,
       input.maxRetries ?? 3,
       input.planModeAction ? JSON.stringify(input.planModeAction) : null,
       sortOrder,
       input.permissionMode ?? null,
     );
 
-    const taskId = result.lastInsertRowid as number;
-    const task = this.getById(taskId)!;
-    logger.info('task', 'Created task', { taskId: task.id, targetSessionId: task.targetSessionId });
-
-    this.broadcastChange({ type: 'upsert', task });
-
-    // Trigger immediate dispatch check
-    this.dispatchPending();
-
-    return this.getById(taskId)!;
+    return result.lastInsertRowid as number;
   }
 
   list(filter?: TaskFilter): Task[] {
@@ -359,7 +386,7 @@ export class TaskQueue {
     }
     if (input.scheduledAt !== undefined) {
       sets.push('scheduled_at = ?');
-      params.push(input.scheduledAt);
+      params.push(input.scheduledAt != null ? parseZonedTime(input.scheduledAt) : null);
     }
     if (input.planModeAction !== undefined) {
       sets.push('plan_mode_action = ?');
@@ -446,6 +473,27 @@ export class TaskQueue {
 
     if (result.changes > 0) {
       logger.info('task', 'Reconciled stranded dispatched tasks', { count: result.changes });
+    }
+  }
+
+  /**
+   * Older versions stored scheduled_at as given, but it is compared as UTC text.
+   * Convert times with an offset; naive ones have always been read as UTC and stay.
+   */
+  private normalizeStoredTimes(): void {
+    const db = getDb();
+    const rows = db.prepare(
+      `SELECT id, scheduled_at FROM task_queue WHERE status = 'pending' AND scheduled_at IS NOT NULL`,
+    ).all() as { id: number; scheduled_at: string }[];
+    const update = db.prepare('UPDATE task_queue SET scheduled_at = ? WHERE id = ?');
+    for (const row of rows) {
+      let utc: string;
+      try {
+        utc = parseZonedTime(row.scheduled_at);
+      } catch {
+        continue;
+      }
+      if (utc !== row.scheduled_at) update.run(utc, row.id);
     }
   }
 
@@ -974,7 +1022,7 @@ export class TaskQueue {
 
     setTimeout(() => {
       const current = this.sessionManager.get(sessionId);
-      if (!current?.autoClose || current.status === 'ended') return;
+      if (!current?.autoClose || current.status === 'ended' || current.schedule) return;
 
       const db = getDb();
       const row = db.prepare(

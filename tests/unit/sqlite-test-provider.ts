@@ -35,7 +35,8 @@ class MockStatement {
     this.stmt.step();
     const changes = this.db.getRowsModified();
     this.stmt.reset();
-    return { changes, lastInsertRowid: 0 }; // lastInsertRowid not easily available in sql.js without extra query
+    const lastInsertRowid = this.db.exec('SELECT last_insert_rowid()')[0].values[0][0] as number;
+    return { changes, lastInsertRowid };
   }
 
   get(...args: any[]) {
