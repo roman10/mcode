@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createBalancedTreeFromLeaves, getLeaves } from 'react-mosaic-component';
 import { setupMcodeMock } from '../mock-mcode';
-import { makeSession } from '../../test-factories';
+import { makeSchedule, makeSession } from '../../test-factories';
 
 setupMcodeMock();
 
@@ -505,5 +505,28 @@ describe('toggle-terminal-panel command', () => {
     setupDom({ panelInDom: true, focusedInPanel: true });
     executeAppCommand({ command: 'toggle-terminal-panel' });
     expect(useTerminalPanelStore.getState().panelVisible).toBe(false);
+  });
+});
+
+describe('focus commands — Scheduled column', () => {
+  beforeEach(resetStores);
+
+  it('visits scheduled sessions after Ready, soonest first, and still skips ended ones', () => {
+    const at = (hour: string) => makeSchedule({ at: `2099-01-01T${hour}:00:00Z` });
+    useSessionStore.setState({
+      sessions: {
+        later: makeSession({ sessionId: 'later', status: 'idle', schedule: at('12') }),
+        ended: makeSession({ sessionId: 'ended', status: 'ended', schedule: at('08') }),
+        sooner: makeSession({ sessionId: 'sooner', status: 'idle', schedule: at('10') }),
+        ready: makeSession({ sessionId: 'ready', status: 'idle' }),
+      },
+      selectedSessionId: 'ready',
+    });
+    useLayoutStore.setState({ viewMode: 'kanban' });
+
+    executeAppCommand({ command: 'focus-next-session' });
+    expect(useSessionStore.getState().selectedSessionId).toBe('sooner');
+    executeAppCommand({ command: 'focus-session-index', index: 2 });
+    expect(useSessionStore.getState().selectedSessionId).toBe('later');
   });
 });

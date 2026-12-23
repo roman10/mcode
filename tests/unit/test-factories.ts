@@ -1,4 +1,4 @@
-import type { SessionInfo, CommitGraphNode, HookRuntimeInfo, Task } from '../../src/shared/types';
+import type { SessionInfo, SessionSchedule, CommitGraphNode, HookRuntimeInfo, Task } from '../../src/shared/types';
 import type { AccountProfile } from '../../src/main/accounts/account-profile-repository';
 import type { AccountIdentityRow } from '../../src/main/accounts/account-identity-repository';
 
@@ -31,8 +31,14 @@ export function makeSession(overrides: Partial<SessionInfo> = {}): SessionInfo {
     autoClose: false,
     model: null,
     isTest: true,
+    schedule: null,
     ...overrides,
   };
+}
+
+/** Create a session schedule (an agent's saved prompt, far in the future by default). */
+export function makeSchedule(overrides: Partial<SessionSchedule> = {}): SessionSchedule {
+  return { at: '2099-01-01T09:00:00.000Z', prompt: 'Carry on', note: null, setBy: 'agent', ...overrides };
 }
 
 /**

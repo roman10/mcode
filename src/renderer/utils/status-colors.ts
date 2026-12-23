@@ -8,6 +8,7 @@ import type { SessionAttentionLevel, SessionStatus } from '@shared/types';
  *   active   → working (blue); starting → a lighter working blue
  *   idle     → ready (green)
  *   detached / ended → neutral greys
+ * A parked session (`schedule` set) is not a status: see SCHEDULED_COLORS.
  * Red (`danger`) is reserved for errors and destructive actions and is never
  * a status colour. Class strings are literal so Tailwind's source scan finds them.
  */
@@ -19,6 +20,12 @@ export const STATUS_COLORS: Record<SessionStatus, { dot: string; text: string; b
   detached: { dot: 'bg-status-detached', text: 'text-status-detached', borderTop: 'border-t-status-detached' },
   ended: { dot: 'bg-status-ended', text: 'text-status-ended', borderTop: 'border-t-status-ended' },
 };
+
+/** Hue of a session parked until a time (purple). */
+export const SCHEDULED_COLORS = {
+  text: 'text-status-scheduled',
+  borderTop: 'border-t-status-scheduled',
+} as const;
 
 /**
  * Left border marking a session card that needs the user's attention.
@@ -49,13 +56,19 @@ export const ATTENTION_CARD_CLASSES: Record<SessionAttentionLevel, string> = {
  *   attention        ring with a filled centre (waiting / action attention)
  *   working/starting spinning arc (starting is the dashed variant)
  *   ready            check
+ *   scheduled        clock face (parked until a time)
  *   detached / ended hollow circle
  */
-export type StatusGlyphKind = 'attention' | 'working' | 'starting' | 'ready' | 'detached' | 'ended';
+export type StatusGlyphKind = 'attention' | 'working' | 'starting' | 'ready' | 'scheduled' | 'detached' | 'ended';
 
-/** Same precedence as the Kanban columns: action attention or waiting → attention. */
-export function getStatusGlyph(status: SessionStatus, attentionLevel: SessionAttentionLevel): StatusGlyphKind {
+/** Same precedence as the Kanban columns: attention (action or waiting), then working, then scheduled. */
+export function getStatusGlyph(
+  status: SessionStatus,
+  attentionLevel: SessionAttentionLevel,
+  scheduled = false,
+): StatusGlyphKind {
   if (attentionLevel === 'action') return 'attention';
+  if (scheduled && (status === 'idle' || status === 'detached' || status === 'ended')) return 'scheduled';
   switch (status) {
     case 'waiting': return 'attention';
     case 'starting': return 'starting';
@@ -72,6 +85,7 @@ export const STATUS_GLYPH_COLORS: Record<StatusGlyphKind, string> = {
   working: STATUS_COLORS.active.text,
   starting: STATUS_COLORS.starting.text,
   ready: STATUS_COLORS.idle.text,
+  scheduled: SCHEDULED_COLORS.text,
   detached: STATUS_COLORS.detached.text,
   ended: STATUS_COLORS.ended.text,
 };

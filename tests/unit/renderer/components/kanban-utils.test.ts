@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   KANBAN_COLUMNS,
+  getBoardOrderedSessions,
   getKanbanColumn,
   groupSessionsByColumn,
   isKanbanSession,
 } from '../../../../src/renderer/components/Kanban/kanban-utils';
-import { makeSession } from '../../test-factories';
+import { makeSchedule, makeSession } from '../../test-factories';
 
 describe('kanban-utils', () => {
   it('keeps terminal sessions off the board unless shown', () => {
@@ -16,8 +17,8 @@ describe('kanban-utils', () => {
     expect(isKanbanSession(agent, false)).toBe(true);
   });
 
-  it('keeps the four columns in board order', () => {
-    expect(KANBAN_COLUMNS.map((c) => c.id)).toEqual(['needs-attention', 'working', 'ready', 'completed']);
+  it('keeps the columns in board order', () => {
+    expect(KANBAN_COLUMNS.map((c) => c.id)).toEqual(['needs-attention', 'working', 'ready', 'scheduled', 'completed']);
   });
 
   it('gives each column header the glyph of the sessions it holds', () => {
@@ -25,6 +26,7 @@ describe('kanban-utils', () => {
     expect(glyph('needs-attention')).toBe('attention');
     expect(glyph('working')).toBe('working');
     expect(glyph('ready')).toBe('ready');
+    expect(glyph('scheduled')).toBe('scheduled');
     expect(glyph('completed')).toBe('ended');
   });
 
@@ -50,5 +52,39 @@ describe('kanban-utils', () => {
       expect(grouped.completed.map((s) => s.sessionId)).toEqual(['ended']);
       expect(grouped['needs-attention']).toEqual([]);
     }
+  });
+
+  it.each([
+    ['idle', 'none', 'scheduled'],
+    ['idle', 'info', 'scheduled'],
+    ['detached', 'none', 'scheduled'],
+    ['ended', 'none', 'scheduled'],
+    ['active', 'none', 'working'],
+    ['starting', 'none', 'working'],
+    ['waiting', 'none', 'needs-attention'],
+    ['idle', 'action', 'needs-attention'],
+    ['ended', 'action', 'needs-attention'],
+  ] as const)('routes a scheduled %s session with %s attention to %s', (status, attentionLevel, column) => {
+    expect(getKanbanColumn(makeSession({ status, attentionLevel, schedule: makeSchedule() }))).toBe(column);
+  });
+
+  it('sorts Scheduled by soonest time, whatever the attention or start time', () => {
+    const at = (sessionId: string, time: string, extra = {}) =>
+      makeSession({ sessionId, status: 'idle', schedule: makeSchedule({ at: time }), ...extra });
+    const grouped = groupSessionsByColumn([
+      at('late', '2027-01-03T09:00:00.000Z', { attentionLevel: 'info', startedAt: '2026-12-31T00:00:00Z' }),
+      at('soon', '2027-01-01T09:00:00Z', { startedAt: '2020-01-01T00:00:00Z' }),
+      at('middle', '2027-01-01T09:00:00.500Z', { status: 'ended' }),
+    ]);
+    expect(grouped.scheduled.map((s) => s.sessionId)).toEqual(['soon', 'middle', 'late']);
+  });
+
+  it('reads Scheduled after Ready and before Completed', () => {
+    const sessions = {
+      e: makeSession({ sessionId: 'e', status: 'ended' }),
+      s: makeSession({ sessionId: 's', status: 'idle', schedule: makeSchedule() }),
+      r: makeSession({ sessionId: 'r', status: 'idle' }),
+    };
+    expect(getBoardOrderedSessions(sessions, null, false).map((s) => s.sessionId)).toEqual(['r', 's', 'e']);
   });
 });

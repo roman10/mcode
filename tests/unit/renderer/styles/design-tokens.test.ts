@@ -71,7 +71,7 @@ const rgb = (name: string): Rgb => {
 
 const SURFACES = ['bg-primary', 'bg-terminal', 'bg-secondary', 'bg-elevated', 'bg-hover'];
 const TEXT = ['text-primary', 'text-secondary', 'text-muted'];
-const STATUS = ['status-attention', 'status-working', 'status-starting', 'status-ready', 'status-detached', 'status-ended'];
+const STATUS = ['status-attention', 'status-working', 'status-starting', 'status-ready', 'status-scheduled', 'status-detached', 'status-ended'];
 const FEEDBACK = ['danger', 'success', 'warning', 'info'];
 const SERIES = Object.keys(tokens).filter((t) => t.startsWith('series-'));
 

@@ -15,6 +15,7 @@ interface KanbanColumnProps {
   onKillSession(sessionId: string): void;
   onDeleteSession(sessionId: string): void;
   onChangeProject(sessionId: string, trigger: HTMLButtonElement): void;
+  onSchedule(sessionId: string, trigger: HTMLButtonElement): void;
   clearCompleted?: { label: string; onClick(): void };
   /** When set, the header shows a button that collapses this column to a rail. */
   onCollapse?(): void;
@@ -42,6 +43,7 @@ function KanbanColumn({
   onKillSession,
   onDeleteSession,
   onChangeProject,
+  onSchedule,
   clearCompleted,
   onCollapse,
 }: KanbanColumnProps): React.JSX.Element {
@@ -112,6 +114,7 @@ function KanbanColumn({
               onKill={onKillSession}
               onDelete={onDeleteSession}
               onChangeProject={onChangeProject}
+              onSchedule={onSchedule}
             />
           ))
         )}

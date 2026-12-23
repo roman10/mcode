@@ -40,7 +40,7 @@ describe('StatusBadge', () => {
   });
 
   it('gives each glyph a distinct shape, not just a different colour', () => {
-    const shapes = (['attention', 'working', 'ready', 'ended'] as const).map((kind) => {
+    const shapes = (['attention', 'working', 'ready', 'scheduled', 'ended'] as const).map((kind) => {
       const { container, unmount } = render(<StatusGlyph kind={kind} />);
       const markup = container.querySelector('svg')!.innerHTML.replace(/class="[^"]*"/g, '');
       unmount();
@@ -119,5 +119,16 @@ describe('StatusBadge', () => {
     );
     const [sm, md] = [...container.querySelectorAll('svg')].map((svg) => Number(svg.getAttribute('width')));
     expect(md).toBeGreaterThan(sm);
+  });
+
+  it.each([
+    ['idle', 'none', 'Scheduled', 'scheduled'],
+    ['ended', 'none', 'Scheduled (ended)', 'scheduled'],
+    ['detached', 'none', 'Scheduled (detached)', 'scheduled'],
+    ['active', 'none', 'Working', 'working'],
+    ['idle', 'action', 'Needs you', 'attention'],
+  ] as const)('names a scheduled %s session with %s attention "%s"', (status, attentionLevel, label, glyph) => {
+    render(<TooltipProvider><StatusBadge status={status} attentionLevel={attentionLevel} scheduled /></TooltipProvider>);
+    expect(screen.getByRole('img', { name: label }).getAttribute('data-status-glyph')).toBe(glyph);
   });
 });

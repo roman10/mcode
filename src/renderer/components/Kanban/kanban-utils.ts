@@ -1,9 +1,9 @@
 import type { SessionInfo } from '@shared/types';
-import { STATUS_COLORS } from '../../utils/status-colors';
+import { SCHEDULED_COLORS, STATUS_COLORS } from '../../utils/status-colors';
 import type { StatusGlyphKind } from '../../utils/status-colors';
 import { getSessionProject } from '../../utils/session-project';
 
-export type KanbanColumnId = 'needs-attention' | 'working' | 'ready' | 'completed';
+export type KanbanColumnId = 'needs-attention' | 'working' | 'ready' | 'scheduled' | 'completed';
 
 export interface KanbanColumnDef {
   id: KanbanColumnId;
@@ -38,6 +38,14 @@ export const KANBAN_COLUMNS: KanbanColumnDef[] = [
     glyph: 'ready',
   },
   {
+    // Drawn only while it holds cards (see KanbanLayout).
+    id: 'scheduled',
+    label: 'Scheduled',
+    emptyMessage: 'Nothing scheduled',
+    accentColor: SCHEDULED_COLORS.borderTop,
+    glyph: 'scheduled',
+  },
+  {
     id: 'completed',
     label: 'Completed',
     emptyMessage: 'No ended sessions',
@@ -48,7 +56,7 @@ export const KANBAN_COLUMNS: KanbanColumnDef[] = [
 
 /**
  * Derive which kanban column a session belongs to.
- * Attention level takes precedence over status.
+ * Precedence: needs attention > working > scheduled > completed / ready.
  */
 export function getKanbanColumn(session: SessionInfo): KanbanColumnId {
   // Action attention or waiting → needs attention (info is informational, no action required)
@@ -56,14 +64,19 @@ export function getKanbanColumn(session: SessionInfo): KanbanColumnId {
     return 'needs-attention';
   }
 
-  // Ended → completed
-  if (session.status === 'ended') {
-    return 'completed';
-  }
-
   // Starting or active → working
   if (session.status === 'starting' || session.status === 'active') {
     return 'working';
+  }
+
+  // Parked until a time → scheduled, even when ended (it is resumed when due) or detached
+  if (session.schedule) {
+    return 'scheduled';
+  }
+
+  // Ended → completed
+  if (session.status === 'ended') {
+    return 'completed';
   }
 
   // Idle → ready
@@ -97,6 +110,12 @@ export function sortColumnSessions(sessions: SessionInfo[]): SessionInfo[] {
   });
 }
 
+/** Sort the Scheduled column: soonest time first. */
+function sortScheduledSessions(sessions: SessionInfo[]): SessionInfo[] {
+  const time = (session: SessionInfo): number => Date.parse(session.schedule?.at ?? '');
+  return [...sessions].sort((a, b) => time(a) - time(b) || compareByStart(a, b));
+}
+
 /**
  * Group sessions by kanban column.
  */
@@ -107,6 +126,7 @@ export function groupSessionsByColumn(
     'needs-attention': [],
     'working': [],
     'ready': [],
+    'scheduled': [],
     'completed': [],
   };
 
@@ -121,7 +141,7 @@ export function groupSessionsByColumn(
 
   // Sort within each column
   for (const key of Object.keys(groups) as KanbanColumnId[]) {
-    groups[key] = sortColumnSessions(groups[key]);
+    groups[key] = key === 'scheduled' ? sortScheduledSessions(groups[key]) : sortColumnSessions(groups[key]);
   }
 
   return groups;

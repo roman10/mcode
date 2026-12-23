@@ -13,7 +13,7 @@ import { vi, afterEach, beforeEach, expect, it } from 'vitest';
 import StatusBar from '../../../../src/renderer/components/BottomPanel/StatusBar';
 import { useLayoutStore } from '../../../../src/renderer/stores/layout-store';
 import { useSessionStore } from '../../../../src/renderer/stores/session-store';
-import { makeSession } from '../../test-factories';
+import { makeSchedule, makeSession } from '../../test-factories';
 
 beforeEach(() => useLayoutStore.setState({ viewMode: 'tiles' }));
 afterEach(() => {
@@ -50,6 +50,23 @@ it('counts a mixed set using the Kanban grouping, labelled in words', () => {
   expect(screen.getByTestId('fleet-needs-you').textContent).toContain('need you');
   expect(screen.getByTestId('fleet-needs-you').className).toContain('text-status-attention');
   expect(screen.getByTestId('fleet-working').className).toContain('text-status-working');
+});
+
+it('counts scheduled sessions only when there are some', () => {
+  renderBar();
+  expect(screen.queryByTestId('fleet-scheduled')).toBeNull();
+  cleanup();
+  useSessionStore.getState().setSessions([
+    makeSession({ sessionId: 'a', status: 'idle', schedule: makeSchedule() }),
+    makeSession({ sessionId: 'b', status: 'ended', schedule: makeSchedule() }),
+    makeSession({ sessionId: 'c', status: 'active', schedule: makeSchedule() }),
+    makeSession({ sessionId: 'd', status: 'idle' }),
+  ]);
+  renderBar();
+  expect(screen.getByTestId('fleet-scheduled').textContent).toBe('2 scheduled');
+  expect(screen.getByTestId('fleet-scheduled').className).toContain('text-status-scheduled');
+  expect(count('fleet-working')).toBe('1');
+  expect(count('fleet-ready')).toBe('1');
 });
 
 it('leaves terminal sessions out of the counts unless the board shows them', () => {

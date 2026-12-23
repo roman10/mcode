@@ -1,10 +1,12 @@
-import { memo } from 'react';
-import { FolderInput, SquareArrowOutUpRight, Trash2, X } from 'lucide-react';
+import { memo, useRef, useState } from 'react';
+import { CalendarClock, CalendarX2, Clock, FolderInput, Play, SquareArrowOutUpRight, Trash2, X } from 'lucide-react';
 import { usePendingPermissions } from '../../stores/permission-store';
 import { useSession } from '../../stores/session-store';
 import { formatAbsoluteTime } from '../../hooks/useRelativeTime';
 import { splitLabelIcon } from '@shared/label-utils';
 import { canOfferQuickReply } from '../../utils/quick-reply';
+import { submissionError } from '../../utils/prompt-task';
+import { canScheduleSession } from '../../utils/session-schedule';
 import { getSessionLocationLabel } from '../../utils/session-project';
 import { ATTENTION_CARD_CLASSES } from '../../utils/status-colors';
 import AccountPill from '../shared/AccountPill';
@@ -12,6 +14,8 @@ import ActivityLine from '../shared/ActivityLine';
 import AgentIcon from '../shared/AgentIcon';
 import KanbanPermissionRequest from './KanbanPermissionRequest';
 import KanbanQuickReply from './KanbanQuickReply';
+import KanbanScheduleInfo from './KanbanScheduleInfo';
+import { getKanbanColumn } from './kanban-utils';
 import StatusBadge from '../Sidebar/StatusBadge';
 import Tooltip from '../shared/Tooltip';
 
@@ -24,6 +28,8 @@ interface KanbanCardProps {
   onKill(sessionId: string): void;
   onDelete(sessionId: string): void;
   onChangeProject?(sessionId: string, trigger: HTMLButtonElement): void;
+  /** Opens the Schedule dialog, to set or edit the session's schedule. */
+  onSchedule?(sessionId: string, trigger: HTMLButtonElement): void;
 }
 
 const ICON_BUTTON =
@@ -38,9 +44,12 @@ function KanbanCard({
   onKill,
   onDelete,
   onChangeProject,
+  onSchedule,
 }: KanbanCardProps): React.JSX.Element | null {
   const session = useSession(sessionId);
   const hasPendingPermission = usePendingPermissions(sessionId).length > 0;
+  const scheduleActionPending = useRef(false);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
   if (!session) return null;
   const [labelIcon, labelText] = splitLabelIcon(session.label);
   const name = labelText || session.label;
@@ -48,6 +57,21 @@ function KanbanCard({
   const attentionClasses = ATTENTION_CARD_CLASSES[session.attentionLevel] ?? '';
   const showReason = session.attentionLevel !== 'none' && !!session.attentionReason;
   const startedAtTitle = formatAbsoluteTime(session.startedAt);
+
+  const canSchedule = onSchedule !== undefined && canScheduleSession(session, hasPendingPermission);
+
+  const runScheduleAction = async (action: () => Promise<unknown>, fallback: string): Promise<void> => {
+    if (scheduleActionPending.current) return;
+    scheduleActionPending.current = true;
+    setScheduleError(null);
+    try {
+      await action();
+    } catch (cause) {
+      setScheduleError(submissionError(cause, fallback));
+    } finally {
+      scheduleActionPending.current = false;
+    }
+  };
 
   const surface = isSelected
     ? 'border-accent bg-bg-hover ring-2 ring-accent/25'
@@ -69,6 +93,7 @@ function KanbanCard({
           status={session.status}
           attentionLevel={session.attentionLevel}
           attentionReason={session.attentionReason}
+          scheduled={session.schedule !== null}
         />
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-primary" title={session.label}>
           {session.sessionType === 'terminal' && (
@@ -96,6 +121,14 @@ function KanbanCard({
         >
           {session.attentionReason}
         </div>
+      )}
+
+      {/* When a scheduled session comes back, and why it is parked */}
+      {session.schedule && (
+        <KanbanScheduleInfo schedule={session.schedule} compact={getKanbanColumn(session) !== 'scheduled'} />
+      )}
+      {session.schedule && scheduleError && (
+        <div role="alert" className="mt-1 break-words text-xs text-danger">{scheduleError}</div>
       )}
 
       {/* The permission request itself, with Allow / Deny (Claude prompts mcode holds open) */}
@@ -148,6 +181,53 @@ function KanbanCard({
               }}
             >
               <FolderInput size={14} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          </Tooltip>
+        )}
+        {session.schedule && (
+          <Tooltip content="Run now" side="top">
+            <button
+              type="button"
+              className={ICON_BUTTON}
+              aria-label={`Run ${name} now`}
+              onClick={(event) => {
+                event.stopPropagation();
+                void runScheduleAction(() => window.mcode.schedules.runNow(sessionId), 'Could not run it now. Try again.');
+              }}
+            >
+              <Play size={14} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          </Tooltip>
+        )}
+        {canSchedule && (
+          <Tooltip content={session.schedule ? 'Edit schedule' : 'Schedule…'} side="top">
+            <button
+              type="button"
+              className={ICON_BUTTON}
+              aria-label={session.schedule ? `Edit schedule for ${name}` : `Schedule ${name}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onSchedule(sessionId, event.currentTarget);
+              }}
+            >
+              {session.schedule
+                ? <CalendarClock size={14} strokeWidth={1.5} aria-hidden="true" />
+                : <Clock size={14} strokeWidth={1.5} aria-hidden="true" />}
+            </button>
+          </Tooltip>
+        )}
+        {session.schedule && (
+          <Tooltip content="Cancel schedule" side="top">
+            <button
+              type="button"
+              className={ICON_BUTTON}
+              aria-label={`Cancel schedule for ${name}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                void runScheduleAction(() => window.mcode.schedules.cancel(sessionId), 'Could not cancel the schedule. Try again.');
+              }}
+            >
+              <CalendarX2 size={14} strokeWidth={1.5} aria-hidden="true" />
             </button>
           </Tooltip>
         )}

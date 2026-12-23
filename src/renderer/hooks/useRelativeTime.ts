@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function formatShortTimeAt(isoString: string, nowMs: number): string {
   if (!isoString) return '';
@@ -24,7 +24,7 @@ export function formatShortTime(isoString: string): string {
   return formatShortTimeAt(isoString, Date.now());
 }
 
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const COMPACT_MAX_DAYS = 7;
 
 /**
