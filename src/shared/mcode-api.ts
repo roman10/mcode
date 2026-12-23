@@ -21,6 +21,7 @@ import type {
 import type {
   AccountProfile, AccountProfileWithProviders, AuthStatusResult, CliAuthStatus,
 } from './types-accounts';
+import type { SetSessionScheduleInput } from './types-schedules';
 import type { QuotaSnapshot } from './types-quotas';
 import type { PtyExitPayload, PtyReplayDelta } from './types-pty';
 import type {
@@ -252,6 +253,12 @@ export interface MCodeAPI {
     update(cwd: string, index: number, input: UpdateTodoInput): Promise<TodoItem>;
     delete(cwd: string, index: number): Promise<void>;
     reorder(cwd: string, index: number, direction: 'up' | 'down'): Promise<void>;
+  };
+
+  schedules: {
+    set(sessionId: string, input: SetSessionScheduleInput): Promise<SessionInfo>;
+    cancel(sessionId: string): Promise<SessionInfo>;
+    runNow(sessionId: string): Promise<SessionInfo>;
   };
 
   search: {

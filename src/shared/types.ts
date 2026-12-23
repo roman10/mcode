@@ -18,6 +18,7 @@ export * from './types-layout';
 export * from './types-permissions';
 export * from './types-pty';
 export * from './types-quotas';
+export * from './types-schedules';
 export * from './types-search';
 export * from './types-sessions';
 export * from './types-shell';

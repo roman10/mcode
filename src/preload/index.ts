@@ -49,6 +49,7 @@ import type {
   SearchEvent,
   TodoItem,
   CreateTodoInput,
+  SetSessionScheduleInput,
   UpdateTodoInput,
   PendingPermission,
   PermissionDecision,
@@ -413,6 +414,15 @@ contextBridge.exposeInMainWorld('mcode', {
       typedInvoke('todos:delete', cwd, index),
     reorder: (cwd: string, index: number, direction: 'up' | 'down'): Promise<void> =>
       typedInvoke('todos:reorder', cwd, index, direction),
+  },
+
+  schedules: {
+    set: (sessionId: string, input: SetSessionScheduleInput): Promise<SessionInfo> =>
+      typedInvoke('schedules:set', sessionId, input),
+    cancel: (sessionId: string): Promise<SessionInfo> =>
+      typedInvoke('schedules:cancel', sessionId),
+    runNow: (sessionId: string): Promise<SessionInfo> =>
+      typedInvoke('schedules:run-now', sessionId),
   },
 
   tokens: {

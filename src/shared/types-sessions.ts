@@ -1,4 +1,5 @@
 import type { EffortLevel, PermissionMode } from './constants';
+import type { SessionSchedule } from './types-schedules';
 
 // --- Terminal Config ---
 
@@ -61,6 +62,8 @@ export interface SessionInfo {
   autoClose: boolean;
   model: string | null;
   isTest: boolean;
+  /** Set while the session is parked until a time. */
+  schedule: SessionSchedule | null;
 }
 
 export interface SessionCreateInput {

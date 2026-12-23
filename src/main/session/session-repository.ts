@@ -49,6 +49,10 @@ export interface SessionRecord {
   model: string | null;
   pre_detach_status: string | null;
   is_test: number;
+  schedule_at: string | null;
+  schedule_prompt: string | null;
+  schedule_note: string | null;
+  schedule_set_by: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -86,6 +90,12 @@ export function toSessionInfo(row: SessionRecord): SessionInfo {
     autoClose: row.auto_close === 1,
     model: row.model,
     isTest: row.is_test === 1,
+    schedule: row.schedule_at ? {
+      at: row.schedule_at,
+      prompt: row.schedule_prompt,
+      note: row.schedule_note,
+      setBy: row.schedule_set_by === 'agent' ? 'agent' : 'user',
+    } : null,
   };
 }
 

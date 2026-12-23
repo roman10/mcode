@@ -17,6 +17,7 @@ export * from './ipc-contract-git';
 export * from './ipc-contract-files';
 export * from './ipc-contract-app';
 export * from './ipc-contract-todos';
+export * from './ipc-contract-schedules';
 export * from './ipc-contract-permissions';
 
 import type { PtyInvokeContract, PtySendContract, PtyPushContract } from './ipc-contract-pty';
@@ -26,6 +27,7 @@ import type { GitInvokeContract, GitPushContract } from './ipc-contract-git';
 import type { FilesInvokeContract, FilesPushContract } from './ipc-contract-files';
 import type { AppInvokeContract, AppSendContract, AppPushContract } from './ipc-contract-app';
 import type { TodosInvokeContract } from './ipc-contract-todos';
+import type { SchedulesInvokeContract } from './ipc-contract-schedules';
 import type { PermissionsInvokeContract, PermissionsPushContract } from './ipc-contract-permissions';
 
 // ---------------------------------------------------------------------------
@@ -40,6 +42,7 @@ export type IpcInvokeContract =
   FilesInvokeContract &
   AppInvokeContract &
   TodosInvokeContract &
+  SchedulesInvokeContract &
   PermissionsInvokeContract;
 
 // ---------------------------------------------------------------------------
