@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { EventEmitter } from 'node:events';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb, resetDbForTest } from '../../../src/main/db';
@@ -96,6 +98,7 @@ beforeEach(() => {
     getInfo: () => null,
     getLastDataAt: () => pty.lastDataAt,
     getReplayDataTail: () => pty.buffer,
+    getReplayData: () => pty.buffer,
     buffer: '',
     lastDataAt: 0,
   }) as FakePty;
@@ -739,5 +742,39 @@ describe('a reminder the user has not seen', () => {
     hook('s1', 'UserPromptSubmit');
     hook('s1', 'Stop');
     expect(get('s1')).toMatchObject({ status: 'idle', attentionLevel: 'action', attentionReason: 'Scheduled time reached: call Bob' });
+  });
+});
+
+describe('a menu drawn above the input line', () => {
+  const recorded = (name: string): string =>
+    readFileSync(join(__dirname, '../../fixtures/claude-tui', `${name}.raw`), 'utf8');
+  /** Lets a dispatch tick start the screen check, and the next ones use its answer. */
+  const ticks = async (): Promise<void> => {
+    for (let i = 0; i < 3; i++) {
+      await vi.advanceTimersByTimeAsync(2000);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+  };
+
+  it('holds the prompt and asks for attention, then sends it once the menu is dismissed', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    vi.setSystemTime(NOW);
+    insert('s1');
+    queue.start();
+    pty.buffer = recorded('menu-above-input-open');
+    pty.lastDataAt = Date.now();
+    scheduler.set('s1', { at: inOneHour, prompt: 'go' }, 'user');
+    becomeDue();
+    await ticks();
+    expect(pty.write).not.toHaveBeenCalled();
+    expect(tasks('s1')[0].status).toBe('pending');
+    expect(get('s1')).toMatchObject({ attentionLevel: 'action', attentionReason: expect.stringMatching(/menu/) });
+
+    pty.buffer = recorded('menu-above-input-dismissed');
+    pty.lastDataAt = Date.now();
+    await ticks();
+    expect(pty.write).toHaveBeenCalledWith('s1', expect.stringContaining('go'));
+    expect(get('s1').attentionLevel).toBe('none');
   });
 });

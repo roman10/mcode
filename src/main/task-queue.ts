@@ -5,6 +5,7 @@ import { getDb } from './db';
 import { updateSession } from './session/session-repository';
 import { logger } from './logger';
 import { detectBlockingPrompt, isAtClaudePrompt, isAtUserChoice, parseUserChoices, showsAgentPrompt } from './session/prompt-detect';
+import { ScreenMenuDetector } from './session/screen-menu';
 import { calcShiftTabPresses, getCurrentPermissionMode } from './task-permission-mode';
 import type {
   Task,
@@ -116,6 +117,7 @@ export class TaskQueue {
   /** When each pending scheduled prompt was first seen in this run. */
   private scheduledSeenAt = new Map<number, number>();
   private startedAt = 0;
+  private readonly screenMenus: ScreenMenuDetector;
 
   constructor(
     sessionManager: SessionManager,
@@ -126,6 +128,7 @@ export class TaskQueue {
   ) {
     this.sessionManager = sessionManager;
     this.ptyManager = ptyManager;
+    this.screenMenus = new ScreenMenuDetector(ptyManager);
     this.getHookRuntimeInfo = getHookRuntimeInfo;
     this.getWebContents = getWebContents;
     this.maxConcurrentSessions = options?.maxConcurrentSessions ?? 5;
@@ -164,6 +167,7 @@ export class TaskQueue {
     }
     this.dispatchStates.clear();
     this.heldPrompts.clear();
+    this.screenMenus.clear();
     this.reportedDelays.clear();
     this.scheduledSeenAt.clear();
   }
@@ -629,6 +633,12 @@ export class TaskQueue {
       this.sessionManager.updateStatusWithAttention(sessionId, 'waiting', 'action', blockedBy);
       return false;
     }
+
+    // The status stays idle here: the output stream shows no menu, so status
+    // detection would undo `waiting` at once.
+    const menuOpen = this.screenMenus.isMenuOpen(sessionId);
+    if (menuOpen) this.reportDelay(task.id, sessionId, 'the session is showing a menu. Open it and answer or close the menu');
+    if (menuOpen !== false) return false;
 
     const unreadySince = this.sessionManager.getUnreadySince(sessionId);
     if (unreadySince === null) return true;

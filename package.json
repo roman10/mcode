@@ -28,6 +28,7 @@
     "@lezer/markdown": "^1.6.3",
     "@radix-ui/react-dialog": "^1.1.15",
     "@vscode/ripgrep": "^1.15.9",
+    "@xterm/headless": "^6.0.0",
     "better-sqlite3": "^12.8.0",
     "electron-log": "^5.4.0",
     "electron-updater": "^6.8.3",
