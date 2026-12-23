@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { McpServerContext } from '../types';
 import { queryRenderer } from '../ipc';
-import type { SessionAttentionLevel, SessionInfo, SessionStatus, ToolActivity } from '../../shared/types';
+import type { SessionAttentionLevel, SessionInfo, SessionSchedule, SessionStatus, ToolActivity } from '../../shared/types';
 
 const attentionOrder: Record<SessionAttentionLevel, number> = {
   action: 0,
@@ -951,7 +951,7 @@ export function registerLayoutTools(
   });
 
   server.registerTool('kanban_get_columns', {
-    description: 'Get the kanban board state: expandedSessionId, project (the board\'s project filter: null = All Sessions, "" = Unassigned, else a project path; columns list every session regardless), completedCollapsed (Completed column shown as a rail), showTerminals (plain terminal sessions included; off by default, when they are left out of columns) and columns (needs-attention, working, ready, completed) with their sessions. Each session carries the activity line its card shows ({ verb, target, state } or null) and the held Claude permission request its card shows (permission: { requestId, toolName, title, allowOffered, limit: null | "file-change" | "too-large", pendingCount, sending } or null; never the tool input) and quickReply (true when the card offers the inline reply box). Completed sessions are listed even while the rail is collapsed.',
+    description: 'Get the kanban board state: expandedSessionId, project (the board\'s project filter: null = All Sessions, "" = Unassigned, else a project path; columns list every session regardless), completedCollapsed (Completed column shown as a rail), showTerminals (plain terminal sessions included; off by default, when they are left out of columns) and columns (needs-attention, working, ready, scheduled, completed) with their sessions. scheduled holds sessions parked until a time, soonest first, including ended ones; it is always listed here, although the board draws it only when it has sessions. A scheduled session that is working or needs attention is in that column instead. Each session carries the activity line its card shows ({ verb, target, state } or null) and the held Claude permission request its card shows (permission: { requestId, toolName, title, allowOffered, limit: null | "file-change" | "too-large", pendingCount, sending } or null; never the tool input) and quickReply (true when the card offers the inline reply box) and schedule ({ at: UTC ISO time, prompt: text sent then or null for a reminder, note, setBy: "user" | "agent" }, or null when not scheduled). Completed sessions are listed even while the rail is collapsed.',
     annotations: { readOnlyHint: true },
   }, async () => {
     try {
@@ -974,6 +974,7 @@ export function registerLayoutTools(
             pendingCount: number;
             sending: string | null;
           } | null;
+          schedule: SessionSchedule | null;
           quickReply: boolean;
         }>>;
       }>(

@@ -342,6 +342,8 @@ export function initDevtoolsBridge(): void {
                 activity: sessionActivity(s),
                 // The held permission request the card shows (null when none).
                 permission: cardPermission(s.sessionId, s.status),
+                // When the session comes back and why it is parked (null = not scheduled).
+                schedule: s.schedule,
                 // Whether the card offers the inline reply box (rule: canOfferQuickReply).
                 quickReply: canOfferQuickReply(s, (permissions.bySession[s.sessionId]?.length ?? 0) > 0),
               })),
