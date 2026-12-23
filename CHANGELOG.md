@@ -2,6 +2,21 @@
 
 All notable changes to mcode are documented here.
 
+## [0.2.14] — 2026-12-23
+
+### New Features
+
+- Schedule a session to resume with a prompt or raise a reminder at a chosen time. Scheduled sessions appear in a dedicated Kanban column with a live countdown and actions to run now, reschedule or cancel.
+- Agents can schedule and unschedule sessions through MCP. Scheduled sessions are preserved during bulk cleanup and automatic closing.
+- Session launches now report their progress and offer to open a session if its terminal fails to become visible.
+
+### Bug Fixes
+
+- Queue scheduled prompts safely, retain failed deliveries for recovery, and raise attention when a prompt cannot be delivered.
+- Wait for Claude and Codex to be ready before sending queued prompts, including when approval or setup menus are open.
+- Normalize task scheduling times to UTC and require an explicit time zone offset.
+- Avoid suppressing attention for unseen reminders and tasks planned for later.
+
 ## [0.2.13] — 2026-12-21
 
 ### New Features
