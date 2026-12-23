@@ -6,7 +6,7 @@ import KanbanLayout from '../../../../src/renderer/components/Kanban/KanbanLayou
 import { useLayoutStore } from '../../../../src/renderer/stores/layout-store';
 import { useSessionStore } from '../../../../src/renderer/stores/session-store';
 import { executeAppCommand } from '../../../../src/renderer/utils/app-commands';
-import { makeSession } from '../../test-factories';
+import { makeSchedule, makeSession } from '../../test-factories';
 
 vi.mock('../../../../src/renderer/components/Kanban/KanbanExpandedContent', () => ({
   default: () => null,
@@ -153,6 +153,60 @@ describe('column layout', () => {
     expect(attention.getAttribute('data-empty')).toBe('false');
     expect(attention.className).toContain('flex-[1.3]');
     expect(working.className).toContain('flex-1');
+  });
+});
+
+describe('Scheduled column', () => {
+  const columnIds = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLElement>('[data-kanban-header]')].map((el) => el.dataset.kanbanHeader);
+
+  it('exists only while it holds a session', () => {
+    const container = renderBoard();
+    expect(columnIds(container)).toEqual(['needs-attention', 'working', 'ready', 'completed']);
+
+    const ready = useSessionStore.getState().sessions.r;
+    act(() => useSessionStore.getState().upsertSession({ ...ready, schedule: makeSchedule() }));
+    expect(columnIds(container)).toEqual(['needs-attention', 'working', 'ready', 'scheduled', 'completed']);
+    expect(within(column(container, 'scheduled')).getByText('Ready one')).toBeTruthy();
+
+    act(() => useSessionStore.getState().upsertSession({ ...ready, schedule: null }));
+    expect(columnIds(container)).toEqual(['needs-attention', 'working', 'ready', 'completed']);
+  });
+
+  it('follows the project filter', () => {
+    const container = renderBoard([
+      makeSession({ sessionId: 'here', status: 'idle', projectPath: '/work/a' }),
+      makeSession({ sessionId: 'there', status: 'idle', projectPath: '/work/b', schedule: makeSchedule() }),
+    ]);
+    expect(columnIds(container)).toContain('scheduled');
+    act(() => useLayoutStore.getState().setKanbanProject('/work/a'));
+    expect(columnIds(container)).not.toContain('scheduled');
+  });
+
+  const endedMix = () => [
+    makeSession({ sessionId: 'done', label: 'Done', status: 'ended' }),
+    makeSession({ sessionId: 'parked', label: 'Parked', status: 'ended', schedule: makeSchedule() }),
+  ];
+
+  it('keeps ended scheduled sessions out of Clear all', async () => {
+    const confirm = vi.fn().mockReturnValue(true);
+    vi.stubGlobal('confirm', confirm);
+    useLayoutStore.setState({ kanbanCompletedCollapsed: false });
+    renderBoard(endedMix());
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(confirm).toHaveBeenCalledWith('Delete 1 completed session? This cannot be undone.');
+    await waitFor(() => expect(window.mcode.sessions.deleteBatch).toHaveBeenCalledWith(['done'], undefined));
+  });
+
+  it('says so when Clear all covers every ended session', async () => {
+    const confirm = vi.fn().mockReturnValue(true);
+    vi.stubGlobal('confirm', confirm);
+    useLayoutStore.setState({ kanbanCompletedCollapsed: false, kanbanShowTerminals: true });
+    renderBoard(endedMix());
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(confirm).toHaveBeenCalledWith(
+      'Delete all ended sessions? Scheduled sessions are kept. This cannot be undone.');
+    await waitFor(() => expect(window.mcode.sessions.deleteAllEnded).toHaveBeenCalled());
   });
 });
 

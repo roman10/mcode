@@ -25,7 +25,8 @@
  *                             surface); inverse = text on a filled colour
  *   4. Accent     accent      interactive / selected / focus blue
  *   5. Status     status-*    session state. attention = needs you (amber),
- *                             working (blue), ready (green), ended/detached grey
+ *                             working (blue), ready (green), scheduled (purple),
+ *                             ended/detached grey
  *   6. Feedback   danger / success / warning / info — errors and destructive
  *                             actions only use danger; red never means "needs you"
  *   7. Series     series-*    categorical hues for charts, chips and graph lanes;
@@ -70,6 +71,7 @@
   --color-status-working: #6ea8fe; /* active: agent is running */
   --color-status-starting: #9ec5fe; /* starting: lighter working */
   --color-status-ready: #3ecf8e; /* idle: finished, ready for a prompt */
+  --color-status-scheduled: #b392f0; /* parked until a time (same hue as series-purple) */
   --color-status-detached: #a1a8b5; /* detached: alive but not attached */
   --color-status-ended: #868e9c; /* ended */
 

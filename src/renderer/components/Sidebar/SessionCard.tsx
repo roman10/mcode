@@ -153,7 +153,7 @@ const SessionCard = forwardRef<SessionCardHandle, SessionCardProps>(
         }}
       >
         {/* Status glyph (shape + colour) */}
-        <StatusBadge status={session.status} attentionLevel={session.attentionLevel} attentionReason={session.attentionReason} />
+        <StatusBadge status={session.status} attentionLevel={session.attentionLevel} attentionReason={session.attentionReason} scheduled={session.schedule !== null} />
 
         {/* Label + metadata */}
         <div className="flex-1 min-w-0">

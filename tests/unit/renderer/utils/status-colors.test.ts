@@ -39,6 +39,7 @@ describe('status-colors', () => {
     expect(accent('working')).toBe(STATUS_COLORS.active.borderTop);
     expect(accent('ready')).toBe(STATUS_COLORS.idle.borderTop);
     expect(accent('needs-attention')).toBe(STATUS_COLORS.waiting.borderTop);
+    expect(accent('scheduled')).toBe('border-t-status-scheduled');
     expect(accent('completed')).toBe(STATUS_COLORS.ended.borderTop);
   });
 
@@ -86,7 +87,21 @@ describe('status-colors', () => {
     expect(getStatusGlyph(status, attention)).toBe(glyph);
   });
 
+  it.each([
+    ['idle', 'none', 'scheduled'],
+    ['idle', 'info', 'scheduled'],
+    ['detached', 'none', 'scheduled'],
+    ['ended', 'none', 'scheduled'],
+    ['active', 'none', 'working'],
+    ['starting', 'none', 'starting'],
+    ['waiting', 'none', 'attention'],
+    ['ended', 'action', 'attention'],
+  ] as const)('maps a scheduled %s session with %s attention to the %s glyph', (status, attention, glyph) => {
+    expect(getStatusGlyph(status, attention, true)).toBe(glyph);
+  });
+
   it('colours each glyph with its status token', () => {
+    expect(STATUS_GLYPH_COLORS.scheduled).toBe('text-status-scheduled');
     expect(STATUS_GLYPH_COLORS.attention).toBe('text-status-attention');
     expect(STATUS_GLYPH_COLORS.working).toBe('text-status-working');
     expect(STATUS_GLYPH_COLORS.starting).toBe('text-status-starting');

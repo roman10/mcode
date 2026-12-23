@@ -11,6 +11,7 @@ import KanbanCompletedRail from './KanbanCompletedRail';
 import KanbanExpandedContent from './KanbanExpandedContent';
 import KanbanProjectDialog from './KanbanProjectDialog';
 import KanbanProjectTabs from './KanbanProjectTabs';
+import KanbanScheduleDialog from './KanbanScheduleDialog';
 import { KANBAN_COLUMNS, getKanbanColumn, groupSessionsByColumn, isKanbanSession } from './kanban-utils';
 import type { KanbanColumnId } from './kanban-utils';
 import { formatCompactTimeAt, useRelativeTimeTick } from '../../hooks/useRelativeTime';
@@ -45,6 +46,9 @@ function KanbanLayout(): React.JSX.Element {
   const relativeTimeTick = useRelativeTimeTick();
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const editingSession = useSessionStore((s) => editingSessionId ? s.sessions[editingSessionId] : undefined);
+  const scheduleTriggerRef = useRef<HTMLButtonElement>(null);
+  const [schedulingSessionId, setSchedulingSessionId] = useState<string | null>(null);
+  const schedulingSession = useSessionStore((s) => schedulingSessionId ? s.sessions[schedulingSessionId] : undefined);
 
   const { visibleSessions, projectPaths, attentionCount } = useMemo(() => {
     const paths = new Set<string>();
@@ -72,6 +76,8 @@ function KanbanLayout(): React.JSX.Element {
     ) as Record<KanbanColumnId, string[]>,
     [grouped],
   );
+  // Scheduled takes no room on the board until something is scheduled.
+  const columns = KANBAN_COLUMNS.filter(({ id }) => id !== 'scheduled' || groupedSessionIds.scheduled.length > 0);
   const shortTimesBySessionId = useMemo(() => {
     void relativeTimeTick;
     const nowMs = Date.now();
@@ -131,13 +137,20 @@ function KanbanLayout(): React.JSX.Element {
     setEditingSessionId(sessionId);
   }, []);
 
+  const handleSchedule = useCallback((sessionId: string, trigger: HTMLButtonElement) => {
+    scheduleTriggerRef.current = trigger;
+    setSchedulingSessionId(sessionId);
+  }, []);
+
   const handleClearCompleted = useCallback(async () => {
     const completedIds = grouped.completed.filter((session) => session.status === 'ended').map((session) => session.sessionId);
     const deleteAll = project === null && showTerminals;
     if (!deleteAll && completedIds.length === 0) return;
+    // Ended scheduled sessions sit in their own column and are never cleared (the main process skips them too).
+    const keepsScheduled = grouped.scheduled.some((session) => session.status === 'ended');
     const count = `${completedIds.length} completed ${completedIds.length === 1 ? 'session' : 'sessions'}`;
     const confirmed = window.confirm(deleteAll
-      ? 'Delete all ended sessions? This cannot be undone.'
+      ? `Delete all ended sessions? ${keepsScheduled ? 'Scheduled sessions are kept. ' : ''}This cannot be undone.`
       : `Delete ${count}${project === null ? '' : ` in "${projectLabel}"`}? This cannot be undone.`);
     if (!confirmed) return;
     try {
@@ -148,7 +161,7 @@ function KanbanLayout(): React.JSX.Element {
     } catch (err) {
       console.error('Failed to delete ended sessions:', err);
     }
-  }, [grouped.completed, project, projectLabel, showTerminals]);
+  }, [grouped.completed, grouped.scheduled, project, projectLabel, showTerminals]);
 
   const toggleCompleted = useCallback((collapsed: boolean) => {
     focusAfterCompletedToggle.current = true;
@@ -251,7 +264,7 @@ function KanbanLayout(): React.JSX.Element {
           </div>
         ) : (
           <KanbanBoard boardRef={boardRef} sessionIdsByColumn={groupedSessionIds} onKeyDown={handleKeyDown}>
-            {KANBAN_COLUMNS.map((column) => column.id === 'completed' && completedCollapsed ? (
+            {columns.map((column) => column.id === 'completed' && completedCollapsed ? (
               <KanbanCompletedRail
                 key={column.id}
                 count={groupedSessionIds.completed.length}
@@ -269,6 +282,7 @@ function KanbanLayout(): React.JSX.Element {
                 onKillSession={handleKillSession}
                 onDeleteSession={handleDeleteSession}
                 onChangeProject={handleChangeProject}
+                onSchedule={handleSchedule}
                 clearCompleted={column.id === 'completed' ? {
                   label: projectLabel ? `Clear in ${projectLabel}` : 'Clear all',
                   onClick: handleClearCompleted,
@@ -289,6 +303,18 @@ function KanbanLayout(): React.JSX.Element {
             const trigger = projectTriggerRef.current;
             if (saved || !trigger?.isConnected) (projectTabRef.current ?? projectSelectRef.current)?.focus();
             else trigger.focus();
+          }}
+        />
+      )}
+      {schedulingSession && (
+        <KanbanScheduleDialog
+          key={schedulingSession.sessionId}
+          session={schedulingSession}
+          onClose={() => setSchedulingSessionId(null)}
+          onRestoreFocus={() => {
+            // Once scheduled, the card is redrawn in another column and its button is gone.
+            const trigger = scheduleTriggerRef.current;
+            (trigger?.isConnected ? trigger : boardRef.current)?.focus();
           }}
         />
       )}

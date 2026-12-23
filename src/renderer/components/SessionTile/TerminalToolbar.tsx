@@ -165,6 +165,7 @@ function TerminalToolbar({
           status={status}
           attentionLevel={attentionLevel}
           attentionReason={session?.attentionReason}
+          scheduled={!!session?.schedule}
           size="sm"
         />
       </span>

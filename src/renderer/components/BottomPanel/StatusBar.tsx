@@ -131,32 +131,35 @@ export interface FleetCounts {
   needsYou: number;
   working: number;
   ready: number;
+  scheduled: number;
 }
 
 /** Fleet counts using the same grouping (and terminal setting) as the Kanban board. */
 export function useFleetCounts(): FleetCounts {
   const showTerminals = useLayoutStore((s) => s.kanbanShowTerminals);
   // Selecting a primitive tuple with useShallow: the bar only re-renders when a count changes.
-  const [needsYou, working, ready] = useSessionStore(
+  const [needsYou, working, ready, scheduled] = useSessionStore(
     useShallow((s) => {
       let n = 0;
       let w = 0;
       let r = 0;
+      let sch = 0;
       for (const session of Object.values(s.sessions)) {
         if (!isKanbanSession(session, showTerminals)) continue;
         const col = getKanbanColumn(session);
         if (col === 'needs-attention') n++;
         else if (col === 'working') w++;
         else if (col === 'ready') r++;
+        else if (col === 'scheduled') sch++;
       }
-      return [n, w, r];
+      return [n, w, r, sch];
     }),
   );
-  return { needsYou, working, ready };
+  return { needsYou, working, ready, scheduled };
 }
 
 function FleetSummary(): React.JSX.Element {
-  const { needsYou, working, ready } = useFleetCounts();
+  const { needsYou, working, ready, scheduled } = useFleetCounts();
   const group = (count: number, label: string, tone: string, testId: string): React.JSX.Element => (
     <span
       data-testid={testId}
@@ -181,6 +184,12 @@ function FleetSummary(): React.JSX.Element {
       {group(working, 'working', 'text-status-working', 'fleet-working')}
       {sep}
       {group(ready, 'ready', 'text-status-ready', 'fleet-ready')}
+      {scheduled > 0 && (
+        <>
+          {sep}
+          {group(scheduled, 'scheduled', 'text-status-scheduled', 'fleet-scheduled')}
+        </>
+      )}
     </div>
   );
 }

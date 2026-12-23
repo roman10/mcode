@@ -17,7 +17,7 @@ const SPIN = 'animate-spin motion-reduce:animate-none';
 /**
  * Decorative status shape (aria-hidden). Each state has its own silhouette so
  * it reads without colour: ring + dot = needs you, arc = working, dashed arc
- * = starting, check = ready, hollow circle = ended / detached. Wrap it in an
+ * = starting, check = ready, clock = scheduled, hollow circle = ended / detached. Wrap it in an
  * element that carries the accessible name (StatusBadge, column headers).
  */
 function StatusGlyph({ kind, size = 12, className = '', spin = true }: StatusGlyphProps): React.JSX.Element {
@@ -53,6 +53,12 @@ function StatusGlyph({ kind, size = 12, className = '', spin = true }: StatusGly
         <circle cx="6" cy="6" r="5" strokeWidth="1.5" strokeDasharray="2.2 2.2" />
       )}
       {kind === 'ready' && <path d="m2 6.5 2.5 2.5L10 3.5" strokeWidth="1.75" />}
+      {kind === 'scheduled' && (
+        <>
+          <circle cx="6" cy="6" r="5" strokeWidth="1.5" />
+          <path d="M6 3.2V6l2 1.3" strokeWidth="1.5" />
+        </>
+      )}
       {(kind === 'ended' || kind === 'detached') && (
         <circle cx="6" cy="6" r="4.5" strokeWidth="1.5" />
       )}
