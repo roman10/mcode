@@ -120,13 +120,18 @@ export class SessionScheduler {
     return this.changed(sessionId);
   }
 
-  /** Fire the schedule immediately, as if it were due. */
+  /** Fire the schedule immediately. Throws, with the schedule unchanged, when that is not possible. */
   runNow(sessionId: string): SessionInfo {
     const session = this.requireSession(sessionId);
     if (!session.schedule) throw new Error('This session has no schedule');
     const notReady = this.notReadyReason(session, session.schedule);
     if (notReady) throw new Error(`Cannot run the schedule now: ${notReady}`);
-    this.fire(session, session.schedule);
+    if (session.schedule.prompt === null) {
+      this.remind(sessionId, session.schedule);
+    } else {
+      // The user is looking, so a failure is reported to them and the schedule stays.
+      this.queuePrompt(session, session.schedule.at, session.schedule.prompt);
+    }
     return this.requireSession(sessionId);
   }
 
@@ -144,30 +149,52 @@ export class SessionScheduler {
 
   private fire(session: SessionInfo, schedule: SessionSchedule): void {
     const { sessionId } = session;
-    if (schedule.prompt === null) {
-      this.clearWithAttention(sessionId, `Scheduled time reached${schedule.note ? `: ${schedule.note}` : ''}`);
+    const { prompt } = schedule;
+    if (prompt === null) {
+      this.remind(sessionId, schedule);
       return;
     }
     try {
+      this.queuePrompt(session, schedule.at, prompt);
+    } catch (err) {
+      const error = errorMessage(err);
+      logger.warn('schedule', 'Scheduled prompt failed', { sessionId, error });
+      this.taskQueue.recordUndelivered(
+        { prompt, cwd: session.cwd, targetSessionId: sessionId },
+        error,
+        () => setSessionSchedule(sessionId, null),
+      );
+    }
+  }
+
+  private remind(sessionId: string, schedule: SessionSchedule): void {
+    setSessionSchedule(sessionId, null, {
+      attentionLevel: 'action',
+      attentionReason: `Scheduled time reached${schedule.note ? `: ${schedule.note}` : ''}`,
+    });
+    logger.info('schedule', 'Reminder raised', { sessionId });
+    this.changed(sessionId);
+  }
+
+  /** Hand the prompt to the TaskQueue and clear the schedule. When this throws, neither happened. */
+  private queuePrompt(session: SessionInfo, at: string, prompt: string): void {
+    const { sessionId } = session;
+    try {
       this.taskQueue.create(
         {
-          prompt: buildScheduledPrompt({ at: schedule.at, prompt: schedule.prompt }, new Date()),
+          prompt: buildScheduledPrompt({ at, prompt }, new Date()),
           cwd: session.cwd,
           targetSessionId: sessionId,
         },
         () => setSessionSchedule(sessionId, null),
       );
-      this.changed(sessionId);
     } catch (err) {
-      const error = errorMessage(err);
-      // An error after the commit means the prompt is safely queued.
-      if (this.sessionManager.get(sessionId)?.schedule) {
-        this.clearWithAttention(sessionId, `Scheduled prompt not sent: ${error}`);
-      }
-      logger.warn('schedule', 'Scheduled prompt failed', { sessionId, error });
-      return;
+      if (this.sessionManager.get(sessionId)?.schedule) throw err;
+      // The error came after the commit, so the prompt is safely queued.
+      logger.warn('schedule', 'Error after queueing a scheduled prompt', { sessionId, error: errorMessage(err) });
     }
-    logger.info('schedule', 'Schedule fired', { sessionId, at: schedule.at });
+    logger.info('schedule', 'Schedule fired', { sessionId, at });
+    this.changed(sessionId);
   }
 
   /** Why a due schedule has to wait for a passing state of the session or app; null when it can fire. */
@@ -193,12 +220,6 @@ export class SessionScheduler {
     // running at all proves the prompt was answered.
     const isScheduleCall = (tool: string | null): boolean => tool?.endsWith(SCHEDULE_TOOL) ?? false;
     return !(setBy === 'agent' && isScheduleCall(session.lastTool) && tools.every(isScheduleCall));
-  }
-
-  private clearWithAttention(sessionId: string, reason: string): void {
-    setSessionSchedule(sessionId, null, { attentionLevel: 'action', attentionReason: reason });
-    logger.info('schedule', 'Schedule ended with attention', { sessionId });
-    this.changed(sessionId);
   }
 
   private changed(sessionId: string): SessionInfo {

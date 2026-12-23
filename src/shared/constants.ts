@@ -205,3 +205,6 @@ export const UPDATE_CHECK_DELAY_MS = 10_000; // 10s after app launch
 /** attentionReason set while a user-choice menu (plan review, AskUserQuestion) is up.
  *  Those sessions are answered through their own flow, never a free-text reply. */
 export const USER_CHOICE_MENU_REASON = 'Waiting for your response';
+
+/** Attention reason for a permission prompt found in the terminal output. */
+export const PERMISSION_PROMPT_REASON = 'Permission prompt detected';

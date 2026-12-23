@@ -21,6 +21,7 @@ const inOneHour = new Date(NOW.getTime() + HOUR).toISOString();
 
 interface FakePty extends EventEmitter {
   spawn: ReturnType<typeof vi.fn>;
+  write: ReturnType<typeof vi.fn>;
   buffer: string;
   lastDataAt: number;
 }
@@ -250,8 +251,8 @@ describe('SessionScheduler firing', () => {
     scheduler.fireDue();
     expect(pty.spawn).toHaveBeenCalledTimes(1);
     expect(get('s1')).toMatchObject({ status: 'ended', schedule: null, attentionLevel: 'action' });
-    expect(get('s1').attentionReason).toMatch(/not sent.*no such command/);
-    expect(tasks('s1')).toHaveLength(0);
+    expect(get('s1').attentionReason).toMatch(/not sent.*no such command.*Failed tasks/);
+    expect(tasks('s1')).toEqual([expect.objectContaining({ status: 'failed', prompt: 'go', error: 'no such command' })]);
   });
 
   it('waits for hooks that are still initializing, and gives up when they failed', () => {
@@ -263,6 +264,7 @@ describe('SessionScheduler firing', () => {
     hookState = 'degraded';
     scheduler.fireDue();
     expect(get('s1')).toMatchObject({ schedule: null, attentionLevel: 'action' });
+    expect(tasks('s1')).toEqual([expect.objectContaining({ status: 'failed', prompt: 'go' })]);
   });
 
   it.each(['detached', 'starting', 'waiting'])('retries while the session is %s', (status) => {
@@ -308,6 +310,19 @@ describe('SessionScheduler firing', () => {
     scheduler.set('s1', { at: inOneHour, prompt: 'go' }, 'user');
     expect(scheduler.runNow('s1').schedule).toBeNull();
     expect(tasks('s1')[0].prompt).toMatch(/early/);
+  });
+
+  it('runNow reports a failure and leaves the schedule as it was', () => {
+    insert('s1', { status: 'ended' });
+    const { schedule } = scheduler.set('s1', { at: inOneHour, prompt: 'go', note: 'n' }, 'user');
+    hookState = 'degraded';
+    expect(() => scheduler.runNow('s1')).toThrow(/live hook mode/);
+    expect(pty.spawn).not.toHaveBeenCalled();
+    hookState = 'ready';
+    pty.spawn.mockImplementation(() => { throw new Error('no such command'); });
+    expect(() => scheduler.runNow('s1')).toThrow(/no such command/);
+    expect(get('s1')).toMatchObject({ schedule, attentionLevel: 'none' });
+    expect(tasks('s1')).toHaveLength(0);
   });
 });
 
@@ -396,6 +411,7 @@ describe('a schedule and the rest of the session lifecycle', () => {
     becomeDue();
     expect(manager.deleteAllEnded()).toEqual([]);
     expect(manager.deleteEmptyEnded()).toBe(0);
+    expect(manager.deleteBatch(['s1'])).toEqual([]);
     manager.clearAttention('s1');
     expect(manager.deleteAllEnded()).toEqual(['s1']);
   });
@@ -428,6 +444,256 @@ describe('a schedule and the rest of the session lifecycle', () => {
     expect(hasActiveAgentSessions()).toBe(false);
     hook('s1', 'UserPromptSubmit');
     expect(hasActiveAgentSessions()).toBe(true);
+  });
+});
+
+const RESUME_MENU = 'Resume\n❯ 1. Resume from summary (recommended)\n  2. Resume full session as-is\n';
+const CLAUDE_PROMPT = '\n❯ \n  ? for shortcuts\n';
+
+/** New terminal output, already settled. */
+function output(id: string, data: string): void {
+  pty.buffer += data;
+  pty.lastDataAt = Date.now() - 1000;
+  pty.emit('pty.data', id, data);
+}
+/** The callbacks SessionManager passed for the latest spawned process. */
+const spawned = (): { onFirstData(): void; onExit(code: number): void } => pty.spawn.mock.lastCall![0];
+const tick = (ms = 2100): void => { vi.advanceTimersByTime(ms); };
+const written = (): string => pty.write.mock.calls.map((call) => call[1]).join('');
+
+describe('delivering a prompt to a resumed session', () => {
+  function resumeBySchedule(overrides: Record<string, unknown> = {}): void {
+    queue.start();
+    insert('s1', { status: 'ended', ...overrides });
+    scheduler.set('s1', { at: inOneHour, prompt: 'go' }, 'user');
+    becomeDue();
+    spawned().onFirstData();
+  }
+
+  it('never types into the resume menu, and sends the prompt once it is answered', () => {
+    resumeBySchedule();
+    output('s1', RESUME_MENU);
+    tick();
+    expect(pty.write).not.toHaveBeenCalled();
+    expect(get('s1')).toMatchObject({ status: 'waiting', attentionLevel: 'action', attentionReason: USER_CHOICE_MENU_REASON });
+    expect(tasks('s1')[0].status).toBe('pending');
+
+    hook('s1', 'SessionStart');
+    tick();
+    expect(pty.write).not.toHaveBeenCalled();
+    output('s1', CLAUDE_PROMPT);
+    tick();
+    expect(written()).toMatch(/go\x1b\[201~\r$/);
+    expect(get('s1')).toMatchObject({ status: 'active', attentionLevel: 'none' });
+  });
+
+  it('waits past the first output for the agent prompt', () => {
+    resumeBySchedule();
+    output('s1', 'Loading conversation…');
+    tick(10_000);
+    expect(pty.write).not.toHaveBeenCalled();
+    output('s1', CLAUDE_PROMPT);
+    tick();
+    expect(written()).toContain('go');
+  });
+
+  it.each([
+    ['claude', { claude_session_id: 'c' }],
+    ['codex', { session_type: 'codex', codex_thread_id: 't', claude_session_id: null }],
+    ['copilot', { session_type: 'copilot', copilot_session_id: 'c', claude_session_id: null }],
+  ])('%s: a SessionStart hook is enough', (_type, overrides) => {
+    resumeBySchedule(overrides);
+    output('s1', 'Loading conversation…');
+    tick();
+    expect(pty.write).not.toHaveBeenCalled();
+    hook('s1', 'SessionStart');
+    tick();
+    expect(written()).toContain('go');
+  });
+
+  it('asks for attention instead of typing blindly when no ready signal comes, and still delivers later', () => {
+    resumeBySchedule();
+    output('s1', 'Something unexpected');
+    tick(40_000);
+    expect(pty.write).not.toHaveBeenCalled();
+    expect(get('s1')).toMatchObject({ status: 'idle', attentionLevel: 'action' });
+    expect(get('s1').attentionReason).toMatch(/not sent yet/);
+    manager.clearAttention('s1');
+    tick(40_000);
+    expect(get('s1').attentionLevel).toBe('none');
+    output('s1', CLAUDE_PROMPT);
+    tick();
+    expect(written()).toContain('go');
+    expect(get('s1')).toMatchObject({ status: 'active', attentionLevel: 'none' });
+  });
+
+  it('holds a Codex prompt at a menu and releases it without hooks', () => {
+    resumeBySchedule({ session_type: 'codex', codex_thread_id: 't', claude_session_id: null });
+    output('s1', 'Choose working directory\n› 1. Use session directory\n  2. Use current directory\n  Press enter to continue');
+    tick();
+    expect(pty.write).not.toHaveBeenCalled();
+    expect(get('s1')).toMatchObject({ status: 'waiting', attentionLevel: 'action' });
+    output('s1', '\n› Ask Codex to do anything');
+    tick();
+    expect(written()).toContain('go');
+  });
+});
+
+describe('ordinary task dispatch', () => {
+  it.each([['claude', ''], ['claude', CLAUDE_PROMPT], ['codex', '› 1. fix this\n• Done.'], ['copilot', 'Done.\n> ']])(
+    '%s: sends to an idle session showing %j', (type, buffer) => {
+      queue.start();
+      insert('s1', { session_type: type, attention_level: 'action', attention_reason: 'Finished — awaiting input' });
+      pty.buffer = buffer;
+      queue.create({ prompt: 'reply', cwd: '/tmp', targetSessionId: 's1' });
+      expect(written()).toContain('reply');
+      expect(get('s1')).toMatchObject({ status: 'active', attentionLevel: 'none' });
+    });
+
+  it.each([
+    [RESUME_MENU, USER_CHOICE_MENU_REASON],
+    ['❯ Allow once\n  Deny once\n  Allow always\n', 'Permission prompt detected'],
+  ])('holds a task at %j', (buffer, attentionReason) => {
+    queue.start();
+    insert('s1');
+    pty.buffer = buffer;
+    const task = queue.create({ prompt: 'reply', cwd: '/tmp', targetSessionId: 's1' });
+    expect(pty.write).not.toHaveBeenCalled();
+    expect(get('s1')).toMatchObject({ status: 'waiting', attentionLevel: 'action', attentionReason });
+    // Cancelling the task must not leave the session stuck once the menu is gone.
+    queue.cancel(task.id);
+    pty.buffer += CLAUDE_PROMPT;
+    tick();
+    expect(get('s1')).toMatchObject({ status: 'idle', attentionLevel: 'none' });
+  });
+});
+
+describe('a scheduled prompt that was queued but not delivered', () => {
+  const failed = (reason: RegExp) => {
+    expect(get('s1')).toMatchObject({ status: 'ended', schedule: null, attentionLevel: 'action' });
+    expect(get('s1').attentionReason).toMatch(reason);
+    expect(tasks('s1')).toEqual([expect.objectContaining({ status: 'failed', prompt: expect.stringContaining('go') })]);
+    expect(manager.deleteAllEnded()).toEqual([]);
+  };
+
+  it.each([['at once', false], ['after its first output', true]])('the resumed process exits %s', (_name, hasOutput) => {
+    queue.start();
+    insert('s1', { status: 'ended' });
+    scheduler.set('s1', { at: inOneHour, prompt: 'go' }, 'user');
+    becomeDue();
+    if (hasOutput) spawned().onFirstData();
+    spawned().onExit(1);
+    failed(/^Scheduled prompt not sent: .*ended.*Failed tasks/);
+    tick(5000);
+    failed(/not sent/);
+  });
+
+  it('mcode restarts while the prompt is pending and the session is gone', () => {
+    insert('s1', { status: 'active' });
+    scheduler.set('s1', { at: inOneHour, prompt: 'go' }, 'user');
+    becomeDue();
+    build(); // a new app run: nothing in memory survives
+    manager.detachAllActive();
+    manager.reconcileDetachedSessions([]);
+    getDb().prepare('UPDATE sessions SET claude_session_id = NULL').run();
+    expect(manager.deleteEmptyEnded()).toBe(0);
+    queue.start();
+    tick(3000);
+    failed(/not sent/);
+  });
+
+  it('a session without a conversation is not auto-deleted along with the reason', () => {
+    queue.start();
+    insert('s1', { status: 'active', claude_session_id: null });
+    scheduler.set('s1', { at: inOneHour, prompt: 'go' }, 'user');
+    becomeDue();
+    manager.updateStatus('s1', 'ended');
+    tick(3000);
+    failed(/not sent/);
+  });
+
+  it('hooks failed to start in the next run', () => {
+    insert('s1', { status: 'active' });
+    scheduler.set('s1', { at: inOneHour, prompt: 'go' }, 'user');
+    becomeDue();
+    hookState = 'degraded';
+    queue.start();
+    tick();
+    expect(tasks('s1')[0].status).toBe('failed');
+    expect(get('s1').attentionReason).toMatch(/not sent.*hook/);
+  });
+
+  it('stays quiet for a kill, and for tasks that did not come from a schedule', async () => {
+    queue.start();
+    for (const id of ['killed', 'plain']) insert(id, { status: 'active' });
+    scheduler.set('killed', { at: inOneHour, prompt: 'go' }, 'user');
+    becomeDue();
+    queue.create({ prompt: 'reply', cwd: '/tmp', targetSessionId: 'plain' });
+    await manager.kill('killed');
+    manager.updateStatus('plain', 'ended');
+    tick(3000);
+    for (const id of ['killed', 'plain']) {
+      expect(tasks(id)[0].status).toBe('failed');
+      expect(get(id).attentionLevel).toBe('none');
+    }
+  });
+});
+
+describe('a scheduled prompt stuck behind a session that looks busy', () => {
+  const MINUTE = 60_000;
+  const running = JSON.stringify({ tool: 'Bash', summary: 'sleep', state: 'running' });
+
+  function restoreAsActive(overrides: Record<string, unknown> = {}): void {
+    insert('s1', { status: 'active', session_type: 'codex', codex_thread_id: 't', last_event_at: NOW.toISOString(), ...overrides });
+    scheduler.set('s1', { at: inOneHour, prompt: 'go' }, 'agent');
+    manager.detachAllActive();
+    build();
+    manager.reconcileDetachedSessions(['s1']);
+    pty.lastDataAt = Date.now();
+    queue.start();
+    becomeDue();
+  }
+
+  it.each([['', {}], [' during a tool call', { last_activity: running }]])(
+    'asks for attention once when the turn ended while mcode was closed%s', (_name, overrides) => {
+      restoreAsActive(overrides);
+      tick(8 * MINUTE);
+      expect(get('s1').attentionLevel).toBe('none');
+      tick(4 * MINUTE);
+      expect(get('s1')).toMatchObject({ status: 'active', attentionLevel: 'action' });
+      expect(get('s1').attentionReason).toMatch(/not sent yet.*quiet/);
+      expect(tasks('s1')[0].status).toBe('pending');
+      manager.clearAttention('s1');
+      tick(30 * MINUTE);
+      expect(get('s1').attentionLevel).toBe('none');
+      hook('s1', 'Stop');
+      tick();
+      expect(written()).toContain('go');
+    });
+
+  it('leaves a working session alone: terminal output, or a tool that started in this run', () => {
+    restoreAsActive();
+    for (let i = 0; i < 30; i++) {
+      pty.lastDataAt = Date.now();
+      tick(MINUTE);
+    }
+    expect(get('s1').attentionLevel).toBe('none');
+    hook('s1', 'PreToolUse', 'Bash');
+    tick(30 * MINUTE);
+    expect(get('s1').attentionLevel).toBe('none');
+  });
+});
+
+describe('which queued tasks count as a follow-up', () => {
+  it.each([
+    ['none', {}],
+    ['action', { scheduledAt: inOneHour }],
+    ['action', { planModeAction: { action: 'revise' as const } }],
+  ])('a finished turn sets attention to %s with a pending task %j', (attentionLevel, extra) => {
+    insert('s1', { status: 'active' });
+    queue.create({ prompt: 'p', cwd: '/tmp', targetSessionId: 's1', ...extra });
+    hook('s1', 'Stop');
+    expect(get('s1').attentionLevel).toBe(attentionLevel);
   });
 });
 

@@ -1,4 +1,5 @@
 import { stripAnsi } from '../../shared/strip-ansi';
+import { PERMISSION_PROMPT_REASON, USER_CHOICE_MENU_REASON } from '../../shared/constants';
 
 const PERMISSION_PATTERNS = [
   /Allow\s+once/i,
@@ -107,4 +108,43 @@ export function parseUserChoices(rawBufferTail: string): { index: number; text: 
   const menuBlock = clean.slice(menuStart);
   const matches = [...menuBlock.matchAll(/(\d+)\.\s*(.*)/g)];
   return matches.map((m) => ({ index: parseInt(m[1], 10), text: m[2].trim() }));
+}
+
+/** Without a cursor to anchor on, only this much of the end of the buffer counts as the current screen. */
+const NO_CURSOR_TAIL_CHARS = 800;
+
+/**
+ * The attention reason for a menu or permission prompt that typed text would
+ * answer by accident, or null when the terminal shows none.
+ *
+ * Works for every agent. Like the checks above, it anchors on the last cursor,
+ * so a menu that was answered or dismissed no longer counts once the agent has
+ * drawn its input prompt again.
+ */
+export function detectBlockingPrompt(rawBufferTail: string): string | null {
+  const clean = stripAnsi(rawBufferTail);
+  const cursor = Math.max(clean.lastIndexOf('❯'), clean.lastIndexOf('›'));
+  if (cursor === -1) {
+    const tail = clean.slice(-NO_CURSOR_TAIL_CHARS);
+    return hasPermissionPrompt(tail) || hasCodexPermissionPrompt(tail) ? PERMISSION_PROMPT_REASON : null;
+  }
+
+  const current = clean.slice(cursor);
+  if (current[0] === '❯') {
+    if (isAtUserChoice(current)) return USER_CHOICE_MENU_REASON;
+    return PERMISSION_PATTERNS.some((re) => re.test(current)) ? PERMISSION_PROMPT_REASON : null;
+  }
+  // Codex also marks sent messages with ›, and one may start with "1.". Its
+  // menus are told apart by their footer or the approval options.
+  if (!/^›\s*\d+\./.test(current)) return null;
+  if (CODEX_PERMISSION_PATTERNS.some((re) => re.test(current))) return PERMISSION_PROMPT_REASON;
+  return /press\s*enter\s*to/i.test(current) ? USER_CHOICE_MENU_REASON : null;
+}
+
+/** Whether the terminal shows the agent's own input prompt. Only meaningful when `detectBlockingPrompt` finds nothing. */
+export function showsAgentPrompt(sessionType: string, rawBufferTail: string): boolean {
+  if (sessionType === 'claude') return isAtClaudePrompt(rawBufferTail);
+  const clean = stripAnsi(rawBufferTail);
+  if (sessionType === 'codex') return clean.includes('›');
+  return /[❯›]|(^|\n)[\s│|]*>(\s|$)/.test(clean);
 }

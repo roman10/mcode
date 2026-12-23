@@ -33,6 +33,7 @@ import {
   hasPendingFollowUpForSession,
   insertSession,
   setSessionSchedule,
+  unmarkScheduledTasks,
   updateSession,
   updateAutoLabel,
   setAgentIdIfNull,
@@ -223,6 +224,8 @@ export class SessionManager {
   private accountManager: AccountService;
   /** Sessions that have already received a prompt-based auto-label (first UserPromptSubmit only). */
   private promptLabelledSessions = new Set<string>();
+  /** When each session was resumed, until something shows that its agent accepts input. */
+  private readonly resumedAt = new Map<string, number>();
   /** Coalesces outbound IPC + manages in-process status/change listeners. */
   private broadcaster: SessionBroadcaster;
   private readonly detectingProjects = new Set<string>();
@@ -257,7 +260,8 @@ export class SessionManager {
       autoDeleteDelayMs: 500,
       onDetect: (id) => this.detectSessionState(id),
       onAutoDelete: (id) => {
-        if (this.get(id)?.schedule) return;
+        const session = this.get(id);
+        if (session?.schedule || session?.attentionLevel === 'action') return;
         try {
           this.delete(id);
         } catch {
@@ -604,6 +608,7 @@ export class SessionManager {
       attentionLevel: 'none',
       attentionReason: null,
     });
+    this.resumedAt.set(sessionId, Date.now());
 
     try {
       this.ptyManager.spawn({
@@ -785,6 +790,7 @@ export class SessionManager {
     });
 
     const args = ['--resume', claudeSessionId];
+    this.resumedAt.set(sessionId, Date.now());
 
     try {
       this.ptyManager.spawn({
@@ -948,6 +954,8 @@ export class SessionManager {
 
     // Don't process events for ended sessions
     if (row.status === 'ended') return sessionType;
+
+    this.markReady(sessionId);
 
     // Persist agent-native session ID if present (route to correct column by session type).
     // Codex emits its id as `session_id` in every hook event (landed on
@@ -1199,7 +1207,7 @@ export class SessionManager {
     const validIds = sessionIds.filter((id) => {
       if (projectIds) return projectIds.has(id);
       const session = this.get(id);
-      return session?.status === 'ended' && !session.schedule;
+      return session?.status === 'ended' && !session.schedule && session.attentionLevel !== 'action';
     });
     if (validIds.length === 0) return [];
 
@@ -1228,6 +1236,7 @@ export class SessionManager {
   /** End a session on purpose, which also cancels its schedule. A PTY that exits by itself keeps it. */
   async kill(sessionId: string): Promise<void> {
     setSessionSchedule(sessionId, null);
+    unmarkScheduledTasks(sessionId);
     // Mark ended BEFORE killing PTY so the handleHookEvent guard
     // (status='ended' → skip) prevents any late hook events from processing.
     this.updateStatus(sessionId, 'ended');
@@ -1373,6 +1382,24 @@ export class SessionManager {
     this.broadcastSessionUpdate(sessionId);
   }
 
+  /** Ask for the user without changing the session's status. */
+  raiseAttention(sessionId: string, reason: string): void {
+    updateSession(sessionId, { attentionLevel: 'action', attentionReason: reason });
+    this.broadcastSessionUpdate(sessionId);
+  }
+
+  /**
+   * When the session was resumed, if its agent has not been seen ready since:
+   * its first output can still be a loading screen or a menu. Null otherwise.
+   */
+  getUnreadySince(sessionId: string): number | null {
+    return this.resumedAt.get(sessionId) ?? null;
+  }
+
+  markReady(sessionId: string): void {
+    this.resumedAt.delete(sessionId);
+  }
+
   clearAllAttention(): void {
     const changedIds = repoClearAllAttention();
     for (const id of changedIds) {
@@ -1479,6 +1506,7 @@ export class SessionManager {
   }
 
   private clearSessionTimers(sessionId: string): void {
+    this.resumedAt.delete(sessionId);
     this.timers.clearForSession(sessionId);
     this.transcriptRefresher.clear(sessionId);
   }

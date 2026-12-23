@@ -511,6 +511,12 @@ export interface KanbanColumnEntry {
   attentionLevel: string;
   /** The activity line the card shows; null when hidden. */
   activity: SessionInfo['lastActivity'];
+  schedule: {
+    at: string;
+    prompt: string | null;
+    note: string | null;
+    setBy: 'user' | 'agent';
+  } | null;
 }
 
 export interface KanbanState {

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  detectBlockingPrompt,
   hasCodexPermissionPrompt,
   hasPermissionPrompt,
   isAtClaudePrompt,
@@ -222,5 +223,27 @@ describe('parseUserChoices', () => {
     const menu = '\x1b[32m❯\x1b[0m 1. Option A\n  2. Option B\n';
     const choices = parseUserChoices(menu);
     expect(choices).toHaveLength(2);
+  });
+});
+
+describe('detectBlockingPrompt', () => {
+  const menu = '❯ 1. Resume from summary\n  2. Resume full session\n';
+
+  it.each([
+    ['a Claude menu', menu, 'Waiting for your response'],
+    ['a Codex menu', '› 1. Update now\n  2. Skip\n  Press enter to continue', 'Waiting for your response'],
+    ['a Codex approval', '› 1. Yes, proceed (y)\n  2. No, and tell Codex what to do differently', 'Permission prompt detected'],
+    ['a permission prompt without a cursor', 'Allow once\nDeny once', 'Permission prompt detected'],
+  ])('finds %s', (_name, buffer, reason) => {
+    expect(detectBlockingPrompt(buffer)).toBe(reason);
+  });
+
+  it.each([
+    ['an empty terminal', ''],
+    ['a menu that was answered', `${menu}\n❯ `],
+    ['a numbered message sent to Codex', '› 1. fix this 2. test it\n• Done.'],
+    ['a permission prompt that scrolled away', `Allow once\n${'x'.repeat(900)}`],
+  ])('ignores %s', (_name, buffer) => {
+    expect(detectBlockingPrompt(buffer)).toBeNull();
   });
 });

@@ -3,6 +3,7 @@ import { getSessionRecord, getClaimedAgentIds, setAgentIdIfNull } from '../sessi
 import { logger } from '../../logger';
 import { findCopilotSessionId } from '../copilot-session-store';
 import { hasPermissionPrompt } from '../prompt-detect';
+import { PERMISSION_PROMPT_REASON } from '../../../shared/constants';
 import type {
   AgentCreateContext,
   AgentPostCreateContext,
@@ -137,7 +138,7 @@ export function copilotPollState(ctx: PtyPollContext): StateUpdate | null {
   ) {
     return {
       status: 'waiting',
-      attention: { level: 'action', reason: 'Permission prompt detected' },
+      attention: { level: 'action', reason: PERMISSION_PROMPT_REASON },
     };
   }
 

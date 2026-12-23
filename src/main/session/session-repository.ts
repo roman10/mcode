@@ -424,9 +424,14 @@ export function getTrackedClaudeSessionIds(): Set<string> {
 
 /**
  * Ended sessions that bulk cleanup may remove: not parked until a time, and not
- * asking for attention (a schedule that fired on an ended session).
+ * asking for attention (a schedule that fired on an ended session), nor about to
+ * (a fired prompt whose delivery has not been settled yet).
  */
-const BULK_DELETABLE = "status = 'ended' AND schedule_at IS NULL AND attention_level != 'action'";
+const BULK_DELETABLE = `status = 'ended' AND schedule_at IS NULL AND attention_level != 'action'
+  AND NOT EXISTS (
+    SELECT 1 FROM task_queue t
+    WHERE t.target_session_id = sessions.session_id AND t.from_schedule = 1 AND t.status = 'pending'
+  )`;
 
 export function getEndedSessionIds(projectPath?: string): string[] {
   const db = getDb();
@@ -479,18 +484,21 @@ export function getActiveTerminalSessionIds(): string[] {
 }
 
 /**
- * Whether something will bring the session back without the user: a queued task
- * or a schedule. Its finished turns then need no attention.
+ * Whether something will bring the session back without the user: a schedule, or
+ * a queued prompt that can be sent now. Its finished turns then need no
+ * attention. Plan-mode tasks answer a menu, so they do not continue a finished turn.
  */
 export function hasPendingFollowUpForSession(id: string): boolean {
   return !!getDb()
     .prepare(
-      `SELECT 1 FROM task_queue WHERE target_session_id = ? AND status = 'pending'
+      `SELECT 1 FROM task_queue
+       WHERE target_session_id = ? AND status = 'pending' AND plan_mode_action IS NULL
+         AND (scheduled_at IS NULL OR scheduled_at <= ?)
        UNION ALL
        SELECT 1 FROM sessions WHERE session_id = ? AND schedule_at IS NOT NULL
        LIMIT 1`,
     )
-    .get(id, id);
+    .get(id, new Date().toISOString(), id);
 }
 
 /** Sessions whose scheduled time has passed, earliest first. `now` is UTC ISO, like the stored times. */
@@ -557,6 +565,14 @@ export function setSessionSchedule(id: string, schedule: SessionSchedule | null,
     scheduleNote: schedule?.note ?? null,
     scheduleSetBy: schedule?.setBy ?? null,
   });
+}
+
+/** Forget that the session's open tasks came from a schedule, so their failure raises no attention. */
+export function unmarkScheduledTasks(sessionId: string): void {
+  getDb().prepare(
+    `UPDATE task_queue SET from_schedule = 0
+     WHERE target_session_id = ? AND from_schedule = 1 AND status IN ('pending', 'dispatched')`,
+  ).run(sessionId);
 }
 
 export function updateAutoLabel(id: string, label: string): boolean {

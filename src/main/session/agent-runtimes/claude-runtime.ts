@@ -2,7 +2,7 @@ import { basename, join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { isAtClaudePrompt, isAtUserChoice, hasPermissionPrompt } from '../prompt-detect';
 import { USER_CHOICE_TOOLS } from '../session-state-machine';
-import { USER_CHOICE_MENU_REASON } from '../../../shared/constants';
+import { PERMISSION_PROMPT_REASON, USER_CHOICE_MENU_REASON } from '../../../shared/constants';
 import type {
   AgentCreateContext,
   AgentPrepareResumeContext,
@@ -32,7 +32,7 @@ export function claudePollState(ctx: PtyPollContext): StateUpdate | null {
     // Permission prompt detected: quiescent + pattern visible
     return {
       status: 'waiting',
-      attention: { level: 'action', reason: 'Permission prompt detected' },
+      attention: { level: 'action', reason: PERMISSION_PROMPT_REASON },
     };
   }
 

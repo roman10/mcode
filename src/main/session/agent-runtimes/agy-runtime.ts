@@ -1,5 +1,6 @@
 import { basename } from 'node:path';
 import { hasPermissionPrompt } from '../prompt-detect';
+import { PERMISSION_PROMPT_REASON } from '../../../shared/constants';
 import type {
   AgentCreateContext,
   AgentRuntimeAdapter,
@@ -55,7 +56,7 @@ export function agyPollState(ctx: PtyPollContext): StateUpdate | null {
   ) {
     return {
       status: 'waiting',
-      attention: { level: 'action', reason: 'Permission prompt detected' },
+      attention: { level: 'action', reason: PERMISSION_PROMPT_REASON },
     };
   }
 

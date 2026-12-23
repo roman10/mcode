@@ -4,7 +4,7 @@ import type { SessionManager } from './session/session-manager';
 import { getDb } from './db';
 import { updateSession } from './session/session-repository';
 import { logger } from './logger';
-import { isAtClaudePrompt, isAtUserChoice, parseUserChoices } from './session/prompt-detect';
+import { detectBlockingPrompt, isAtClaudePrompt, isAtUserChoice, parseUserChoices, showsAgentPrompt } from './session/prompt-detect';
 import { calcShiftTabPresses, getCurrentPermissionMode } from './task-permission-mode';
 import type {
   Task,
@@ -40,6 +40,7 @@ interface TaskRecord {
   plan_mode_action: string | null;
   sort_order: number | null;
   permission_mode: string | null;
+  from_schedule: number;
 }
 
 interface DispatchState {
@@ -82,6 +83,13 @@ const SUBMIT_DELAY_MS = 100;
 // bracketed-paste mode (\x1b[?2004h) right after a turn ends; sending input
 // during that window corrupts our paste markers (stray bytes, dropped \r).
 const DISPATCH_SETTLE_MS = 500;
+/** How long a resumed agent may take to show that it accepts input before the user is asked to look. */
+const READY_TIMEOUT_MS = 30_000;
+/**
+ * How long an active session's terminal may stay silent before a scheduled
+ * prompt behind it counts as stuck. Working agents redraw a timer or spinner.
+ */
+const STUCK_QUIET_MS = 10 * 60_000;
 
 // --- Permission mode cycling helpers (re-export for backward-compatible tests) ---
 
@@ -101,6 +109,13 @@ export class TaskQueue {
   private dispatchStates = new Map<number, DispatchState>();
   /** Tracks plan mode tasks that already had a buffer-check deferral logged (avoid noise). */
   private loggedPlanModeDeferrals = new Set<number>();
+  /** Sessions put in `waiting` because dispatch found a menu or prompt, with the attention reason given. */
+  private heldPrompts = new Map<string, string>();
+  /** Pending tasks whose delay was already reported, so that acknowledging it is final. */
+  private reportedDelays = new Set<number>();
+  /** When each pending scheduled prompt was first seen in this run. */
+  private scheduledSeenAt = new Map<number, number>();
+  private startedAt = 0;
 
   constructor(
     sessionManager: SessionManager,
@@ -118,6 +133,7 @@ export class TaskQueue {
 
   /** Perform startup reconciliation and begin dispatch loop. */
   start(): void {
+    this.startedAt = Date.now();
     this.reconcileOnStartup();
     this.normalizeStoredTimes();
 
@@ -131,7 +147,9 @@ export class TaskQueue {
     // Start periodic dispatch and prompt-based completion detection
     this.dispatchTimer = setInterval(() => {
       this.checkDispatchedForPrompt();
+      this.releaseAnsweredPrompts();
       this.dispatchPending();
+      this.checkScheduledPrompts();
     }, DISPATCH_INTERVAL_MS);
   }
 
@@ -145,6 +163,9 @@ export class TaskQueue {
       this.unsubSessionUpdates = null;
     }
     this.dispatchStates.clear();
+    this.heldPrompts.clear();
+    this.reportedDelays.clear();
+    this.scheduledSeenAt.clear();
   }
 
   // --- Public API ---
@@ -232,10 +253,12 @@ export class TaskQueue {
 
   /**
    * Queue a task, resuming its target session first if that has ended.
-   * `alongside` runs in the transaction that inserts the row, for writes that
-   * must happen if and only if the task exists.
+   *
+   * A fired schedule passes `clearSchedule`. It runs in the transaction that
+   * inserts the row, and marks the task as scheduled: if the prompt is never
+   * delivered, its session asks for attention.
    */
-  create(input: CreateTaskInput, alongside?: () => void): Task {
+  create(input: CreateTaskInput, clearSchedule?: () => void): Task {
     this.validate(input);
 
     if (input.targetSessionId && this.sessionManager.get(input.targetSessionId)?.status === 'ended') {
@@ -247,8 +270,8 @@ export class TaskQueue {
     }
 
     const taskId = getDb().transaction(() => {
-      alongside?.();
-      return this.insert(input);
+      clearSchedule?.();
+      return this.insert(input, clearSchedule !== undefined);
     })();
     const task = this.getById(taskId)!;
     logger.info('task', 'Created task', { taskId: task.id, targetSessionId: task.targetSessionId });
@@ -261,7 +284,16 @@ export class TaskQueue {
     return this.getById(taskId)!;
   }
 
-  private insert(input: CreateTaskInput): number {
+  /** Keep the prompt of a schedule that could not be queued as a failed task, and alert its session. */
+  recordUndelivered(input: CreateTaskInput, error: string, clearSchedule: () => void): void {
+    const taskId = getDb().transaction(() => {
+      clearSchedule();
+      return this.insert(input, true);
+    })();
+    this.failTask(taskId, error, true);
+  }
+
+  private insert(input: CreateTaskInput, fromSchedule: boolean): number {
     const db = getDb();
 
     // Compute sort_order for session-targeted tasks
@@ -276,8 +308,8 @@ export class TaskQueue {
     }
 
     const result = db.prepare(
-      `INSERT INTO task_queue (prompt, cwd, target_session_id, priority, scheduled_at, max_retries, plan_mode_action, sort_order, permission_mode)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO task_queue (prompt, cwd, target_session_id, priority, scheduled_at, max_retries, plan_mode_action, sort_order, permission_mode, from_schedule)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       input.prompt,
       input.cwd,
@@ -288,6 +320,7 @@ export class TaskQueue {
       input.planModeAction ? JSON.stringify(input.planModeAction) : null,
       sortOrder,
       input.permissionMode ?? null,
+      fromSchedule ? 1 : 0,
     );
 
     return result.lastInsertRowid as number;
@@ -556,6 +589,7 @@ export class TaskQueue {
     if (lastDataAt > 0 && Date.now() - lastDataAt < DISPATCH_SETTLE_MS) {
       return; // PTY still settling — retry on next dispatch tick
     }
+    if (!this.canTypeInto(session, task)) return;
 
     // Check if we need to cycle permission mode before dispatching.
     // Shift+Tab cycling only applies to Claude; other agents set modes at session creation.
@@ -578,6 +612,98 @@ export class TaskQueue {
     }
 
     this.writePromptAndMarkDispatched(task);
+  }
+
+  /**
+   * Whether text sent now would land in the agent's input prompt, and not in a
+   * menu, a permission prompt or a session that is still loading.
+   */
+  private canTypeInto(session: SessionInfo, task: Task): boolean {
+    const { sessionId } = session;
+    const tail = this.ptyManager.getReplayDataTail(sessionId, POLL_TAIL_BYTES);
+
+    const blockedBy = detectBlockingPrompt(tail);
+    if (blockedBy) {
+      logger.info('task', 'Dispatch held: the session is at a prompt', { taskId: task.id, sessionId, blockedBy });
+      this.heldPrompts.set(sessionId, blockedBy);
+      this.sessionManager.updateStatusWithAttention(sessionId, 'waiting', 'action', blockedBy);
+      return false;
+    }
+
+    const unreadySince = this.sessionManager.getUnreadySince(sessionId);
+    if (unreadySince === null) return true;
+    if (showsAgentPrompt(session.sessionType, tail)) {
+      this.sessionManager.markReady(sessionId);
+      return true;
+    }
+    if (Date.now() - unreadySince >= READY_TIMEOUT_MS) {
+      this.reportDelay(task.id, sessionId, 'the resumed session has not shown its input prompt. Open it to check');
+    }
+    return false;
+  }
+
+  /** Return sessions held by canTypeInto to idle once their input prompt is back. Hooks usually do this first. */
+  private releaseAnsweredPrompts(): void {
+    for (const [sessionId, reason] of this.heldPrompts) {
+      const session = this.sessionManager.get(sessionId);
+      if (session?.status !== 'waiting') {
+        this.heldPrompts.delete(sessionId);
+        continue;
+      }
+      // A different reason means the session has since asked for something else.
+      if (session.attentionReason !== null && session.attentionReason !== reason) continue;
+      if (Date.now() - this.ptyManager.getLastDataAt(sessionId) < DISPATCH_SETTLE_MS) continue;
+      const tail = this.ptyManager.getReplayDataTail(sessionId, POLL_TAIL_BYTES);
+      if (detectBlockingPrompt(tail) || !showsAgentPrompt(session.sessionType, tail)) continue;
+      this.heldPrompts.delete(sessionId);
+      this.sessionManager.updateStatusWithAttention(sessionId, 'idle', 'none', null);
+    }
+  }
+
+  /**
+   * Nobody watches a scheduled prompt, so report one that cannot get through:
+   * hooks are off in this run, or the session is stuck as active (its turn
+   * ended while mcode was closed, or the event was lost).
+   */
+  private checkScheduledPrompts(): void {
+    const rows = getDb().prepare(
+      `SELECT id, target_session_id FROM task_queue WHERE status = 'pending' AND from_schedule = 1`,
+    ).all() as { id: number; target_session_id: string }[];
+    const now = Date.now();
+    for (const { id, target_session_id: sessionId } of rows) {
+      if (this.getHookRuntimeInfo().state === 'degraded') {
+        this.failTask(id, 'Task queue requires live hook mode');
+        continue;
+      }
+      const seenAt = this.scheduledSeenAt.get(id) ?? now;
+      this.scheduledSeenAt.set(id, seenAt);
+
+      const session = this.sessionManager.get(sessionId);
+      if (session?.status !== 'active' || session.attentionLevel === 'action') continue;
+      if (now - Math.max(seenAt, this.ptyManager.getLastDataAt(sessionId)) < STUCK_QUIET_MS) continue;
+      // A tool call reported in this run may be long and silent. One from
+      // before may have ended unnoticed.
+      const inToolCall = session.lastActivity?.state === 'running'
+        && session.lastEventAt !== null && Date.parse(session.lastEventAt) >= this.startedAt;
+      if (inToolCall) continue;
+      this.reportDelay(id, sessionId, 'the session counts as working, but its terminal has been quiet for 10 minutes');
+    }
+  }
+
+  private reportDelay(taskId: number, sessionId: string, why: string): void {
+    if (this.reportedDelays.has(taskId)) return;
+    this.reportedDelays.add(taskId);
+    logger.warn('task', 'Prompt delivery delayed', { taskId, sessionId, why });
+    this.sessionManager.raiseAttention(sessionId, `Queued prompt not sent yet: ${why}`);
+  }
+
+  /** The queue started a turn: like a prompt from the user, it settles what the session was asking for. */
+  private markWorking(sessionId: string): void {
+    if (this.sessionManager.get(sessionId)?.attentionLevel === 'action') {
+      this.sessionManager.updateStatusWithAttention(sessionId, 'active', 'none', null);
+    } else {
+      this.sessionManager.updateStatus(sessionId, 'active');
+    }
   }
 
   /**
@@ -626,7 +752,7 @@ export class TaskQueue {
           const sess = this.sessionManager.get(task.targetSessionId!);
           if (!sess || sess.status === 'ended') return;
           this.submitPrompt(task.targetSessionId!, task.prompt);
-          this.sessionManager.updateStatus(task.targetSessionId!, 'active');
+          this.markWorking(task.targetSessionId!);
 
           // Update DB permission_mode so future tasks have accurate state
           if (task.permissionMode) {
@@ -675,7 +801,7 @@ export class TaskQueue {
 
     // Queue-driven PTY input starts a new Claude turn from an idle session.
     // Mark the session active so the UI shows it as working.
-    this.sessionManager.updateStatus(task.targetSessionId!, 'active');
+    this.markWorking(task.targetSessionId!);
 
     logger.info('task', 'Dispatched task to existing session', {
       taskId: task.id,
@@ -836,6 +962,9 @@ export class TaskQueue {
   // --- Completion detection ---
 
   private handleSessionUpdate(session: SessionInfo): void {
+    // Now, not on the next tick: an ended session without a conversation is deleted soon.
+    if (session.status === 'ended') this.failPendingTasksForSession(session.sessionId, true);
+
     // Find dispatched task for this session
     const db = getDb();
     const row = db.prepare(
@@ -1046,6 +1175,8 @@ export class TaskQueue {
     const db = getDb();
     const task = this.getById(taskId);
     if (!task) return;
+    const undelivered = task.status === 'pending'
+      || (state !== undefined && Date.now() - state.dispatchedAtMs < SUBMIT_DELAY_MS);
 
     if (!permanent && task.retryCount < task.maxRetries && task.status === 'dispatched') {
       // Retry: reset to pending
@@ -1060,6 +1191,7 @@ export class TaskQueue {
       ).run(error, new Date().toISOString(), taskId);
       this.dispatchStates.delete(taskId);
       logger.info('task', 'Task failed', { taskId, error });
+      if (undelivered) this.alertIfScheduled(taskId, error);
     }
 
     const updated = this.getById(taskId);
@@ -1070,10 +1202,22 @@ export class TaskQueue {
     }
   }
 
-  private failPendingTasksForSession(targetSessionId: string): void {
+  /** A scheduled prompt that failed before it was delivered must not go unnoticed. */
+  private alertIfScheduled(taskId: number, error: string): void {
+    const row = getDb().prepare(
+      'SELECT target_session_id FROM task_queue WHERE id = ? AND from_schedule = 1',
+    ).get(taskId) as { target_session_id: string } | undefined;
+    if (!row) return;
+    this.sessionManager.raiseAttention(
+      row.target_session_id,
+      `Scheduled prompt not sent: ${error}. The prompt is kept in Failed tasks.`,
+    );
+  }
+
+  private failPendingTasksForSession(targetSessionId: string, onlyScheduled = false): void {
     const db = getDb();
     const rows = db.prepare(
-      `SELECT * FROM task_queue WHERE target_session_id = ? AND status = 'pending'`,
+      `SELECT * FROM task_queue WHERE target_session_id = ? AND status = 'pending'${onlyScheduled ? ' AND from_schedule = 1' : ''}`,
     ).all(targetSessionId) as TaskRecord[];
 
     const now = new Date().toISOString();
@@ -1085,6 +1229,7 @@ export class TaskQueue {
       const updated = this.getById(row.id);
       if (updated) this.broadcastChange({ type: 'upsert', task: updated });
       logger.info('task', 'Cascade-failed pending task', { taskId: row.id, targetSessionId });
+      this.alertIfScheduled(row.id, 'Target session ended');
     }
   }
 

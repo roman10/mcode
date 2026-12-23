@@ -219,6 +219,11 @@ describe('session-store', () => {
     expect(hasEndedSessions({ p: parked })).toBe(false);
   });
 
+  it('does not offer an ended session that still needs the user for bulk deletion', () => {
+    const fired = makeSession({ sessionId: 'f', status: 'ended', attentionLevel: 'action' });
+    expect(hasEndedSessions({ f: fired })).toBe(false);
+  });
+
   it('returns the cwd of the most recently started session', () => {
     const sessions = {
       older: makeSession({

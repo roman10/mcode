@@ -193,9 +193,12 @@ export function hasAttentionSessions(sessions: Record<string, SessionInfo>): boo
   return false;
 }
 
-/** What bulk clean-up may delete. An ended session that is still scheduled is resumed when due, so it stays. */
+/**
+ * What bulk clean-up may delete. An ended session stays while it is scheduled
+ * (it is resumed when due) or needs the user (its schedule fired or failed).
+ */
 export function isClearableSession(session: SessionInfo): boolean {
-  return session.status === 'ended' && !session.schedule;
+  return session.status === 'ended' && !session.schedule && session.attentionLevel !== 'action';
 }
 
 export function hasEndedSessions(sessions: Record<string, SessionInfo>): boolean {

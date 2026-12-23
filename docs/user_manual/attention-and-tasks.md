@@ -97,6 +97,10 @@ A task can carry a time (`scheduledAt` in the `task_create` and `task_update` MC
 
 To put the session itself aside until a time, use a schedule instead.
 
+### When a task is held back
+
+mcode does not type into a menu or a permission prompt. If a session shows one when a task is due, for example Claude's choice between resuming from a summary or the full session, the session moves to **Needs you** and the task is sent after you answer. After resuming an ended session, mcode also waits until the agent shows its input prompt or reports that it has started. If that takes longer than 30 seconds, the session asks for attention and the task stays queued.
+
 ### Task statuses
 
 | Status | Color | Meaning |
@@ -133,10 +137,12 @@ While a session is scheduled:
 
 - Finishing a turn does not raise attention. Permission prompts and questions still do, and a session waiting at one cannot be scheduled until you answer it. If the time comes while a prompt is open, the schedule fires once you have answered.
 - You can keep talking to it. The schedule stays until it fires or is cancelled.
-- Clear all, deleting several sessions at once, and auto-close skip it. Deleting that one session still deletes it, and killing it cancels the schedule. A session that ends by itself keeps its schedule.
+- Clear all, deleting several sessions at once, and auto-close skip it. Deleting in bulk also skips ended sessions that still need your attention. Deleting that one session still deletes it, and killing it cancels the schedule. A session that ends by itself keeps its schedule.
 - An idle scheduled session does not keep your Mac awake. If the Mac was asleep or mcode was closed at the time, the schedule fires on wake or at the next launch.
 
-Prompts need an agent session with live hooks, and an ended session must be one mcode can resume. Terminals and other sessions can only have reminders. If a prompt cannot be sent when it is due, for example because the session no longer resumes, the schedule is cleared and the session asks for attention with the reason.
+Prompts need an agent session with live hooks, and an ended session must be one mcode can resume. Terminals and other sessions can only have reminders. If a prompt cannot be sent when it is due, or the session ends before it was delivered, the schedule is cleared and the session asks for attention with the reason. The prompt is kept: open **Failed tasks** in the status bar to read or copy it. **Run now** is different: if it cannot run, the card shows why and the schedule stays.
+
+If the session looks busy but its terminal has been quiet for 10 minutes, for example because its turn ended while mcode was closed, it asks for attention once. The prompt stays queued and is sent when the session is ready.
 
 ### Scheduling from an agent
 

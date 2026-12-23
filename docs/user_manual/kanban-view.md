@@ -113,7 +113,7 @@ Use `Cmd+]` / `Cmd+[` to move the selection through the cards in board order (co
 
 Use `Cmd+Enter` to expand the card that has keyboard focus, or the selected session when focus is elsewhere on the board (including on the collapsed Completed rail).
 
-In **All Sessions**, the expanded **Completed** column's **Clear all** button deletes all ended sessions after confirmation, except scheduled ones. In a project view, **Clear in [project]** deletes only completed sessions shown in that project.
+In **All Sessions**, the expanded **Completed** column's **Clear all** button deletes all ended sessions after confirmation, except scheduled ones and those that still need your attention. In a project view, **Clear in [project]** deletes only completed sessions shown in that project.
 
 ## Expanded View
 

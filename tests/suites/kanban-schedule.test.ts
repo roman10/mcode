@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { McpTestClient } from '../mcp-client';
 import {
@@ -69,7 +70,7 @@ describe('kanban schedule', () => {
 
     await waitForKanbanColumn(client, sessionId, 'scheduled');
     const card = (await getKanbanState(client)).columns['scheduled'].find((c) => c.sessionId === sessionId);
-    expect((card as unknown as Scheduled).schedule).toMatchObject(expected);
+    expect(card?.schedule).toMatchObject(expected);
     const listed = (await client.callToolJson<Scheduled[]>('session_list')).find((s) => s.sessionId === sessionId);
     expect(listed?.schedule).toEqual(expected);
   });
@@ -124,6 +125,8 @@ describe('kanban schedule', () => {
     await waitForKanbanColumn(client, sessionId, 'ready');
 
     await schedule(sessionId, { inMinutes: 600 });
+    // Without a conversation ID, an ended Claude session is deleted half a second later.
+    await injectHookEvent(client, sessionId, 'SessionStart', { claudeSessionId: randomUUID() });
     await killAndWaitEnded(client, sessionId);
     expect((await status(sessionId)).schedule).toBeNull();
   });
