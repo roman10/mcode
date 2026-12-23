@@ -87,7 +87,7 @@ export function registerSessionTools(
   });
 
   server.registerTool('session_kill', {
-    description: 'Kill a session by ID',
+    description: 'Kill a session by ID. Also cancels its schedule.',
     inputSchema: {
       sessionId: z.string().describe('The session ID to kill'),
     },
@@ -133,7 +133,7 @@ export function registerSessionTools(
   });
 
   server.registerTool('session_delete_all_ended', {
-    description: 'Delete all ended sessions from mcode. Returns the list of deleted session IDs.',
+    description: 'Delete all ended sessions from mcode, except scheduled ones and ones asking for attention. Returns the list of deleted session IDs.',
     inputSchema: {},
     annotations: { readOnlyHint: false },
   }, async () => {
@@ -148,7 +148,7 @@ export function registerSessionTools(
   });
 
   server.registerTool('session_delete_all_ended_test', {
-    description: 'Delete all ended test sessions (is_test=1) from mcode. Returns the list of deleted session IDs.',
+    description: 'Delete all ended test sessions (is_test=1) from mcode, except scheduled ones. Returns the list of deleted session IDs.',
     inputSchema: {},
     annotations: { readOnlyHint: false },
   }, async () => {
@@ -163,7 +163,7 @@ export function registerSessionTools(
   });
 
   server.registerTool('session_delete_batch', {
-    description: 'Delete a specific set of ended sessions by their IDs. Returns the list of actually deleted session IDs.',
+    description: 'Delete a specific set of ended sessions by their IDs, skipping scheduled ones. Returns the list of actually deleted session IDs.',
     inputSchema: {
       sessionIds: z.array(z.string()).describe('Array of session IDs to delete (must be ended)'),
     },

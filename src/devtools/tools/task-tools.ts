@@ -25,13 +25,15 @@ export function registerTaskTools(
   ctx: McpServerContext,
 ): void {
   server.registerTool('task_create', {
-    description: 'Create a new task in the task queue. Returns the created task.',
+    description: 'Create a new task in the task queue. Returns the created task. ' +
+      'To park your own session until a time, use session_schedule instead: the session then shows as scheduled ' +
+      'and does not ask for attention, and the wait survives the session ending.',
     inputSchema: {
       prompt: z.string().describe('The prompt to dispatch to a Claude session'),
       cwd: z.string().describe('Working directory for the task'),
       targetSessionId: z.string().optional().describe('Target an existing session (null = spawn new session)'),
       priority: z.number().int().optional().describe('Priority (higher = more urgent, default: 0)'),
-      scheduledAt: z.string().optional().describe('ISO 8601 time to schedule dispatch (null = ASAP)'),
+      scheduledAt: z.string().optional().describe('Earliest dispatch time: ISO 8601 with Z or an explicit offset, e.g. "2026-12-24T09:00:00-08:00" (omit = ASAP)'),
       maxRetries: z.number().int().optional().describe('Max retries on failure (default: 3)'),
       planModeAction: z.object({
         action: z.enum(['auto-accept', 'manual-approve', 'revise'])
@@ -121,7 +123,7 @@ export function registerTaskTools(
       taskId: z.number().int().describe('The task ID to update'),
       prompt: z.string().optional().describe('New prompt text'),
       priority: z.number().int().optional().describe('New priority value'),
-      scheduledAt: z.string().nullable().optional().describe('New scheduled time (ISO 8601, or null to clear)'),
+      scheduledAt: z.string().nullable().optional().describe('New scheduled time (ISO 8601 with Z or an explicit offset, or null to clear)'),
       planModeAction: z.object({
         action: z.enum(['auto-accept', 'manual-approve', 'revise'])
           .describe('auto-accept: proceed and auto-accept all edits. manual-approve: proceed but require manual approval. revise: send feedback text to revise the plan.'),

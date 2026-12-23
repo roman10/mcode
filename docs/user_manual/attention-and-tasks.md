@@ -91,6 +91,12 @@ Press `Cmd+Shift+T` to open the New Task dialog. When at least one Claude sessio
 
 A session that finished its turn can also be answered from its Kanban card: the **Reply…** box queues the text as the same kind of prompt task, targeted at that session. See [Replying from a card](kanban-view.md#replying-from-a-card).
 
+### Scheduling a task
+
+A task can carry a time (`scheduledAt` in the `task_create` and `task_update` MCP tools). It is then held in the queue and sent at the first idle moment after that time. The time must say which zone it means: end it with `Z` or an offset, for example `2026-12-24T09:00:00-08:00`. A time without an offset is refused.
+
+To put the session itself aside until a time, use a schedule instead.
+
 ### Task statuses
 
 | Status | Color | Meaning |
@@ -113,6 +119,37 @@ For queued tasks you can hover to reveal:
 - **× icon** — cancel the task
 
 Click the Tasks bar header to collapse or expand the panel. Failed tasks stay available in the status bar after their session closes. Open **Failed tasks** to read the error and copy the prompt.
+
+## Session Schedules
+
+A schedule parks a session until a time. It is for work that waits for a clock, not for you: "check the canary tomorrow morning", "send the email on Monday". A session has at most one schedule.
+
+When the time comes:
+
+- **With a prompt**, mcode sends the prompt to the session through the task queue. An ended session is resumed first; a busy one gets the prompt at its next idle moment. The message starts with a line giving the planned time, and says so if it is two or more minutes late. A prompt that is a slash command is sent exactly as written.
+- **Without a prompt**, the session asks for your attention with the reason "Scheduled time reached" and the note, if there is one.
+
+While a session is scheduled:
+
+- Finishing a turn does not raise attention. Permission prompts and questions still do, and a session waiting at one cannot be scheduled until you answer it. If the time comes while a prompt is open, the schedule fires once you have answered.
+- You can keep talking to it. The schedule stays until it fires or is cancelled.
+- Clear all, deleting several sessions at once, and auto-close skip it. Deleting that one session still deletes it, and killing it cancels the schedule. A session that ends by itself keeps its schedule.
+- An idle scheduled session does not keep your Mac awake. If the Mac was asleep or mcode was closed at the time, the schedule fires on wake or at the next launch.
+
+Prompts need an agent session with live hooks, and an ended session must be one mcode can resume. Terminals and other sessions can only have reminders. If a prompt cannot be sent when it is due, for example because the session no longer resumes, the schedule is cleared and the session asks for attention with the reason.
+
+### Scheduling from an agent
+
+Agents connected to mcode's MCP server can park themselves:
+
+| Tool | Parameters |
+|---|---|
+| `session_schedule` | `sessionId`, exactly one of `at` (ISO 8601 with `Z` or an offset) and `inMinutes`, and optionally `prompt` and `note` |
+| `session_unschedule` | `sessionId` |
+
+An agent finds its own session ID in the `MCODE_SESSION_ID` environment variable. `session_schedule` returns at once, so the agent should call it and then end its turn. Calling it again replaces the schedule. This differs from the `session_wait_for_*` tools, which block the agent's turn until something changes or they time out.
+
+For example, you can tell an agent: "Check back on the deploy in two hours. Use mcode's session_schedule on yourself."
 
 ## Plan Mode Response
 

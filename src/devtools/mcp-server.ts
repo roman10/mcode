@@ -10,6 +10,7 @@ import { registerAppTools } from './tools/app-tools';
 import { registerLayoutTools } from './tools/layout-tools';
 import { registerHookTools } from './tools/hook-tools';
 import { registerTaskTools } from './tools/task-tools';
+import { registerScheduleTools } from './tools/schedule-tools';
 import { registerCommitTools } from './tools/commit-tools';
 import { registerGitTools } from './tools/git-tools';
 import { registerFileTools } from './tools/file-tools';
@@ -39,6 +40,7 @@ function createServer(ctx: McpServerContext): McpServer {
   registerHookTools(server, ctx);
   registerPermissionTools(server, ctx);
   registerTaskTools(server, ctx);
+  registerScheduleTools(server, ctx);
   registerCommitTools(server, ctx);
   registerGitTools(server, ctx);
   registerFileTools(server, ctx);

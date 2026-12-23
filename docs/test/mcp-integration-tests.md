@@ -182,6 +182,7 @@ Common failure modes:
 | **App** (8) | `app_get_version`, `app_get_console_logs`, `app_get_hmr_events`, `app_get_sleep_blocker_status`, `app_set_prevent_sleep`, `app_reset_test_state`, `app_detach_all`, `app_reconcile_detached` |
 | **Hook** (9) | `app_get_hook_runtime`, `app_get_attention_summary`, `hook_inject_event`, `hook_list_recent`, `hook_list_recent_all`, `hook_clear_all_events`, `session_wait_for_attention`, `session_clear_attention`, `session_clear_all_attention` |
 | **Task** (6) | `task_create`, `task_list`, `task_cancel`, `task_update`, `task_wait_for_status`, `task_reorder` |
+| **Schedule** (2) | `session_schedule`, `session_unschedule` |
 | **Commits** (9) | `commits_get_daily_stats`, `commits_get_heatmap`, `commits_get_streaks`, `commits_get_cadence`, `commits_get_weekly_trend`, `commits_refresh`, `commits_force_rescan`, `commits_get_scan_mode`, `commits_set_scan_mode` |
 | **File** (5) | `file_list`, `file_read`, `file_write`, `file_open_viewer`, `quick_open_toggle` |
 | **Search** (1) | `file_search` |
