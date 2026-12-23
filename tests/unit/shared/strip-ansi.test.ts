@@ -68,4 +68,8 @@ describe('stripAnsi', () => {
     const raw = '\x1b[38;2;177;185;249m❯\x1b[1C\x1b[38;2;153;153;153m1.\x1b[1C\x1b[38;2;177;185;249mYes,\x1b[1Cand\x1b[1Cbypass\x1b[1Cpermissions\x1b[39m';
     expect(stripAnsi(raw)).toBe('❯ 1. Yes, and bypass permissions');
   });
+
+  it('keeps text between an ST-terminated OSC and a later BEL-terminated one', () => {
+    expect(stripAnsi('\x1b]7501;state=idle\x1b\\› ready\x1b]0;title\x07')).toBe('› ready');
+  });
 });

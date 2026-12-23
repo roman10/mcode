@@ -5,6 +5,7 @@ import {
   getSessionRecord,
   setSessionSchedule,
 } from './session-repository';
+import { SCHEDULE_REMINDER_REASON } from '../../shared/constants';
 import { parseZonedTime } from '../../shared/zoned-time';
 import { logger } from '../logger';
 import type {
@@ -170,7 +171,7 @@ export class SessionScheduler {
   private remind(sessionId: string, schedule: SessionSchedule): void {
     setSessionSchedule(sessionId, null, {
       attentionLevel: 'action',
-      attentionReason: `Scheduled time reached${schedule.note ? `: ${schedule.note}` : ''}`,
+      attentionReason: `${SCHEDULE_REMINDER_REASON}${schedule.note ? `: ${schedule.note}` : ''}`,
     });
     logger.info('schedule', 'Reminder raised', { sessionId });
     this.changed(sessionId);

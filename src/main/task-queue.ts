@@ -94,7 +94,7 @@ const STUCK_QUIET_MS = 10 * 60_000;
 // --- Permission mode cycling helpers (re-export for backward-compatible tests) ---
 
 import { buildModeCycle } from '../shared/task-utils';
-import { AGENT_PERMISSION_MODES, POLL_TAIL_BYTES, type PermissionMode } from '../shared/constants';
+import { AGENT_PERMISSION_MODES, POLL_TAIL_BYTES, SCHEDULE_FAILED_REASON, SCHEDULE_REMINDER_REASON, type PermissionMode } from '../shared/constants';
 export { buildModeCycle, calcShiftTabPresses, getCurrentPermissionMode };
 
 export class TaskQueue {
@@ -697,9 +697,15 @@ export class TaskQueue {
     this.sessionManager.raiseAttention(sessionId, `Queued prompt not sent yet: ${why}`);
   }
 
-  /** The queue started a turn: like a prompt from the user, it settles what the session was asking for. */
+  /**
+   * The queue started a turn: like a prompt from the user, it settles what the
+   * session was asking for. Schedule reminders and failures stay until the user sees them.
+   */
   private markWorking(sessionId: string): void {
-    if (this.sessionManager.get(sessionId)?.attentionLevel === 'action') {
+    const session = this.sessionManager.get(sessionId);
+    const reason = session?.attentionReason ?? '';
+    const isForUser = reason.startsWith(SCHEDULE_REMINDER_REASON) || reason.startsWith(SCHEDULE_FAILED_REASON);
+    if (session?.attentionLevel === 'action' && !isForUser) {
       this.sessionManager.updateStatusWithAttention(sessionId, 'active', 'none', null);
     } else {
       this.sessionManager.updateStatus(sessionId, 'active');
@@ -1210,7 +1216,7 @@ export class TaskQueue {
     if (!row) return;
     this.sessionManager.raiseAttention(
       row.target_session_id,
-      `Scheduled prompt not sent: ${error}. The prompt is kept in Failed tasks.`,
+      `${SCHEDULE_FAILED_REASON}: ${error}. The prompt is kept in Failed tasks.`,
     );
   }
 

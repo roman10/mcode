@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { POLL_TAIL_BYTES } from '../../../src/shared/constants';
 import {
   detectBlockingPrompt,
   hasCodexPermissionPrompt,
@@ -6,7 +9,22 @@ import {
   isAtClaudePrompt,
   isAtUserChoice,
   parseUserChoices,
+  showsAgentPrompt,
 } from '../../../src/main/session/prompt-detect';
+
+describe('recorded Codex terminal output', () => {
+  const recorded = (name: string): string =>
+    readFileSync(join(__dirname, '../../fixtures/codex-tui', `${name}.raw`), 'utf8').slice(-POLL_TAIL_BYTES);
+
+  it('blocks typing while the approval menu is open', () => {
+    expect(detectBlockingPrompt(recorded('approval-menu'))).toBe('Permission prompt detected');
+  });
+
+  it.each(['approval-answered', 'resumed-idle'])('is ready for input: %s', (name) => {
+    expect(detectBlockingPrompt(recorded(name))).toBeNull();
+    expect(showsAgentPrompt('codex', recorded(name))).toBe(true);
+  });
+});
 
 describe('isAtClaudePrompt', () => {
   it('detects a clean prompt', () => {

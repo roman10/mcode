@@ -208,3 +208,7 @@ export const USER_CHOICE_MENU_REASON = 'Waiting for your response';
 
 /** Attention reason for a permission prompt found in the terminal output. */
 export const PERMISSION_PROMPT_REASON = 'Permission prompt detected';
+
+/** Openings of the attention reasons raised by session schedules. Only the user settles these. */
+export const SCHEDULE_REMINDER_REASON = 'Scheduled time reached';
+export const SCHEDULE_FAILED_REASON = 'Scheduled prompt not sent';

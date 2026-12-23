@@ -727,3 +727,17 @@ describe('TaskQueue scheduledAt', () => {
     expect(queue.getById(naive.id)?.scheduledAt).toBe('2026-12-24T09:00:00');
   });
 });
+
+describe('a reminder the user has not seen', () => {
+  it('survives a queued task starting a turn on the same session', () => {
+    insert('s1');
+    scheduler.set('s1', { at: inOneHour, note: 'call Bob' }, 'user');
+    becomeDue();
+    pty.buffer = '❯ ';
+    queue.create({ prompt: 'go', cwd: '/tmp/test', targetSessionId: 's1' });
+    expect(get('s1')).toMatchObject({ status: 'active', attentionReason: 'Scheduled time reached: call Bob' });
+    hook('s1', 'UserPromptSubmit');
+    hook('s1', 'Stop');
+    expect(get('s1')).toMatchObject({ status: 'idle', attentionLevel: 'action', attentionReason: 'Scheduled time reached: call Bob' });
+  });
+});
