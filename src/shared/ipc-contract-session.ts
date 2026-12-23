@@ -11,7 +11,15 @@ import type { AgentSessionType } from './session-agents';
 // Session + Layout domain IPC channels
 // ---------------------------------------------------------------------------
 
+export const sessionLaunchEvents = [
+  'opened', 'create-click', 'keyboard-activate', 'submit', 'submit-shortcut', 'submit-blocked',
+  'submit-failed', 'cancel', 'dismiss', 'created', 'layout-error',
+  'terminal-visible', 'ended-visible', 'terminal-missing', 'reopen',
+] as const;
+export type SessionLaunchEvent = typeof sessionLaunchEvents[number];
+
 export interface SessionInvokeContract {
+  'session:launch-event': { params: [event: SessionLaunchEvent, sessionId?: string]; result: void };
   'session:create':                     { params: [input: SessionCreateInput]; result: SessionInfo };
   'session:list':                       { params: []; result: SessionInfo[] };
   'session:get':                        { params: [sessionId: string]; result: SessionInfo | null };

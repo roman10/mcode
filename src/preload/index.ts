@@ -143,6 +143,9 @@ contextBridge.exposeInMainWorld('mcode', {
   },
 
   sessions: {
+    launchEvent: (event: import('../shared/ipc-contract-session').SessionLaunchEvent, sessionId?: string): void => {
+      void typedInvoke('session:launch-event', event, sessionId).catch(() => {});
+    },
     create: (input: SessionCreateInput): Promise<SessionInfo> =>
       typedInvoke('session:create', input),
 

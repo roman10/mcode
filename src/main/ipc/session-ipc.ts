@@ -1,3 +1,5 @@
+import { sessionLaunchEvents } from '../../shared/ipc-contract-session';
+import { logger } from '../logger';
 import { stat } from 'node:fs/promises';
 import type { SessionManager } from '../session/session-manager';
 import type { ExternalSessionInfo } from '../../shared/types';
@@ -5,7 +7,20 @@ import { typedHandle } from '../ipc-helpers';
 
 export function registerSessionIpc(sessionManager: SessionManager): void {
   typedHandle('session:create', (input) => {
-    return sessionManager.create(input);
+    try {
+      const session = sessionManager.create(input);
+      logger.info('session-launch', 'backend-created', { sessionId: session.sessionId });
+      return session;
+    } catch (error) {
+      logger.warn('session-launch', 'backend-rejected', { kind: error instanceof Error ? error.name : 'unknown' });
+      throw error;
+    }
+  });
+
+  typedHandle('session:launch-event', (event, sessionId) => {
+    if (!sessionLaunchEvents.includes(event)) return;
+    const data = typeof sessionId === 'string' && /^[a-f0-9-]{36}$/i.test(sessionId) ? { sessionId } : undefined;
+    logger.info('session-launch', event, data);
   });
 
   typedHandle('session:list', () => {

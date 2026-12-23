@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import SessionLaunchNotice from './components/SessionLaunchNotice';
+import { useCallback, useEffect, useState } from 'react';
 import * as RadixTooltip from '@radix-ui/react-tooltip';
 import ActivityBar from './components/Sidebar/ActivityBar';
 import SidebarPanel from './components/Sidebar/SidebarPanel';
@@ -171,6 +172,9 @@ function App(): React.JSX.Element {
   const persistLayout = useLayoutStore((s) => s.persist);
   const addSession = useSessionStore((s) => s.addSession);
 
+  const [launch, setLaunch] = useState<string | null>(null);
+  const dismissLaunch = useCallback(() => setLaunch(null), []);
+
   const handleCreateSession = async (input: SessionCreateInput): Promise<void> => {
     // Warm the slash-command cache in parallel with PTY cold-start so the
     // tile-mount path can read it synchronously instead of issuing its own scan.
@@ -180,21 +184,29 @@ function App(): React.JSX.Element {
     }
 
     const session = await window.mcode.sessions.create(input);
-    // First mount of this session can skip the initial pty:replay-since(0)
-    // round-trip — the broker ring buffer is empty by construction.
-    markFresh(session.sessionId);
-    addSession(session);
+    window.mcode.sessions.launchEvent('created', session.sessionId);
+    setLaunch(session.sessionId);
+    try {
+      // First mount of this session can skip the initial pty:replay-since(0)
+      // round-trip — the broker ring buffer is empty by construction.
+      markFresh(session.sessionId);
+      addSession(session);
 
-    if (splitIntent) {
-      addTileAdjacent(splitIntent.anchorSessionId, session.sessionId, splitIntent.direction);
-      setSplitIntent(null);
-    } else {
-      addTile(session.sessionId);
+      if (splitIntent) {
+        addTileAdjacent(splitIntent.anchorSessionId, session.sessionId, splitIntent.direction);
+        setSplitIntent(null);
+      } else {
+        addTile(session.sessionId);
+      }
+
+      persistLayout();
+      useLayoutStore.getState().focusTile(`session:${session.sessionId}`);
+      autoExpandInKanban(session.sessionId);
+    } catch (error) {
+      // Never turn a presentation failure into a second create on retry.
+      console.error('Failed to show the new session', error);
+      window.mcode.sessions.launchEvent('layout-error', session.sessionId);
     }
-
-    persistLayout();
-    useLayoutStore.getState().focusTile(`session:${session.sessionId}`);
-    autoExpandInKanban(session.sessionId);
   };
 
   const handleNewSessionDialogOpenChange = (open: boolean): void => {
@@ -284,6 +296,9 @@ function App(): React.JSX.Element {
         />
       )}
       <StatsDashboardOverlay />
+      {launch && !showNewSessionDialog && (
+        <SessionLaunchNotice key={launch} sessionId={launch} onDismiss={dismissLaunch} />
+      )}
       <NewSessionDialog
         open={showNewSessionDialog}
         initialSessionType={newSessionDialogType}

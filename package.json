@@ -1,6 +1,6 @@
 {
   "name": "mcode",
-  "version": "0.2.13",
+  "version": "0.2.14",
   "description": "Desktop IDE for managing multiple autonomous Claude Code sessions",
   "author": "Feipeng Liu with Claude Code and mcode",
   "license": "Apache-2.0",
@@ -19,7 +19,8 @@
     "test:mcp": "vitest run --config vitest.config.mts",
     "lint": "eslint src/",
     "lint:fix": "eslint --fix src/",
-    "cleanup-test": "npx tsx scripts/cleanup-test-sessions.ts"
+    "cleanup-test": "npx tsx scripts/cleanup-test-sessions.ts",
+    "test:e2e:new-session": "npm run build && node tests/e2e/new-session.cjs"
   },
   "dependencies": {
     "@codemirror/merge": "^6.12.1",

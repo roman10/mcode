@@ -33,6 +33,8 @@ function NewSessionDialog({
   const [sessionType, setSessionType] = useState<AgentSessionType>(initialSessionType ?? 'claude');
   const [defaultsReady, setDefaultsReady] = useState(false);
   const [agentReady, setAgentReady] = useState(false);
+  const directory = useRef<HTMLInputElement>(null);
+  const focusOnReady = useRef(false);
   const [cwd, setCwd] = useState('');
   const [label, setLabel] = useState('');
   const [permissionMode, setPermissionMode] = useState<PermissionMode | ''>('');
@@ -55,6 +57,8 @@ function NewSessionDialog({
     setDefaultsReady(false);
     if (!open) return;
     let active = true;
+    window.mcode.sessions.launchEvent?.('opened');
+    focusOnReady.current = true;
     setLabel('');
     setCwd('');
     setUseWorktree(false);
@@ -94,14 +98,33 @@ function NewSessionDialog({
     return () => { active = false; };
   }, [open, agentReady, sessionType, defaultsProject]);
 
+  // React's autoFocus runs while the fieldset is disabled. Focus only on the
+  // first load, so changing agent or retrying never steals focus.
+  useEffect(() => {
+    if (!open || !defaultsReady || !focusOnReady.current) return;
+    focusOnReady.current = false;
+    if (document.activeElement === document.body || document.activeElement?.getAttribute('role') === 'dialog') {
+      directory.current?.focus();
+    }
+  }, [open, defaultsReady]);
+
+  useEffect(() => {
+    if (submitError) window.mcode.sessions.launchEvent?.('submit-failed');
+  }, [submitError]);
+
   const handleBrowse = async (): Promise<void> => {
     const dir = await window.mcode.app.selectDirectory();
     if (dir) setCwd(dir);
   };
 
+  const canCreate = defaultsReady && !!cwd.trim() && !isCreating;
   const handleSubmit = (e?: React.FormEvent): void => {
     e?.preventDefault();
-    if (!defaultsReady || !cwd.trim() || isCreating) return;
+    window.mcode.sessions.launchEvent?.(e ? 'submit' : 'submit-shortcut');
+    if (!canCreate) {
+      window.mcode.sessions.launchEvent?.('submit-blocked');
+      return;
+    }
 
     // Compute accountId for any agent with account profile support
     const defaultAccount = accounts.find((a) => a.isDefault);
@@ -123,7 +146,7 @@ function NewSessionDialog({
             worktree: useWorktree ? worktreeName.trim() : undefined,
           }),
         });
-        await window.mcode.preferences.set(lastAgentKey, sessionType).catch(() => {});
+        void window.mcode.preferences.set(lastAgentKey, sessionType).catch(() => {});
         // Remember this agent's permission choice (including "CLI setting") for next time.
         if (agentModes) {
           window.mcode.preferences
@@ -155,7 +178,14 @@ function NewSessionDialog({
   return (
     <Dialog
       open={open}
-      onOpenChange={changeOpen}
+      onOpenAutoFocus={(event) => {
+        event.preventDefault();
+        if (event.target instanceof HTMLElement) event.target.focus();
+      }}
+      onOpenChange={(next) => {
+        if (!next && !isCreating) window.mcode.sessions.launchEvent?.('dismiss');
+        changeOpen(next);
+      }}
       closeOnOverlayClick={false}
       title="New Session"
     >
@@ -222,7 +252,7 @@ function NewSessionDialog({
                 value={cwd}
                 onChange={(e) => setCwd(e.target.value)}
                 placeholder="/path/to/project"
-                autoFocus
+                ref={directory}
               />
               <button
                 type="button"
@@ -376,17 +406,21 @@ function NewSessionDialog({
             type="button"
             className="inline-flex items-center px-4 py-2 text-sm text-text-secondary hover:text-text-primary transition-colors"
             disabled={isCreating}
-            onClick={() => changeOpen(false)}
+            onClick={() => {
+              window.mcode.sessions.launchEvent?.('cancel');
+              changeOpen(false);
+            }}
           >
             Cancel
             <kbd className="ml-2 text-xs opacity-70 font-mono">Esc</kbd>
           </button>
           <button
             type="submit"
-            disabled={!cwd.trim() || isCreating}
+            onClick={e => window.mcode.sessions.launchEvent?.(e.detail ? 'create-click' : 'keyboard-activate')}
+            disabled={!canCreate}
             className="inline-flex items-center px-4 py-2 text-sm bg-accent text-text-inverse rounded hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed transition-opacity"
           >
-            {isCreating ? 'Creating...' : (
+            {isCreating ? 'Creating...' : !defaultsReady ? 'Loading…' : (
               <>
                 Create Session
                 <kbd className="ml-2 text-xs opacity-70 font-mono">

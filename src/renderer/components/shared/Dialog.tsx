@@ -3,6 +3,7 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 interface DialogProps {
   open: boolean;
   onOpenChange(open: boolean): void;
+  onOpenAutoFocus?(event: Event): void;
   onCloseAutoFocus?(event: Event): void;
   /** When false, clicking the overlay does not close the dialog. Default: true */
   closeOnOverlayClick?: boolean;
@@ -19,6 +20,7 @@ interface DialogProps {
 function Dialog({
   open,
   onOpenChange,
+  onOpenAutoFocus,
   onCloseAutoFocus,
   closeOnOverlayClick = true,
   children,
@@ -33,6 +35,7 @@ function Dialog({
         <RadixDialog.Overlay className="fixed inset-0 z-50 bg-scrim" />
         <RadixDialog.Content
           aria-describedby={undefined}
+          onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={onCloseAutoFocus}
           className={`fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2 bg-bg-elevated border border-border-default rounded-lg p-6 shadow-xl ${width} ${className}`}
           onInteractOutside={(e) => {

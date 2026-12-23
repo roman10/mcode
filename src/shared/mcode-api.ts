@@ -70,6 +70,7 @@ export interface MCodeAPI {
   };
 
   sessions: {
+    launchEvent(event: import('./ipc-contract-session').SessionLaunchEvent, sessionId?: string): void;
     create(input: SessionCreateInput): Promise<SessionInfo>;
     list(): Promise<SessionInfo[]>;
     get(sessionId: string): Promise<SessionInfo | null>;

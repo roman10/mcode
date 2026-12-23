@@ -100,3 +100,16 @@ it('ignores a board project left set while in tiles view', async () => {
   expect(cwdInput().value).toBe('/global');
   expect(sourceLine()).toBeNull();
 });
+
+it('disables creation while changing defaults even when the old folder is populated', async () => {
+  useLayoutStore.setState({ viewMode: 'kanban', kanbanProject: PROJECT });
+  await openDialog();
+  let resolve!: (value: SessionDefaults) => void;
+  getLastDefaults.mockReturnValueOnce(new Promise<SessionDefaults>(done => { resolve = done; }));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Use global defaults' })));
+  expect(cwdInput().value).toBe('/work/ic-photo/app');
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Loading…' }).disabled).toBe(true);
+  await act(async () => resolve({ cwd: '/global', source: 'global' }));
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: /^Create Session/ }).disabled).toBe(false);
+  expect(cwdInput().value).toBe('/global');
+});
