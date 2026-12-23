@@ -26,7 +26,7 @@ import {
   getEmptyEndedSessionIds,
   getActiveTestSessionIds,
   getActiveTerminalSessionIds,
-  hasPendingTasksForSession,
+  hasPendingFollowUpForSession,
   insertSession,
   updateSession,
   updateAutoLabel,
@@ -489,10 +489,10 @@ describe('session-repository', () => {
     });
   });
 
-  describe('hasPendingTasksForSession', () => {
+  describe('hasPendingFollowUpForSession', () => {
     it('returns false when no tasks', () => {
       insertTestSession('s1');
-      expect(hasPendingTasksForSession('s1')).toBe(false);
+      expect(hasPendingFollowUpForSession('s1')).toBe(false);
     });
 
     it('returns true when pending tasks exist', () => {
@@ -501,7 +501,7 @@ describe('session-repository', () => {
         `INSERT INTO task_queue (prompt, cwd, status, target_session_id, created_at)
          VALUES ('do stuff', '/tmp', 'pending', 's1', datetime('now'))`,
       ).run();
-      expect(hasPendingTasksForSession('s1')).toBe(true);
+      expect(hasPendingFollowUpForSession('s1')).toBe(true);
     });
   });
 

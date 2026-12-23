@@ -89,7 +89,8 @@ export interface PtyPollContext {
   isQuiescent: boolean;
   /** The current process has delivered a hook since create or resume. */
   hasLiveHookEvents: boolean;
-  hasPendingTasks: boolean;
+  /** A queued task or a schedule will continue the session, so a finished turn needs no attention. */
+  hasPendingFollowUp: boolean;
 }
 
 /** Result from an adapter's pollState: a status change with optional attention update. */

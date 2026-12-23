@@ -59,7 +59,7 @@ export function claudePollState(ctx: PtyPollContext): StateUpdate | null {
   ) {
     // Idle prompt detected: Claude is waiting at ❯ for new input.
     // Guard against user-choice menus whose ❯ cursor also satisfies isAtClaudePrompt.
-    if (ctx.hasPendingTasks) {
+    if (ctx.hasPendingFollowUp) {
       return { status: 'idle' };
     }
     return {

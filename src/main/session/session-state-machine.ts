@@ -11,6 +11,7 @@ export type AttentionRule =
   | { type: 'clear-if-action' }
   | { type: 'set-action'; reason: string }
   | { type: 'set-action-if-no-pending'; reason: string }
+  | { type: 'replace-action-if-no-pending'; reason: string }
   | { type: 'set-info-if-not-action'; reason: string }
   | { type: 'preserve' };
 
@@ -221,7 +222,7 @@ function computeStopTransition(
     // The turn ended while a prompt was thought to be up (a permission
     // request denied from mcode or the terminal): the prompt is gone, so
     // replace its reason instead of leaving "Permission needed: …" behind.
-    attention = { type: 'set-action', reason: finished };
+    attention = { type: 'replace-action-if-no-pending', reason: finished };
   }
   return {
     status: 'idle',
@@ -243,7 +244,7 @@ function computeStopTransition(
 export function resolveAttention(
   rule: AttentionRule,
   currentAttention: SessionAttentionLevel,
-  ctx: { hasPendingTasks: boolean },
+  ctx: { hasPendingFollowUp: boolean },
 ): AttentionResolution {
   switch (rule.type) {
     case 'clear-if-action':
@@ -256,10 +257,15 @@ export function resolveAttention(
 
     case 'set-action-if-no-pending':
       // Guard: don't re-set action if already action (preserves existing reason)
-      if (currentAttention === 'action' || ctx.hasPendingTasks) {
+      if (currentAttention === 'action' || ctx.hasPendingFollowUp) {
         return { level: currentAttention, reason: null };
       }
       return { level: 'action', reason: rule.reason };
+
+    case 'replace-action-if-no-pending':
+      return ctx.hasPendingFollowUp
+        ? { level: 'none', reason: null }
+        : { level: 'action', reason: rule.reason };
 
     case 'set-info-if-not-action':
       return currentAttention === 'action'

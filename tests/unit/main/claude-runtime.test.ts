@@ -24,7 +24,7 @@ function ctx(overrides: Partial<PtyPollContext> = {}): PtyPollContext {
     lastDataAt: Date.now(),
     isQuiescent: false,
     hasLiveHookEvents: false,
-    hasPendingTasks: false,
+    hasPendingFollowUp: false,
     ...overrides,
   };
 }
@@ -172,7 +172,7 @@ describe('claudePollState', () => {
         status: 'active',
         buffer: idleBuffer,
         isQuiescent: true,
-        hasPendingTasks: true,
+        hasPendingFollowUp: true,
       }));
       expect(result).toEqual({ status: 'idle' });
     });

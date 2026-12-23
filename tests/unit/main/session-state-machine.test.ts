@@ -46,7 +46,7 @@ function runSequence(
     }
 
     const resolved = resolveAttention(result.attention, attention, {
-      hasPendingTasks: false,
+      hasPendingFollowUp: false,
     });
 
     status = result.status;
@@ -143,8 +143,8 @@ describe('computeTransition', () => {
   describe('Stop', () => {
     it('restores Codex completion attention from idle when its turn-start hook was missed', () => {
       const result = computeTransition('Stop', ctx({ sessionType: 'codex', currentStatus: 'idle' }))!;
-      expect(resolveAttention(result.attention, 'none', { hasPendingTasks: false }).level).toBe('action');
-      expect(resolveAttention(result.attention, 'none', { hasPendingTasks: true }).level).toBe('none');
+      expect(resolveAttention(result.attention, 'none', { hasPendingFollowUp: false }).level).toBe('action');
+      expect(resolveAttention(result.attention, 'none', { hasPendingFollowUp: true }).level).toBe('none');
     });
 
     it('active → idle, attention = set-action-if-no-pending', () => {
@@ -165,9 +165,10 @@ describe('computeTransition', () => {
       // so the card must say the agent finished, not keep asking for permission.
       const r = computeTransition('Stop', ctx({ currentStatus: 'waiting', lastTool: 'Bash' }));
       expect(r!.status).toBe('idle');
-      expect(r!.attention).toEqual({ type: 'set-action', reason: 'Finished — awaiting input' });
-      expect(resolveAttention(r!.attention, 'action', { hasPendingTasks: false }))
+      expect(resolveAttention(r!.attention, 'action', { hasPendingFollowUp: false }))
         .toEqual({ level: 'action', reason: 'Finished — awaiting input' });
+      expect(resolveAttention(r!.attention, 'action', { hasPendingFollowUp: true }))
+        .toEqual({ level: 'none', reason: null });
     });
 
     it('lastTool=ExitPlanMode → waiting, action, clears lastTool', () => {
@@ -312,7 +313,7 @@ describe('self-healing (starting + non-SessionStart)', () => {
 // --- resolveAttention ---
 
 describe('resolveAttention', () => {
-  const noPending = { hasPendingTasks: false };
+  const noPending = { hasPendingFollowUp: false };
 
   describe('clear-if-action', () => {
     const rule: AttentionRule = { type: 'clear-if-action' };
@@ -373,7 +374,7 @@ describe('resolveAttention', () => {
     });
 
     it('has pending → current preserved', () => {
-      const r = resolveAttention(rule, 'none', { hasPendingTasks: true });
+      const r = resolveAttention(rule, 'none', { hasPendingFollowUp: true });
       expect(r.level).toBe('none');
       expect(r.reason).toBeNull();
     });

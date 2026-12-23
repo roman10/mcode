@@ -10,7 +10,7 @@ export class SleepBlocker {
   private blockerId: number | null = null;
   private enabled: boolean;
   private sessionManager: SessionManager | null = null;
-  private unsubscribe: (() => void) | null = null;
+  private unsubscribers: Array<() => void> = [];
   private reconcileTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
@@ -19,9 +19,14 @@ export class SleepBlocker {
 
   attach(sessionManager: SessionManager): void {
     this.sessionManager = sessionManager;
-    this.unsubscribe = sessionManager.onSessionUpdated(() => {
-      this.scheduleReconcile();
-    });
+    this.unsubscribers = [
+      sessionManager.onSessionUpdated(() => this.scheduleReconcile()),
+      // Setting or cancelling a schedule changes the answer without a status
+      // transition. Frequent, so it must not keep pushing the timer back.
+      sessionManager.onSessionsChanged(() => {
+        if (!this.reconcileTimer) this.scheduleReconcile();
+      }),
+    ];
     this.reconcile();
   }
 
@@ -30,10 +35,8 @@ export class SleepBlocker {
       clearTimeout(this.reconcileTimer);
       this.reconcileTimer = null;
     }
-    if (this.unsubscribe) {
-      this.unsubscribe();
-      this.unsubscribe = null;
-    }
+    for (const unsubscribe of this.unsubscribers) unsubscribe();
+    this.unsubscribers = [];
     this.sessionManager = null;
     this.releaseBlocker();
   }

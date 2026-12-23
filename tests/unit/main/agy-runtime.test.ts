@@ -108,7 +108,7 @@ describe('agyPollState', () => {
       lastDataAt: Date.now(),
       isQuiescent: false,
       hasLiveHookEvents: false,
-      hasPendingTasks: false,
+      hasPendingFollowUp: false,
       ...overrides,
     };
   }
@@ -121,7 +121,7 @@ describe('agyPollState', () => {
   });
 
   it('returns idle without attention when pending tasks exist', () => {
-    expect(agyPollState(makePollCtx({ status: 'active', isQuiescent: true, hasPendingTasks: true })))
+    expect(agyPollState(makePollCtx({ status: 'active', isQuiescent: true, hasPendingFollowUp: true })))
       .toEqual({ status: 'idle' });
   });
 

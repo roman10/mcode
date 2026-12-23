@@ -11,6 +11,7 @@ import { createCopilotAccountProvider } from './accounts/providers/copilot-accou
 import { createCodexAccountProvider } from './accounts/providers/codex-account-provider';
 import { createGeminiAccountProvider } from './accounts/providers/gemini-account-provider';
 import { TaskQueue } from './task-queue';
+import { SessionScheduler } from './session/session-scheduler';
 import { CommitTracker } from './trackers/commit-tracker';
 import { GitChangesService } from './git-changes';
 import { TokenTracker } from './trackers/token-tracker';
@@ -37,6 +38,7 @@ import {
   registerLayoutIpc,
   registerAccountIpc,
   registerTaskIpc,
+  registerScheduleIpc,
   registerCommitIpc,
   registerGitChangesIpc,
   registerTokenIpc,
@@ -79,6 +81,7 @@ let sessionManager: SessionManager;
 let permissionService: PermissionService;
 let accountManager: AccountService;
 let taskQueue: TaskQueue;
+let sessionScheduler: SessionScheduler;
 let commitTracker: CommitTracker;
 let gitChangesService: GitChangesService;
 let tokenTracker: TokenTracker;
@@ -401,6 +404,12 @@ app.whenReady().then(async () => {
     () => hookRuntimeInfo,
     getWebContents,
   );
+  sessionScheduler = new SessionScheduler(
+    sessionManager,
+    taskQueue,
+    () => hookRuntimeInfo,
+    (sessionId) => permissionService.list().filter((p) => p.sessionId === sessionId).map((p) => p.toolName),
+  );
   commitTracker = new CommitTracker(sessionManager, getWebContents);
   gitChangesService = new GitChangesService(sessionManager, getWebContents);
   fileLister = new FileLister();
@@ -437,6 +446,7 @@ app.whenReady().then(async () => {
   registerPermissionIpc(permissionService);
   registerAccountIpc(accountManager, sessionManager, providerRegistry);
   registerTaskIpc(taskQueue);
+  registerScheduleIpc(sessionScheduler);
   registerCommitIpc(commitTracker);
   registerGitChangesIpc(gitChangesService);
   registerTokenIpc(tokenTracker);
@@ -489,6 +499,9 @@ app.whenReady().then(async () => {
 
   // Start task queue dispatch loop
   taskQueue.start();
+
+  // Fire schedules, starting with those that came due while mcode was closed
+  sessionScheduler.start();
 
   // Safety net for state-detection drift. Primary detection is event-driven
   // inside SessionManager (subscribes to broker pty.data + per-session
@@ -547,6 +560,7 @@ app.whenReady().then(async () => {
         sessionManager,
         permissions: permissionService,
         taskQueue,
+        sessionScheduler,
         commitTracker,
         gitChangesService,
         tokenTracker,
@@ -620,6 +634,7 @@ app.on('before-quit', (e) => {
     sleepBlocker.detach();
 
     // Stop task queue dispatch, commit tracker, token tracker, update checker, and search
+    sessionScheduler.stop();
     taskQueue.stop();
     commitTracker.stop();
     fileSearch.cancelAll();

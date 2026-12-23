@@ -24,6 +24,7 @@ export { registerPermissionIpc } from './permission-ipc';
 export { registerPreferencesIpc } from './preferences-ipc';
 export { registerPtyIpc } from './pty-ipc';
 export { registerQuotaIpc } from './quota-ipc';
+export { registerScheduleIpc } from './schedule-ipc';
 export { registerSearchIpc } from './file-search-ipc';
 export { registerSessionIpc } from './session-ipc';
 export { registerShellHistoryIpc } from './shell-history-ipc';

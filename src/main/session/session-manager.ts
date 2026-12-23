@@ -30,8 +30,9 @@ import {
   getEmptyEndedSessionIds,
   getEndedTestSessionIds,
   getActiveTestSessionIds as repoGetActiveTestSessionIds,
-  hasPendingTasksForSession,
+  hasPendingFollowUpForSession,
   insertSession,
+  setSessionSchedule,
   updateSession,
   updateAutoLabel,
   setAgentIdIfNull,
@@ -256,6 +257,7 @@ export class SessionManager {
       autoDeleteDelayMs: 500,
       onDetect: (id) => this.detectSessionState(id),
       onAutoDelete: (id) => {
+        if (this.get(id)?.schedule) return;
         try {
           this.delete(id);
         } catch {
@@ -1007,14 +1009,14 @@ export class SessionManager {
       });
     }
 
-    // Resolve attention (may need DB query for pending tasks)
-    const hasPendingTasks = result.attention.type === 'set-action-if-no-pending'
-      ? hasPendingTasksForSession(sessionId)
-      : false;
+    // Resolve attention (may need DB query for queued tasks and the schedule)
+    const hasPendingFollowUp =
+      (result.attention.type === 'set-action-if-no-pending' || result.attention.type === 'replace-action-if-no-pending')
+      && hasPendingFollowUpForSession(sessionId);
     const { level: newAttention, reason: attentionReason } = resolveAttention(
       result.attention,
       currentAttention,
-      { hasPendingTasks },
+      { hasPendingFollowUp },
     );
     // If the state machine says 'ended' but the PTY is still alive, the Claude
     // process is transitioning between sessions (e.g. /resume), not exiting.
@@ -1194,7 +1196,11 @@ export class SessionManager {
     // Check current membership immediately before deleting. Project detection or
     // reassignment can change what belongs to the board while confirmation is open.
     const projectIds = projectPath === undefined ? undefined : new Set(getEndedSessionIds(projectPath));
-    const validIds = sessionIds.filter((id) => projectIds ? projectIds.has(id) : getSessionStatus(id) === 'ended');
+    const validIds = sessionIds.filter((id) => {
+      if (projectIds) return projectIds.has(id);
+      const session = this.get(id);
+      return session?.status === 'ended' && !session.schedule;
+    });
     if (validIds.length === 0) return [];
 
     deleteSessionsWithEvents(validIds);
@@ -1219,7 +1225,9 @@ export class SessionManager {
     logger.info('session', 'Killed all terminal sessions on close', { count: ids.length });
   }
 
+  /** End a session on purpose, which also cancels its schedule. A PTY that exits by itself keeps it. */
   async kill(sessionId: string): Promise<void> {
+    setSessionSchedule(sessionId, null);
     // Mark ended BEFORE killing PTY so the handleHookEvent guard
     // (status='ended' → skip) prevents any late hook events from processing.
     this.updateStatus(sessionId, 'ended');
@@ -1250,7 +1258,7 @@ export class SessionManager {
     return getDistinctCwds('claude');
   }
 
-  /** Check if any agent (non-terminal) session is in an active-like state. */
+  /** Check if any agent (non-terminal) session is in an active-like state, ignoring idle ones parked until a time. */
   hasActiveAgentSessions(): boolean {
     return repoHasActiveAgentSessions();
   }
@@ -1435,10 +1443,10 @@ export class SessionManager {
 
       const lastDataAt = this.ptyManager.getLastDataAt(sessionId);
       const isQuiescent = lastDataAt > 0 && Date.now() - lastDataAt > SessionManager.PTY_QUIESCENCE_MS;
-      // hasPendingTasks is only consulted inside quiescence-gated branches in
+      // hasPendingFollowUp is only consulted inside quiescence-gated branches in
       // every runtime adapter (claude/codex/copilot). Skip the DB query
       // on the high-frequency per-chunk path where isQuiescent is always false.
-      const hasPendingTasks = isQuiescent ? hasPendingTasksForSession(sessionId) : false;
+      const hasPendingFollowUp = isQuiescent ? hasPendingFollowUpForSession(sessionId) : false;
 
       const update = adapter.pollState({
         sessionId,
@@ -1449,13 +1457,16 @@ export class SessionManager {
         lastDataAt,
         isQuiescent,
         hasLiveHookEvents: row.has_live_hook_events === 1,
-        hasPendingTasks,
+        hasPendingFollowUp,
       });
 
       if (!update) return;
 
       if (update.attention) {
         this.updateStatusWithAttention(sessionId, update.status, update.attention.level, update.attention.reason);
+      } else if (row.status === 'waiting' && update.status === 'idle') {
+        // The prompt is gone and a follow-up is pending, so drop the prompt's attention.
+        this.updateStatusWithAttention(sessionId, 'idle', 'none', null);
       } else {
         this.updateStatus(sessionId, update.status);
       }

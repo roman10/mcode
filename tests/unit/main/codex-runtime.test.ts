@@ -399,7 +399,7 @@ describe('codexPollState', () => {
       lastDataAt: Date.now(),
       isQuiescent: false,
       hasLiveHookEvents: false,
-      hasPendingTasks: false,
+      hasPendingFollowUp: false,
       ...overrides,
     };
   }
@@ -412,7 +412,7 @@ describe('codexPollState', () => {
   });
 
   it('returns idle without attention when pending tasks exist', () => {
-    expect(codexPollState(ctx({ status: 'active', isQuiescent: true, hasPendingTasks: true })))
+    expect(codexPollState(ctx({ status: 'active', isQuiescent: true, hasPendingFollowUp: true })))
       .toEqual({ status: 'idle' });
   });
 

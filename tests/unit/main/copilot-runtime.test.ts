@@ -262,7 +262,7 @@ describe('copilotPollState', () => {
       lastDataAt: Date.now(),
       isQuiescent: false,
       hasLiveHookEvents: false,
-      hasPendingTasks: false,
+      hasPendingFollowUp: false,
       ...overrides,
     };
   }
@@ -276,7 +276,7 @@ describe('copilotPollState', () => {
   });
 
   it('returns idle without attention when pending tasks exist', () => {
-    expect(copilotPollState(makePollCtx({ status: 'active', isQuiescent: true, hasPendingTasks: true })))
+    expect(copilotPollState(makePollCtx({ status: 'active', isQuiescent: true, hasPendingFollowUp: true })))
       .toEqual({ status: 'idle' });
   });
 

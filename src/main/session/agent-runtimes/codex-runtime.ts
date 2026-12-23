@@ -161,7 +161,7 @@ export function codexPollState(ctx: PtyPollContext): StateUpdate | null {
   // A quiet terminal also occurs during reasoning or a long-running tool. Once
   // Codex has delivered hooks, its Stop event signals turn completion.
   if (ctx.status === 'active' && ctx.isQuiescent && !ctx.hasLiveHookEvents) {
-    if (ctx.hasPendingTasks) {
+    if (ctx.hasPendingFollowUp) {
       return { status: 'idle' };
     }
     return {

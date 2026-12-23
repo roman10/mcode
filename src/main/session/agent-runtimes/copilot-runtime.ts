@@ -142,7 +142,7 @@ export function copilotPollState(ctx: PtyPollContext): StateUpdate | null {
   }
 
   if (ctx.status === 'active' && ctx.isQuiescent) {
-    if (ctx.hasPendingTasks) {
+    if (ctx.hasPendingFollowUp) {
       return { status: 'idle' };
     }
     return {

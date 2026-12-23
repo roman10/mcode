@@ -36,6 +36,11 @@ export function registerTestTools(
       summary.push(`Killed ${testIds.length} test session(s)`);
     }
 
+    // Ended sessions with a schedule are kept by bulk deletes
+    for (const session of ctx.sessionManager.list()) {
+      if (session.isTest && session.schedule) ctx.sessionScheduler.cancel(session.sessionId);
+    }
+
     // 2. Delete all ended test sessions from DB
     const deleted = ctx.sessionManager.deleteAllEndedTest();
     if (deleted.length > 0) {

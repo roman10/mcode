@@ -5,6 +5,7 @@ import type {
   SessionInfo,
   SessionStatus,
   SessionAttentionLevel,
+  SessionSchedule,
   SessionType,
   SessionDefaults,
 } from '../../shared/types';
@@ -120,6 +121,10 @@ export interface SessionUpdate {
   accountId?: string | null;
   attentionLevel?: string;
   attentionReason?: string | null;
+  scheduleAt?: string | null;
+  schedulePrompt?: string | null;
+  scheduleNote?: string | null;
+  scheduleSetBy?: string | null;
   hookMode?: string;
   lastTool?: string | null;
   /** Serialized ToolActivity (`serializeToolActivity`). */
@@ -150,6 +155,10 @@ const FIELD_TO_COLUMN: Record<string, string> = {
   accountId: 'account_id',
   attentionLevel: 'attention_level',
   attentionReason: 'attention_reason',
+  scheduleAt: 'schedule_at',
+  schedulePrompt: 'schedule_prompt',
+  scheduleNote: 'schedule_note',
+  scheduleSetBy: 'schedule_set_by',
   hookMode: 'hook_mode',
   lastTool: 'last_tool',
   lastActivity: 'last_activity',
@@ -301,10 +310,12 @@ export function countActiveSessions(): { agent: number; terminal: number } {
   return { agent: row.agent ?? 0, terminal: row.terminal ?? 0 };
 }
 
+/** Used to keep the Mac awake, so an idle session that only waits for its scheduled time does not count. */
 export function hasActiveAgentSessions(): boolean {
   return !!getDb()
     .prepare(
-      "SELECT 1 FROM sessions WHERE session_type != 'terminal' AND status IN ('starting', 'active', 'idle', 'waiting') LIMIT 1",
+      `SELECT 1 FROM sessions WHERE session_type != 'terminal' AND status IN ('starting', 'active', 'idle', 'waiting')
+       AND NOT (status = 'idle' AND schedule_at IS NOT NULL) LIMIT 1`,
     )
     .get();
 }
@@ -411,14 +422,20 @@ export function getTrackedClaudeSessionIds(): Set<string> {
   );
 }
 
+/**
+ * Ended sessions that bulk cleanup may remove: not parked until a time, and not
+ * asking for attention (a schedule that fired on an ended session).
+ */
+const BULK_DELETABLE = "status = 'ended' AND schedule_at IS NULL AND attention_level != 'action'";
+
 export function getEndedSessionIds(projectPath?: string): string[] {
   const db = getDb();
   const rows = projectPath === undefined
     ? db
-      .prepare("SELECT session_id FROM sessions WHERE status = 'ended'")
+      .prepare(`SELECT session_id FROM sessions WHERE ${BULK_DELETABLE}`)
       .all()
     : db
-      .prepare("SELECT session_id FROM sessions WHERE status = 'ended' AND COALESCE(project_override, project_path) = ?")
+      .prepare(`SELECT session_id FROM sessions WHERE ${BULK_DELETABLE} AND COALESCE(project_override, project_path) = ?`)
       .all(projectPath);
   return (rows as { session_id: string }[]).map((row) => row.session_id);
 }
@@ -427,7 +444,7 @@ export function getEmptyEndedSessionIds(): string[] {
   return (
     getDb()
       .prepare(
-        "SELECT session_id FROM sessions WHERE status = 'ended' AND session_type = 'claude' AND claude_session_id IS NULL",
+        `SELECT session_id FROM sessions WHERE ${BULK_DELETABLE} AND session_type = 'claude' AND claude_session_id IS NULL`,
       )
       .all() as { session_id: string }[]
   ).map((r) => r.session_id);
@@ -436,7 +453,7 @@ export function getEmptyEndedSessionIds(): string[] {
 export function getEndedTestSessionIds(): string[] {
   return (
     getDb()
-      .prepare("SELECT session_id FROM sessions WHERE status = 'ended' AND is_test = 1")
+      .prepare("SELECT session_id FROM sessions WHERE status = 'ended' AND schedule_at IS NULL AND is_test = 1")
       .all() as { session_id: string }[]
   ).map((r) => r.session_id);
 }
@@ -461,10 +478,27 @@ export function getActiveTerminalSessionIds(): string[] {
   ).map((r) => r.session_id);
 }
 
-export function hasPendingTasksForSession(id: string): boolean {
+/**
+ * Whether something will bring the session back without the user: a queued task
+ * or a schedule. Its finished turns then need no attention.
+ */
+export function hasPendingFollowUpForSession(id: string): boolean {
   return !!getDb()
-    .prepare("SELECT 1 FROM task_queue WHERE target_session_id = ? AND status = 'pending' LIMIT 1")
-    .get(id);
+    .prepare(
+      `SELECT 1 FROM task_queue WHERE target_session_id = ? AND status = 'pending'
+       UNION ALL
+       SELECT 1 FROM sessions WHERE session_id = ? AND schedule_at IS NOT NULL
+       LIMIT 1`,
+    )
+    .get(id, id);
+}
+
+/** Sessions whose scheduled time has passed, earliest first. `now` is UTC ISO, like the stored times. */
+export function getDueScheduledSessions(now: string): SessionInfo[] {
+  const rows = getDb()
+    .prepare('SELECT * FROM sessions WHERE schedule_at IS NOT NULL AND schedule_at <= ? ORDER BY schedule_at')
+    .all(now) as SessionRecord[];
+  return rows.map(toSessionInfo);
 }
 
 // ===================================================================
@@ -512,6 +546,17 @@ export function updateSession(id: string, fields: SessionUpdate): number {
   return getDb()
     .prepare(`UPDATE sessions SET ${sets.join(', ')} WHERE session_id = ?`)
     .run(...params).changes;
+}
+
+/** Set or clear the schedule, together with any other fields that must change in the same write. */
+export function setSessionSchedule(id: string, schedule: SessionSchedule | null, also: SessionUpdate = {}): void {
+  updateSession(id, {
+    ...also,
+    scheduleAt: schedule?.at ?? null,
+    schedulePrompt: schedule?.prompt ?? null,
+    scheduleNote: schedule?.note ?? null,
+    scheduleSetBy: schedule?.setBy ?? null,
+  });
 }
 
 export function updateAutoLabel(id: string, label: string): boolean {
